@@ -30,4 +30,4 @@
 
 　例えば「運転音」のトピックを選択し，レビュー内の「弱運転は静か」という記述に反応する．画面と研究の説明では「トピックごとの記述」と表現し，原文の範囲やデータの対応を説明するときに「言及」を用いる．
 
-　二つの観点の組み合わせ方は[コアロジック](research-core-logic.md#two-axes)と[選択方法](research-identification-method.md)に記載する．研究1の現在の評価方針と旧案の区別は[評価計画の位置づけ](research-evaluation-status.md)に，研究2の質問内容と回答の採点方法は[研究2の評価計画](supplements/study2-analysis.md#evaluation)に記載する．
+　二つの観点の組み合わせ方は[コアロジック](research-core-logic.md#two-axes)と[選択方法](research-identification-method.md)に記載する．研究1の現在の評価方針と旧案の区別は[評価計画の位置づけ](research-evaluation-status.md)に，研究2の質問内容と回答の採点方法は[研究2の評価計画](../../supplements/study2-analysis.md#evaluation)に記載する．
