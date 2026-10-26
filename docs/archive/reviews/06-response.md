@@ -2,7 +2,7 @@
 
 作成日：2026-09-29
 対象：[`06-review.md`](06-review.md)
-変更した文書：[`../../study2/overview.md`](../../study2/overview.md)，[`../../study2/paper-ipsj.md`](../../study2/paper-ipsj.md)，[`../../study1/overview.md`](../../study1/overview.md)，[`../../study1/paper-ipsj.md`](../../study1/paper-ipsj.md)，[`../../planning/submission-notes.md`](../reorganization-2026-10-05/docs/planning/submission-notes.md)，[`../../planning/design.md`](../reorganization-2026-10-05/docs/planning/design.md)
+変更した文書：[`../../study2/overview.md`](../rebuild-2026-10/study2-overview.md)，[`../../study2/paper-ipsj.md`](../../study2/paper-ipsj.md)，[`../../study1/overview.md`](../rebuild-2026-10/study1-overview.md)，[`../../study1/paper-ipsj.md`](../../manuscripts/study1-ipsj/README.md)，[`../../planning/submission-notes.md`](../reorganization-2026-10-05/docs/planning/submission-notes.md)，[`../../planning/design.md`](../reorganization-2026-10-05/docs/planning/design.md)
 
 ## 1. 全体の判断
 

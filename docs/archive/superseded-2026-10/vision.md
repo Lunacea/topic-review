@@ -1,9 +1,9 @@
 # 研究の構想の整理
 
 作成日：2026-09-29
-関連文書：[`../study2/overview.md`](../../study2/overview.md)（いまの研究の全体像）／[`../writing-rules.md`](../../writing-rules.md)（執筆のルール）
+関連文書：[`../study2/overview.md`](../rebuild-2026-10/study2-overview.md)（いまの研究の全体像）／[`../writing-rules.md`](../../writing-rules.md)（執筆のルール）
 
-　本書は，研究の出発点にある考えを整理し，前提の妥当さと新規性を点検したものである．いまの研究（[`../study2/overview.md`](../../study2/overview.md)）が，この考えのどこにあたるかも示す．
+　本書は，研究の出発点にある考えを整理し，前提の妥当さと新規性を点検したものである．いまの研究（[`../study2/overview.md`](../rebuild-2026-10/study2-overview.md)）が，この考えのどこにあたるかも示す．
 
 ## 1. 出発点の考え
 
@@ -75,7 +75,7 @@ flowchart LR
 
 ## 4. いまの研究との対応
 
-　いまの研究（[`../study2/overview.md`](../../study2/overview.md)）は，補完の最初の段階，すなわち購入検討者の需要の受け取り方を扱っている．検証は扱っていない．対応を表4に示す．
+　いまの研究（[`../study2/overview.md`](../rebuild-2026-10/study2-overview.md)）は，補完の最初の段階，すなわち購入検討者の需要の受け取り方を扱っている．検証は扱っていない．対応を表4に示す．
 
 表4　構想といまの研究の対応
 

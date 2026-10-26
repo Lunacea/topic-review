@@ -1,14 +1,20 @@
-# 現行試作のシステム構成
+# 試作システムの構成と処理の流れ
 
-更新日：2026-10-05
+更新日：2026-10-26
 
-　図とデータモデルは現行試作の実装を示している．現在の提案では使用条件の説明を任意としているが，試作の研究1と研究2の回答者画面には最初の条件入力が残っている．提案どおりに改修済みとは扱わない．差は[実装状態](implementation-status.md)に記載している．
+　試作システムの構成，データの流れ，処理の流れを記載する．研究の設計は[研究本文](../research.md)を基準とする．
 
-　予備調査と本実験に使用する試作の構成を示す．設計した手法，実装された機能，評価済みの効果を区別する．実装の状態は[実装の確認](implementation-status.md)にある．
+<a id="architecture"></a>
 
-<a id="section-1"></a>
+## 現行試作のシステム構成
 
-## 全体の構成
+　図とデータモデルは現行試作の実装を示している．現在の提案では使用条件の説明を任意としているが，試作の研究1と研究2の回答者画面には最初の条件入力が残っている．提案どおりに改修済みとは扱わない．差は[実装状態](status.md)に記載している．
+
+　予備調査と本実験に使用する試作の構成を示す．設計した手法，実装された機能，評価済みの効果を区別する．実装の状態は[実装の確認](status.md)にある．
+
+<a id="architecture-section-1"></a>
+
+### 全体の構成
 
 　システムは，画面（FastAPI と Jinja2 のテンプレート），研究ごとの処理のモジュール，SQLite のデータベース，言語モデルへの接続からなります（図1）．画面で行う操作はすべてコマンドライン（`study`）からも行えます．実験の準備を手順として記録できるようにするためです．
 
@@ -87,13 +93,13 @@ flowchart LR
   LC -. "呼び出しの記録（llm_run）" .-> DB
 ```
 
-<a id="figure-1"></a>
+<a id="architecture-figure-1"></a>
 
 図1　システムの全体の構成
 
 　表1に，構成の要点を示します．
 
-<a id="table-1"></a>
+<a id="architecture-table-1"></a>
 
 表1　構成の要点
 
@@ -106,3 +112,241 @@ flowchart LR
 | 言語モデルを使用する箇所 | 要約とトピックの草案（`digest.py`），質問項目の草案（`generate.py`），既存の記述に答えがあるかの判定（`assess.py`．関連する記述は `index.py` の埋め込みで検索する），質問の候補の推定（`requests.py`）の四つです．参加者の操作中に呼び出されうるのは，推定の方式が `model` の計画での質問の候補の推定だけです．要約と質問項目の草案は，研究者が確認してから画面に表示します |
 | 質問の候補の推定 | 規則による方式（`template`）では言語モデルを呼び出しません．言語モデルによる方式（`model`）で使用できない出力が返ったときは規則の候補を使用し，実際に使用した方式を `fallback:理由` として記録します |
 | 研究者の画面 | 合言葉で閉じます．既定の合言葉は `review-study` で，参加者と同じサーバで運用する場合は `STUDY_RESEARCH_TOKEN` で変えます（空にすると誰でも開けます）．実験ごとに手順・研究の論理・締め切りを示し，締め切るまで条件の比較を表示しません（D54） |
+
+<a id="data-flow"></a>
+
+## 研究ごとのデータの流れ
+
+　図とデータモデルは現行試作の実装を示している．現在の提案では使用条件の説明を任意としているが，試作の研究1と研究2の回答者画面には最初の条件入力が残っている．提案どおりに改修済みとは扱わない．差は[実装状態](status.md)に記載している．
+
+　実験の段階と，データベースに記録する情報を対応づける．ER図は[データモデル](data-model.md#overview)，処理の条件分岐は[処理フロー](architecture.md#processing)にある．
+
+<a id="data-flow-section-2"></a>
+
+### 研究2のデータの流れ
+
+　研究2の三段階と，各段階で使用する表を図1に示します．
+
+```mermaid
+flowchart LR
+  M["素材<br/>material，document，span<br/>mention，absent_topic，condition_vocab<br/>review_digest，scenario"] --> PL["計画<br/>trial_plan，product_slot<br/>snapshot（画面の固定）"]
+  PL --> S1["第一段階：購入検討者（/p）<br/>trial_session，trial_record，trial_event"]
+  S1 --> RQ["質問<br/>request<br/>（推定の候補，確認，実際に使用した方式）"]
+  RQ --> AS["割り付け<br/>answer_assignment<br/>（開始時に固定．一つの質問に一人）"]
+  AS --> S2["第二段階：使用経験者（/a）<br/>answer_session，answer，answer_event"]
+  S2 --> CSV["エクスポート<br/>requests.csv，answers.csv，<br/>参加者ごとの集計"]
+  CSV --> S3["第三段階：採点<br/>予備調査ではエクスポートした表で行う"]
+```
+
+<a id="data-flow-figure-1"></a>
+
+図1　研究2のデータの流れ
+
+<a id="data-flow-section-3"></a>
+
+### 研究1のデータの流れ
+
+　研究1の二段階と，各段階で使用する表を図2に示します．
+
+```mermaid
+flowchart LR
+  M["素材<br/>material，document，span"] --> OP["第一段階の計画<br/>owner_plan，owner_invite<br/>（提示するレビューと使用条件の選択肢を固定）"]
+  OP --> O1["第一段階：使用経験者（/o）<br/>owner_condition，owner_reaction，<br/>owner_answer，owner_event<br/>（表示群と基準群に割り付け）"]
+  O1 --> JP["第二段階の計画<br/>judge_plan，judge_invite<br/>（表示群の集計と基準群の回答を固定）"]
+  JP --> J2["第二段階：購入検討者（/j）<br/>judgement，judge_event<br/>（表示 D1〜D3 のいずれか）"]
+  J2 --> SM["集計<br/>study judge summary，CSV"]
+```
+
+<a id="data-flow-figure-2"></a>
+
+図2　研究1のデータの流れ
+
+<a id="processing"></a>
+
+## 実験準備と購入検討者の処理フロー
+
+　図とデータモデルは現行試作の実装を示している．現在の提案では使用条件の説明を任意としているが，試作の研究1と研究2の回答者画面には最初の条件入力が残っている．提案どおりに改修済みとは扱わない．差は[実装状態](status.md)に記載している．
+
+　研究者による準備，商品ページの提示，反応の記録と質問の作成を示す．回答と研究1の処理は[回答・判断のフロー](architecture.md#answer)にある．
+
+<a id="processing-section-4-1"></a>
+
+### 研究者の準備からエクスポートまで
+
+　研究2の実験は，図1の順に準備して実施します．括弧内はコマンドラインの操作です．要約と質問項目は言語モデルで草案を生成できますが，研究者が確認してからインポートします．
+
+```mermaid
+flowchart TB
+  I["素材をインポートする<br/>（study import）"] --> M["言及と記述のないトピック，条件の語彙をインポートする<br/>（study mentions，study vocab）"]
+  I --> D["要約とトピックを生成し，確認してインポートする<br/>（study digest generate / import / show）"]
+  I --> G["質問項目を生成し，確認して公開する<br/>（study generate，study publish）"]
+  I --> SC["購入検討者の状況説明と事前に設定した質問内容をインポートする<br/>（study scenario）"]
+  M --> PL["計画を作成する．商品ページの内容を snapshot に固定する<br/>（study plan create．画面の設定：対象の単位，追加できる情報，確認，推定の方式）"]
+  D --> PL
+  G --> PL
+  SC --> PL
+  PL --> IV["招待を作成する<br/>購入検討者：study plan invites（層ごと，方式と商品の順をそろえる）<br/>使用経験者：study answer invites（商品ごと）"]
+  IV --> SV["画面を起動する（study serve）"]
+  SV --> S1["第一段階：購入検討者が /p で記録する"]
+  S1 --> S2["第二段階：使用経験者が /a で質問に回答する"]
+  S2 --> EX["エクスポートする<br/>requests.csv，answers.csv，参加者ごとの集計（study compare），<br/>ZIP（study export）"]
+  EX --> SC3["第三段階：採点者がエクスポートした表で採点する"]
+```
+
+<a id="processing-figure-1"></a>
+
+図1　研究者の準備からエクスポートまで
+
+<a id="processing-section-4-2"></a>
+
+### 購入検討者のセッションの段階
+
+　購入検討者のセッションは，図2の段階を順に進みます．保存する操作は，いまの段階と方式に合っているかをサーバ側で確認します．前半を確定したあとは，前半には記録できません．
+
+```mermaid
+stateDiagram-v2
+  [*] --> intro: 招待コードを入力する（POST /p）
+  intro --> task1: 説明を読む
+  task1 --> rating: 前半を確定する（購入検討者の状況説明で指定した知りたい情報）
+  rating --> task2: 記録のしかたを5段階で評価する
+  task2 --> recall: 後半を確定する（自分の関心）
+  recall --> reflection: 知りたかったことを書き出す
+  reflection --> profile: 記録ごとの理由に回答する
+  profile --> done: 属性に回答する
+  done --> [*]
+```
+
+<a id="processing-figure-2"></a>
+
+図2　購入検討者のセッションの段階
+
+<a id="processing-section-4-3"></a>
+
+### 反応から質問を生成する処理
+
+　購入検討者が言及に「もっと詳しく知りたい」を付与してから，質問が確定するまでの処理を図3に示します．画面のフォームは通常の送信として実装し，JavaScript（`static/app.js`）があるときは，送信の結果のページから特定の領域だけを置換します．
+
+```mermaid
+sequenceDiagram
+  actor B as 購入検討者
+  participant JS as ブラウザ（app.js）
+  participant W as web/app.py
+  participant T as trial.py
+  participant Q as requests.py
+  participant L as llm.py（model のときだけ）
+  participant DB as SQLite
+  B->>JS: 言及を押し，「もっと詳しく知りたい」を押す
+  JS->>W: POST /p/task/1/buyer-detail（target，任意で場合と情報の形）
+  W->>T: set_buyer_detail
+  T->>T: 段階と方式を確認し，場合の値が語彙にあるかを確認する
+  T->>DB: trial_record を追加（反応と追加した情報）
+  T->>Q: candidates_for（反応，言及のトピックと文脈，場合，情報の形）
+  alt 推定の方式が template
+    Q-->>T: 規則による候補（三つまで）
+  else 推定の方式が model
+    Q->>L: 候補を生成させる（指示文の版，出力の形式を指定）
+    L->>DB: llm_run を追加（採用しなかった出力も記録する）
+    L-->>Q: 候補
+    Q->>Q: 入力にない場合の値を含む候補を除外する．使用できなければ規則の候補にする
+    Q-->>T: 候補と，実際に使用した方式（model か fallback:理由）
+  end
+  T->>DB: request を追加（確認する計画では origin = pending）
+  W-->>JS: 303 /p/task/1（反応した言及の位置へ戻す）
+  JS->>W: GET /p/task/1
+  W-->>JS: 新しいページ
+  JS->>B: 記録の欄と候補のカードだけを置換する（開いていたカードは開いたまま）
+  opt 購入検討者が確認する（任意）
+    B->>JS: 候補を選択するか，「どれでもない」を選択して短く記述する
+    JS->>W: POST /p/task/1/request
+    W->>T: confirm_request
+    T->>DB: request を追加（origin = confirmed か own_text）
+  end
+  B->>W: POST /p/task/1/confirm（前半を確定）
+  W->>T: confirm_task
+  T->>DB: 確認していない質問に，先頭の候補を使用した request を追加（origin = unconfirmed）
+  W-->>B: 次の段階（記録のしかたの評価）へ
+```
+
+<a id="processing-figure-3"></a>
+
+図3　反応から質問を生成する処理
+
+　汎用の反応では，「詳細希望」と「難解／不自然」を付与した時点で，同じ推定で候補を一つ生成し，確認せずに質問にします（origin = inferred）．自由記述では，記述した質問をそのまま質問にします（origin = written）．
+
+　「判断材料になった」は記録するだけで質問を生成しない．未掲載のトピックを選択した場合は，トピックと商品情報から候補を生成する．図3は原文のある記述に対する処理であり，未掲載のトピックへの入力を原文への反応として扱わない．実際に提示する質問は確認後の質問文または未確認の先頭候補である．
+
+<a id="answer"></a>
+
+## 使用経験者の回答と研究1の処理フロー
+
+　図とデータモデルは現行試作の実装を示している．現在の提案では使用条件の説明を任意としているが，試作の研究1と研究2の回答者画面には最初の条件入力が残っている．提案どおりに改修済みとは扱わない．差は[実装状態](status.md)に記載している．
+
+　使用経験者への質問の割り付けと回答，研究1の二段階を示す．
+
+<a id="answer-section-4-4"></a>
+
+### 使用経験者が質問に回答する処理
+
+　使用経験者が招待コードを入力してから回答を終了するまでの処理を図1に示します．質問の割り付けは，最初に質問を受け取る時点で一度だけ決定します．
+
+```mermaid
+sequenceDiagram
+  actor O as 使用経験者
+  participant W as web/app.py
+  participant A as answer.py
+  participant T as trial.py
+  participant DB as SQLite
+  O->>W: POST /a（招待コード）
+  W->>A: start_answer_session
+  A->>DB: answer_session を追加
+  O->>W: POST /a/conditions（場面，使い方，期間）
+  W->>A: save_conditions（語彙にある値かを確認する）
+  O->>W: GET /a/task
+  W->>A: queue
+  alt まだ割り付けていない
+    A->>T: final_requests（その商品を前半に見た購入検討者の確定した質問）
+    A->>A: 質問ごとの回答と割り付けの数を集計し，一人に満たない質問を選択する
+    A->>A: 方式ごとに順に一件ずつ抽出し，同じトピックの質問を別の方式から選択しない（12件まで）
+    A->>DB: answer_assignment を追加（順を固定）
+  end
+  A-->>W: 割り付けた順から回答済みを除外した一覧
+  W->>A: mark_shown（最初に表示した時刻を記録）
+  W-->>O: 質問の画面（原文の中の強調，質問文，回答できるかの確認，回答欄）．方式名は表示しない
+  O->>W: POST /a/answer（回答できるか，選択式の回答，数値，記述，使用条件）
+  W->>A: save_answer
+  A->>DB: answer を追加
+  W-->>O: 303 /a/task（次の質問．残りがなければ「質問は以上です」）
+  O->>W: POST /a/finish
+  W->>A: finish（終了したセッションの未回答の質問は，ほかの人に割り付け直せるようになる）
+```
+
+<a id="answer-figure-1"></a>
+
+図1　使用経験者が質問に回答する処理
+
+<a id="answer-section-4-5"></a>
+
+### 研究1の処理
+
+　研究1の二つの段階の処理を図2に示します．
+
+```mermaid
+flowchart TB
+  subgraph ST1["第一段階：使用経験者（/o）"]
+    O1["招待コードを入力する"] --> O2["使用条件を入力する（期間，場面，使い方）．<br/>使用確認の質問に回答する（設定した計画だけ）"]
+    O2 --> O3["照合に使用する条件の値ごとに，表示群と基準群へ割り付ける<br/>（条件の保存と同じトランザクション）"]
+    O3 --> O4["レビューの言及ごとに，問1（経験と一致するか）と<br/>問2（条件によって異なるか）に回答する．<br/>反応と，その言及の使用条件を同時に保存する．ほかの人の反応は表示しない"]
+    O4 --> O5["確定して，振り返りに回答する"]
+  end
+  subgraph ST2["第二段階：購入検討者（/j）"]
+    J0["研究者が計画を作成する（study judge create）．<br/>表示群の集計と基準群の回答をこの時点で固定する"]
+    J1["招待コードを入力し，説明を読む"] --> J2["状況を読み，言及ごとに，その状況で成り立つかと確信度を回答する．<br/>表示は D1（役に立った件数），D2（反応の件数），D3（条件ごとの内訳）のいずれか"]
+    J0 --> J1
+  end
+  O5 --> J0
+  J2 --> SM["基準との一致率などを集計する（study judge summary）"]
+```
+
+<a id="answer-figure-2"></a>
+
+図2　研究1の処理

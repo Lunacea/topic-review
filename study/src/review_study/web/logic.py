@@ -63,10 +63,9 @@ STUDY2 = {
         ],
     },
     "docs": [
-        "docs/research/claims-study2.md",
-        "docs/study2/evaluation.md",
-        "docs/study2/analysis.md",
-        "docs/study2/controls.md",
+        "docs/research.md",
+        "docs/supplements/study2-procedure.md",
+        "docs/supplements/study2-analysis.md",
     ],
 }
 
@@ -114,8 +113,8 @@ STUDY1 = {
         ],
     },
     "docs": [
-        "docs/research/claims-study1.md",
-        "docs/study1/evaluation.md",
+        "docs/research.md",
+        "docs/supplements/study1.md",
     ],
 }
 

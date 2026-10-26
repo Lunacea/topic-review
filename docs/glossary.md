@@ -19,9 +19,9 @@
 | 確実さ | 評価の観点の一つ．判断に用いてよい程度．記述ごとの報告の一貫性と，知りたい情報ごとの既存の情報での答えの有無からなる．記述の客観的な真偽ではない |
 | 報告の一貫性 | 同じ記述について，使用経験者の「一致する」「異なる」の回答がそろっているか．一致の割合の信頼区間で，報告がそろっている・分かれている・少ないの三つの状態を判定する |
 | まだ分からないこと | 購入検討者の知りたい情報のうち，商品ページとほかのレビューに答えがない部分．項目として示し，質問の対象にする |
-| 質問の型 | 知りたい情報の種類．答えをどこから得られるかによる第一段階と，使用経験が必要な情報を確認・違いの条件・程度などに分ける第二段階からなる．定義は[選択方法](research/identification-method.md#question-types)にある |
-| 網羅率 | 実際の知りたい情報のうち，提案方式の生成のパターンで表現できる割合．分母と数え方は[共通評価案](research/identification-evaluation.md#coverage)にある |
+| 質問の型 | 知りたい情報の種類．答えをどこから得られるかによる第一段階と，使用経験が必要な情報を確認・違いの条件・程度などに分ける第二段階からなる．定義は[選択方法](archive/rebuild-2026-10/research-identification-method.md#question-types)にある |
+| 網羅率 | 実際の知りたい情報のうち，提案方式の生成のパターンで表現できる割合．分母と数え方は[共通評価案](archive/rebuild-2026-10/research-identification-evaluation.md#coverage)にある |
 
 　例えば「運転音」のトピックを選択し，レビュー内の「弱運転は静か」という記述に反応する．画面と研究の説明では「トピックごとの記述」と表現し，原文の範囲やデータの対応を説明するときに「言及」を用いる．
 
-　二つの観点の組み合わせ方は[コアロジック](research/core-logic.md#two-axes)と[選択方法](research/identification-method.md)に記載する．研究1の現在の評価方針と旧案の区別は[評価計画の位置づけ](research/evaluation-status.md)に，研究2の質問内容と回答の採点方法は[研究2の評価計画](study2/evaluation.md)に記載する．
+　二つの観点の組み合わせ方は[コアロジック](archive/rebuild-2026-10/research-core-logic.md#two-axes)と[選択方法](archive/rebuild-2026-10/research-identification-method.md)に記載する．研究1の現在の評価方針と旧案の区別は[評価計画の位置づけ](archive/rebuild-2026-10/research-evaluation-status.md)に，研究2の質問内容と回答の採点方法は[研究2の評価計画](supplements/study2-analysis.md#evaluation)に記載する．

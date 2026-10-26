@@ -3,7 +3,7 @@
 保存日：2026-10-08（2026-10-07時点の原稿を保存）
 更新日：2026-10-05
 
-　[原稿の入口](../../../study1/paper-ipsj.md)．引用番号は章を通じて共通とし，[参考文献](../../../study1/paper/references.md)に対応する．
+　[原稿の入口](../../../manuscripts/study1-ipsj/README.md)．引用番号は章を通じて共通とし，[参考文献](../../../manuscripts/study1-ipsj/references.md)に対応する．
 
 ## 3. 提案手法
 

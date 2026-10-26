@@ -2,7 +2,7 @@
 
 作成日：2026-09-29
 対象：[`research-critical-review-round5-2026-09-28.md`](05-review.md)，[`research-logic-review-2026-09-28.md`](05-logic-review.md)
-変更した文書：[`research-overview.md`](../../study2/overview.md)，[`paper-ipsj-ja.md`](../../study2/paper-ipsj.md)，[`../study/README.md`](../../../study/README.md)，実装（[`../study/`](../../../study)）
+変更した文書：[`research-overview.md`](../rebuild-2026-10/study2-overview.md)，[`paper-ipsj-ja.md`](../../study2/paper-ipsj.md)，[`../study/README.md`](../../../study/README.md)，実装（[`../study/`](../../../study)）
 
 ## 1. 主な目的の決定
 
