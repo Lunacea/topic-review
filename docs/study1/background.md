@@ -8,7 +8,7 @@
 
 ## 背景
 
-　社会的背景は[研究概要の1.1節](../research/outline.md#section-1-1)に記載している．技術的な近接手法には，投稿されたレビューからの特徴の集計や文の抽出がある（[E51](../literature/notes/E51.md)，[E50](../literature/notes/E50.md)）．
+　社会的背景と技術的背景は[研究概要の1.1節](../research/outline.md#section-1-1)と[1.2節](../research/outline.md#section-1-2)に記載している．研究1に近い技術は，投稿されたレビューから特徴ごとの意見を集計する方法や，役立つ一文を抽出する方法である（[E51](../literature/notes/E51.md)，[E50](../literature/notes/E50.md)）．
 
 <a id="section-1-2"></a>
 

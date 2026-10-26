@@ -10,7 +10,7 @@
 
 　社会的背景は[研究概要の1.1節](../research/outline.md#section-1-1)に記載している．掃除機の「ごみ捨ては簡単」という評価があっても，容器に残ったごみを手で取り除く必要があるかは分からない場合がある．
 
-　要約・絞り込み，既存レビューによる質問応答や候補の提示もある（[E36](../literature/notes/E36.md)，[E37](../literature/notes/E37.md)，[E09](../literature/notes/E09.md)，[E12](../literature/notes/E12.md)）．質問生成や候補選択そのものを新規性とせず，購入検討者の指定情報を使う寄与を比較する必要がある．社会的・技術的な意義の全体は[全体概要](../research/overview.md)に示す．
+　技術的背景は[研究概要の1.2節](../research/outline.md#section-1-2)に記載している．研究2に近い技術は，既存の情報で質問に答える技術と質問の候補を示す技術である（[E09](../literature/notes/E09.md)，[E12](../literature/notes/E12.md)，[確認記録](../literature/related-work/service-observations.md)のC2）．質問生成や候補選択そのものを新規性とせず，購入検討者の指定情報を使う寄与を比較する必要がある．
 
 <a id="section-1-2"></a>
 
