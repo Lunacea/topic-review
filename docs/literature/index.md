@@ -12,7 +12,7 @@
 - [E34〜E56](bibliography/e34-e56.md)
 - [E57〜E79](bibliography/e57-e79.md)
 - [N01〜N18](bibliography/n01-n18.md)
-- [N19〜N30](bibliography/n19-n30.md)
+- [N19〜N31](bibliography/n19-n31.md)
 
 ## 文献の索引
 
@@ -131,3 +131,4 @@
 | [N28](notes/N28.md) | Banerjeeら（2021）：商品Q＆Aとレビューの内容の違い |
 | [N29](notes/N29.md) | Rozenら（2021）：類似商品の質問とAmazon-PQA |
 | [N30](notes/N30.md) | Shenら（2023）：xPQA |
+| [N31](notes/N31.md) | ラクス（2025）：ECでのレビューの参考度の調査 |
