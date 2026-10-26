@@ -17,7 +17,7 @@
 | C2 | Rufusは商品情報・レビュー・商品Q＆A・Web上の情報を利用し，入力した質問への回答と関連する質問の選択を提供する | [Amazon Japan公式説明](https://www.aboutamazon.jp/news/retail/amazon-ai-shopping-assistant-rufus)．日本向けの説明．候補の選択が新しい質問の使用経験者への送信になるとは記載していない |
 | C6 | ブランドの担当者と過去の購入者による回答，通知・回付，既存回答の検索を提供する | [Bazaarvoice製品説明](https://www.bazaarvoice.com/products/questions-and-answers/)．商品Q＆Aの機能説明であり，回答者別の回答品質の比較ではない |
 | C7 | 質問を購入者にメールで通知し回答を依頼する．担当者も回答し，未回答の質問を別の回答コミュニティへ送る仕組みも説明する | [PowerReviews公式ガイド](https://www.powerreviews.com/question-and-answer-software-guide/)「Who Should Answer Customer Questions」．新しい経験の回答を求める経路は既存にもある |
-| C9 | 本文の要約と特徴によるレビューの絞り込みを提供する．文章なしの星評価やアプリでの評価依頼も説明している | [Amazon公式発表](https://www.aboutamazon.com/news/amazon-ai/amazon-improves-customer-reviews-with-generative-ai)．2023年の米国の一部モバイル利用者への発表．日本の現行画面の全仕様には一般化しない |
+| C9 | 本文の要約と特徴によるレビューの絞り込みを提供する．文章なしの星評価やアプリでの評価依頼も説明している | [Amazon公式発表](https://www.aboutamazon.com/news/amazon-ai/amazon-improves-customer-reviews-with-generative-ai)．2023年の公式記事．要約と特徴による絞り込みは米国の一部モバイル利用者への提供．文章なしの星評価は2019年から導入した機能として説明され，アプリでの評価依頼に同じ対象範囲の限定はない．日本の現行画面の全仕様には一般化しない |
 | C11 | Answer Assistantは商品説明・レビュー・既存Q＆A等から担当者向けの回答案を生成する．情報不足や一部の主観的質問では案を作成しないと説明する | [Bazaarvoice公式FAQ](https://docs.bazaarvoice.com/articles/ratings-reviews/answer-assistant-faqs/)．Hosted Display v2の顧客向け．既存レビューの主観的経験を利用する場合もある．案は担当者が確認し，自動公開しない |
 
 　C11は，既存情報だけでは回答案を用意できない場合を提供者自身が認めている点で参考になる．ただし，回答案がない理由は情報の不足に限定されず，主観性や利用範囲の制限もある．提供者が示す回答案の作成率を一般のECの未回答率や，本研究の対象の割合として用いない．C6・C7の販促上の効果量も本研究の因果効果の根拠にしない．
