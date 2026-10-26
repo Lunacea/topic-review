@@ -50,4 +50,4 @@ flowchart TB
 
 　経験の報告から生成・回答者選択へ進む経路は本実験に設けない．原文のない内容は固定のトピック一覧を用いる．実際の回答を読む効果や投稿の継続は，質問内容・回答内容の採点とは別の研究課題である．
 
-　詳細は[主張・機能・比較の対応](design-rationale.md#claim-function-comparison)と[統一条件](../study2/controls.md)を参照する．
+　詳細は[主張・機能・比較の対応](outline.md#section-7)と[統一条件](../study2/controls.md)を参照する．

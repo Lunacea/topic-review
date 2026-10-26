@@ -10,4 +10,4 @@
 
 　商品情報・レビュー・要約・絞り込み等は共通基盤として用いる．自動の不足判定や状態別の質問・相手選択は本実験から外し，二つの立場の情報を統合する規則は探索とする．投稿の好循環は将来の構想である．効果は未検証であり，実施する商品・課題・募集条件の範囲で結論付ける．
 
-　[詳しい説明](core-logic.md)，[論理構造図](core-logic-diagram.md)，[主張・機能・比較の対応](design-rationale.md#claim-function-comparison)に設計と評価を示している．
+　[詳しい説明](core-logic.md)，[論理構造図](core-logic-diagram.md)，[主張・機能・比較の対応](outline.md#section-7)に設計と評価を示している．

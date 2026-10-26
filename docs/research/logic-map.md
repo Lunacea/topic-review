@@ -40,4 +40,4 @@ flowchart TB
 | 時間が短いだけで質も保たれたと解釈する | H3とH4を別に示し，回答内容の区間が広ければ判断を留保する |
 | 規則の定義に合うことを有用性と同一視する | C1・C3は探索にとどめ，購入判断の改善は別の問いとする |
 
-　既存研究の本文の確認範囲は[比較](../literature/related-work/comparison.md#scope)と各文献ノート，実験の比較条件は[設計の根拠](design-rationale.md#claim-function-comparison)を参照する．
+　既存研究の本文の確認範囲は[比較](../literature/related-work/comparison.md#scope)と各文献ノート，実験の比較条件は[設計の根拠](outline.md#section-7)を参照する．

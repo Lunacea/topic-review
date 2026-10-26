@@ -12,8 +12,8 @@
 | 見直しの計画 | [研究内容の見直しの計画](management/rebuild-plan.md) | 背景から一節ずつ見直すステップ（S1〜S11）と進め方，暫定の判断（D55〜D58） |
 | 疑問の予備調査 | [疑問の予備調査](research/needs-pilot.md) | 本実験の前に購入検討者の疑問を集め，答えの所在・起点・表現を分類して研究の焦点を判断する（D56） |
 | 要約と図 | [要約版](research/core-logic-summary.md)，[論理構造図](research/core-logic-diagram.md) | 研究の論理と機能の情報の流れを分けて図示．原文・反応・質問・回答の参照先を明示 |
-| 平易な説明 | [課題から提案手法まで](research/core-logic.md)，[設計の根拠](research/design-rationale.md) | 研究のゴールと今回の範囲，背景と先行研究，着目する課題，診断した状態と表示・補足，ゴールと評価の対応．既存研究から継承した要素と設計判断は設計の根拠に分離 |
-| 論理と根拠 | [主張と根拠](research/claims.md)，[全体の仮説](research/hypotheses.md) | 各命題の根拠，[主張・機能・共通部分・比較の対応](research/design-rationale.md#claim-function-comparison)，未検証の部分 |
+| 平易な説明 | [課題から提案手法まで](research/core-logic.md)，[研究概要の5.5節](research/outline.md#section-5-5) | 研究のゴールと今回の範囲，背景と先行研究，着目する課題，診断した状態と表示・補足，ゴールと評価の対応．既存研究から継承した要素と設計判断は設計の根拠に分離 |
+| 論理と根拠 | [主張と根拠](research/claims.md)，[全体の仮説](research/hypotheses.md) | 各命題の根拠，[主張・機能・共通部分・比較の対応](research/outline.md#section-7)，未検証の部分 |
 | 提案手法 | [研究概要の5章](research/outline.md#section-5-1)，[研究1の手法](study1/method.md)，[研究2の手法](study2/method.md) | 全体構想，入力の定義と設計の根拠，研究1・研究2の手法，共通基盤，課題と機能の対応．研究ごとの記録の項目は各研究の手法 |
 | 共通の探索 | [規則の定義](research/identification-method.md)，[探索分析](research/identification-evaluation.md) | 関心と報告の重なりを既存の記録で整理する．主要な検証や本実験の開始条件にしない |
 | 研究1 | [概要](study1/overview.md) | 原文への直接回答と言及の集計を比較するA1が中心．A2・A3の表示と追加関心は補助的な探索 |
@@ -30,7 +30,7 @@
 | 発表・投稿 | [投稿計画](management/submissions.md)，[投稿前の確認](management/publication-checks.md) | 候補の調査記録，公式情報の再確認，原稿の完成条件 |
 | 履歴 | [文書再構成の履歴](archive/reorganization-2026-10-05/README.md)，[以前の設計](archive/superseded-2026-10/README.md) | 当時の設計，引用番号，点検の記録 |
 
-　背景の知見，設計上の推論，未検証の主張を区別する．現在は[主張・機能・比較の対応](research/design-rationale.md#claim-function-comparison)に沿って，研究1の情報源の比較と研究2の指定情報の利用を中心にする．2商品・二群の参加者内比較は維持し，第二の群の操作と確認を共通化した．研究1の完了は研究2の開始条件にしない．自動の不足判定・状態別の質問と相手選択・外部データの網羅率は必須から外し，共通の探索と投稿の構想は分ける．[D45〜D49](management/decisions.md)に理由を記録した．設計の更新は実装や実験の完了を意味しない．
+　背景の知見，設計上の推論，未検証の主張を区別する．現在は[主張・機能・比較の対応](research/outline.md#section-7)に沿って，研究1の情報源の比較と研究2の指定情報の利用を中心にする．2商品・二群の参加者内比較は維持し，第二の群の操作と確認を共通化した．研究1の完了は研究2の開始条件にしない．自動の不足判定・状態別の質問と相手選択・外部データの網羅率は必須から外し，共通の探索と投稿の構想は分ける．[D45〜D49](management/decisions.md)に理由を記録した．設計の更新は実装や実験の完了を意味しない．
 
 　発展の起点となる先行研究の掲載版は[IPSJ-CN26127007.pdf](prior-work/IPSJ-CN26127007.pdf)に保存している．要約と本研究への位置づけは[文献ノートE01](literature/notes/E01.md)にある．
 

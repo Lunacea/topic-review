@@ -7,7 +7,7 @@
 | 調べたいこと | 文書 |
 | --- | --- |
 | 同じ目的の手法の違い | [比較表](comparison.md) |
-| 近接研究が検証する範囲と既存機能の扱い | [七件の本文比較](comparison.md#scope)，[本研究の実験範囲の検討](../../research/design-rationale.md#scope-boundary) |
+| 近接研究が検証する範囲と既存機能の扱い | [七件の本文比較](comparison.md#scope)，[本研究の実験範囲の検討](../../research/outline.md#section-5-5) |
 | 文献が本研究の何を支えるか | [研究との対応](research-connections.md)，[記述の評価・提示](review-studies.md)，[質問・投稿と入力設計](question-studies.md) |
 | 提案方式の各工程との接点 | [情報の流れ](information-flow.md) |
 | 文献から見える懸念と対処案 | [反論と対応](counterarguments.md) |

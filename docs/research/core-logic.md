@@ -2,7 +2,7 @@
 
 更新日：2026-10-26
 
-　[要約](core-logic-summary.md)，[論理構造図](core-logic-diagram.md)，[社会的・技術的背景と意義](overview.md)を併せて参照できる．設計の根拠と共通基盤は[主張・機能・比較の対応表](design-rationale.md#claim-function-comparison)に整理している．
+　[要約](core-logic-summary.md)，[論理構造図](core-logic-diagram.md)，[社会的・技術的背景と意義](overview.md)を併せて参照できる．設計の根拠と共通基盤は[主張・機能・比較の対応表](outline.md#section-7)に整理している．
 
 <a id="goal"></a>
 
@@ -74,7 +74,7 @@
 
 ## 既存研究と設計の根拠
 
-　[七件の本文比較](../literature/related-work/comparison.md#scope)では，既存の閲覧・検索等を共通にして新しい処理を比較する例と，生成・抽出した出力だけを評価する例を確認している．本研究でも[設計の根拠](design-rationale.md)に従い，共通基盤，提案する処理，成果指標を対応づける．
+　[七件の本文比較](../literature/related-work/comparison.md#scope)では，既存の閲覧・検索等を共通にして新しい処理を比較する例と，生成・抽出した出力だけを評価する例を確認している．本研究でも[設計の根拠](outline.md#section-5-5)に従い，共通基盤，提案する処理，成果指標を対応づける．
 
 <a id="verification-targets"></a>
 

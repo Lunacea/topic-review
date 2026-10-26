@@ -32,4 +32,4 @@ flowchart TB
 
 図1　主要な主張と補助的な探索
 
-　詳細は[研究1の根拠](claims-study1.md)，[研究2の根拠](claims-study2.md)，[主張・機能・比較の対応](design-rationale.md#claim-function-comparison)，[論理と根拠の関係図](logic-map.md)を参照する．
+　詳細は[研究1の根拠](claims-study1.md)，[研究2の根拠](claims-study2.md)，[主張・機能・比較の対応](outline.md#section-7)，[論理と根拠の関係図](logic-map.md)を参照する．

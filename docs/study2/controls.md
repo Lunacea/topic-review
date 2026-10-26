@@ -2,7 +2,7 @@
 
 更新日：2026-10-25
 
-　[主張・機能・比較の対応](../research/design-rationale.md#claim-function-comparison)に沿い，第一の群の方式全体の比較と，第二の群の生成処理の比較を区別する．本節はD45〜D52による設計の見直しを反映する．試作は計画の設定 `design = within` で本節の条件に対応させた（[実装状態](../system/implementation-status.md)）．予備調査で値を固定する前の条件は未確定と記載する．
+　[主張・機能・比較の対応](../research/outline.md#section-7)に沿い，第一の群の方式全体の比較と，第二の群の生成処理の比較を区別する．本節はD45〜D52による設計の見直しを反映する．試作は計画の設定 `design = within` で本節の条件に対応させた（[実装状態](../system/implementation-status.md)）．予備調査で値を固定する前の条件は未確定と記載する．
 
 <a id="section-4-6"></a>
 

@@ -2,7 +2,7 @@
 
 更新日：2026-10-25
 
-　A1とH2を中心に実施計画を立てる．研究1の表示実験と共通の探索，自動の不足判定，投稿の継続は主要な本実験の開始条件に含めない．[決定D45〜D49](decisions.md)と[主張・機能・比較の対応](../research/design-rationale.md#claim-function-comparison)を基準とする．
+　A1とH2を中心に実施計画を立てる．研究1の表示実験と共通の探索，自動の不足判定，投稿の継続は主要な本実験の開始条件に含めない．[決定D45〜D49](decisions.md)と[主張・機能・比較の対応](../research/outline.md#section-7)を基準とする．
 
 <a id="section-5"></a>
 

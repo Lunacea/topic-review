@@ -2,7 +2,7 @@
 
 更新日：2026-10-26
 
-　[コアロジック](core-logic.md)を基準に，研究の背景・意義と今回の検証範囲を示す．比較条件の詳細は[設計の根拠](design-rationale.md#claim-function-comparison)と各研究の評価計画に記載している．
+　[コアロジック](core-logic.md)を基準に，研究の背景・意義と今回の検証範囲を示す．比較条件の詳細は[設計の根拠](outline.md#section-7)と各研究の評価計画に記載している．
 
 <a id="section-1"></a>
 

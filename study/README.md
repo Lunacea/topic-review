@@ -2,7 +2,7 @@
 
 レビューへの反応を，反応するときの立場（購入検討者か使用経験者か）に応じた意味で受け取り，比較するための研究用システムです．研究2（購入検討者の反応）の位置づけは [`../docs/study2/overview.md`](../docs/study2/overview.md)，研究1（使用経験者の反応）の位置づけは [`../docs/study1/overview.md`](../docs/study1/overview.md) にあります．システムの構成図は [構成図](../docs/system/architecture.md)．ER図は[データモデル](../docs/system/data-model.md) にあります．
 
-現在の研究設計は[主張・機能・比較の対応](../docs/research/design-rationale.md#claim-function-comparison)とD45〜D52を基準にしてください．研究2の本実験は計画の設定 `--design within`（二群の参加者内比較），研究1の主評価A1は使用条件を尋ねない計画で行います．操作は下の「現在の設計での本実験の流れ」にあります．それより後の節には，参加者間の旧設計と条件別の旧評価案の操作も残しています．対応の状態と未確定の値は[実装状態](../docs/system/implementation-status.md)にあります．
+現在の研究設計は[主張・機能・比較の対応](../docs/research/outline.md#section-7)とD45〜D52を基準にしてください．研究2の本実験は計画の設定 `--design within`（二群の参加者内比較），研究1の主評価A1は使用条件を尋ねない計画で行います．操作は下の「現在の設計での本実験の流れ」にあります．それより後の節には，参加者間の旧設計と条件別の旧評価案の操作も残しています．対応の状態と未確定の値は[実装状態](../docs/system/implementation-status.md)にあります．
 
 ## できること
 

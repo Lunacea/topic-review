@@ -40,7 +40,7 @@
 
 <a id="figure-1"></a>
 
-　研究全体との関係は[論理構造図](../research/core-logic-diagram.md#figure-1)に，実際に変更する部分と共通部分は[設計の根拠](../research/design-rationale.md#claim-function-comparison)に示している．研究1の完了は研究2の開始条件ではない．
+　研究全体との関係は[論理構造図](../research/core-logic-diagram.md#figure-1)に，実際に変更する部分と共通部分は[設計の根拠](../research/outline.md#section-7)に示している．研究1の完了は研究2の開始条件ではない．
 
 <a id="section-1-8"></a>
 
