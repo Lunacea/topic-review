@@ -1,0 +1,48 @@
+{% extends "p_base.html" %}
+{% from "_ui.html" import how_steps, need %}
+{% block title %}はじめに{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<section class="card intro">
+  <h1>この実験で行うこと</h1>
+  <ol class="flow" aria-label="実験の流れ">
+    {% if within %}
+    <li><span class="flow-num">1</span><span class="flow-name">商品ページ1</span>画面に示される人の代わりに記録</li>
+    <li><span class="flow-num">2</span><span class="flow-name">評価</span>記録のしかたについて</li>
+    <li><span class="flow-num">3</span><span class="flow-name">商品ページ2</span>画面に示される人の代わりに記録</li>
+    <li><span class="flow-num">4</span><span class="flow-name">評価</span>記録のしかたについて</li>
+    <li><span class="flow-num">5</span><span class="flow-name">あなたについて</span>簡単な質問</li>
+    {% else %}
+    <li><span class="flow-num">1</span><span class="flow-name">商品ページ1</span>画面に示される人の代わりに記録</li>
+    <li><span class="flow-num">2</span><span class="flow-name">評価</span>記録のしかたについて</li>
+    <li><span class="flow-num">3</span><span class="flow-name">商品ページ2</span>あなた自身として記録</li>
+    <li><span class="flow-num">4</span><span class="flow-name">振り返り</span>記録した理由</li>
+    <li><span class="flow-num">5</span><span class="flow-name">あなたについて</span>簡単な質問</li>
+    {% endif %}
+  </ol>
+  <ul class="intro-points">
+    <li>{{ icon("circle-user") }}<span><strong>読む人</strong>：記録したことは，その商品を使ったことがある人に読んでもらう想定です．伝わるように記録してください．</span></li>
+    <li>{{ icon("message-square-text") }}<span><strong>回答の表示</strong>：あなたの記録に使用経験者が回答しても，その回答はこの実験の画面には表示されません．</span></li>
+    <li>{{ icon("circle-alert") }}<span><strong>時間</strong>：1つの商品ページの目安は{{ time_limit }}分です．急ぐ必要はありません．能力を評価する実験ではありません．</span></li>
+  </ul>
+  <h2>記録のしかた{% if within %}（1つめの商品ページ）{% endif %}</h2>
+  {% if within %}<p class="note">2つめの商品ページでは，記録のしかたが変わることがあります．そのときは画面の指示に従ってください．</p>{% endif %}
+  {{ how_steps(steps, "記録のしかた") }}
+</section>
+
+<section class="card intro-check" aria-labelledby="check-title">
+  <h2 id="check-title">説明の確認</h2>
+  {% if wrong %}<p class="flag" role="alert">{{ icon("circle-alert") }}正しくない答えがあります．{% for w in wrong_where %}{{ w }}{% if not loop.last %}，{% endif %}{% endfor %}を読み直してから，もう一度答えてください．</p>{% endif %}
+  <form method="post" action="/p/intro">
+    {% for c in checks %}
+    <fieldset class="question{{ ' is-wrong' if c.key in wrong else '' }}">
+      <legend>{{ loop.index }}．{{ c.text }}{{ need() }}</legend>
+      <div class="choices">
+      {% for o in c.options %}<label><input type="radio" name="{{ c.key }}" value="{{ o }}" id="check-{{ c.key }}-{{ loop.index }}" required{% if answers.get(c.key) == o and c.key not in wrong %} checked{% endif %}><span>{{ o }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+    <button type="submit" class="primary wide">1つめの商品ページへ進む</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}既存の記述の参照判定{% endblock %}
+{% block area %}旧設計：参照判定{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>既存の記述の参照判定</h1>
+<p>質問項目ごとに，商品の説明とレビューのなかに答えがあるかを判断します．自動判定の結果と，質問項目の出所は表示しません．判断した結果は，自動判定の精度を求めるための基準に使います．</p>
+<form method="get" action="/judge" class="panel" id="judge-form">
+  <label for="judge">判断する人の名前</label>
+  <input id="judge" name="judge" type="text" value="{{ judge }}" required>
+  <label>質問項目の集合</label>
+  {% for s in item_sets %}<p><label style="font-weight:normal"><input type="checkbox" class="set" value="{{ s.id }}"> {{ s.material_name }}：{{ s.label }}（{{ s["items"] }}件）</label></p>{% endfor %}
+  <input type="hidden" name="sets" id="sets">
+  <p><button type="submit">判断を始める</button></p>
+</form>
+<script>
+document.getElementById("judge-form").addEventListener("submit", function () {
+  var ids = Array.from(document.querySelectorAll("input.set:checked")).map(function (e) { return e.value; });
+  document.getElementById("sets").value = ids.join(",");
+});
+</script>
+{% endblock %}

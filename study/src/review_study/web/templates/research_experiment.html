@@ -1,0 +1,237 @@
+{% extends "base.html" %}
+{% from "_ui.html" import need %}
+{% from "_research_ui.html" import logic_map, stepper, step_head, stat, stacked, cli, close_form, upload_form, notice %}
+{% block title %}{{ plan.experiment.name }}{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}r-wide-main{% endblock %}
+{% block content %}
+{% set eid = plan.experiment.id %}
+<nav class="r-crumbs" aria-label="現在地"><a href="/research">実験の一覧</a>{{ icon("chevron-right", "crumb-sep") }}<span>{{ plan.experiment.name }}</span></nav>
+<header class="r-page-head">
+  <div>
+    <h1>{{ plan.experiment.name }}</h1>
+    <p class="r-meta">研究2<span>{{ "二群の参加者内比較" if within else "参加者間（旧設計）" }}</span><span>時間の目安 {{ plan.settings.time_limit_minutes }}分</span><span>商品 {{ plan.slots|length }}件</span></p>
+  </div>
+  <div class="r-head-side">
+    <span class="r-status {{ 'done' if status == '完了' else ('half' if '締め切り済み' in status else 'open') }}">{% if status == '完了' %}{{ icon("check") }}{% elif '締め切り済み' in status %}{{ icon("lock") }}{% endif %}{{ status }}</span>
+    <a class="button secondary small" href="/research/experiments/{{ eid }}/analysis">{{ icon("chart-column") }}分析</a>
+  </div>
+</header>
+{{ notice(error, done) }}
+{{ logic_map(logic.STUDY2, logic.COLUMNS, facts, compact=true) }}
+
+<div class="r-layout">
+<aside class="r-aside">{{ stepper(steps, "実験の手順") }}</aside>
+<div class="r-steps">
+
+{# ---- 1 計画 ---- #}
+<section class="r-step" id="plan" aria-labelledby="plan-title">
+  {{ step_head(steps, "plan") }}
+  <div class="r-step-body">
+    <details class="r-fold">
+      <summary>{{ icon("chevron-down", "disclosure") }}画面と生成の設定<span class="r-count">計画の作成時に固定</span></summary>
+      <div class="table-wrap"><table class="r-kv">
+      {% for key, value in plan.ui.items() %}<tr><th scope="row">{{ ui_names.get(key, key) }}</th><td>{{ (ui_labels.get(key) or {}).get(value, value) }}{% if key in undecided %}<span class="r-undecided">未確定・{{ undecided[key] }}</span>{% endif %}</td></tr>{% endfor %}
+      </table></div>
+    </details>
+    <div class="r-products">
+    {% for slot in plan.slots %}{% set persona, concerns = scenario_lines(slot.scenario.text) %}
+      <article class="r-card r-product">
+        <h3><span class="r-product-num">商品{{ slot.ord + 1 }}</span>{{ slot.material_name }}</h3>
+        <p class="r-meta">質問項目<span>{{ slot.item_set_label }}</span></p>
+        <div class="r-scenario"><p class="r-label">課題文</p><p>{{ persona }}</p>{% if concerns %}<ul>{% for c in concerns %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}</div>
+        {% if slot.digest %}
+        <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}お客様のご意見<span class="r-count">{{ {"model": "モデルの出力", "manual": "研究者が作成または修正したもの", "demo": "デモ用"}[slot.digest.origin] }}</span></summary>
+          <p>{{ slot.digest.summary }}</p>
+          <ul>{% for f in slot.digest.features %}<li>{{ f.name }}（{{ sentiment_labels[f.sentiment] }}）：{{ f.summary }} <span class="muted">根拠の文 {{ f.span_ids|length }}件</span></li>{% endfor %}</ul>
+        </details>
+        {% endif %}
+        <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}質問内容（採点の基準）<span class="r-count">{{ slot.scenario.needs|length }}件</span></summary>
+          <div class="table-wrap"><table>
+          <thead><tr><th scope="col">鍵</th><th scope="col">種類</th><th scope="col">知りたいこと</th><th scope="col">一致と判断する要点</th></tr></thead>
+          <tbody>{% for n in slot.scenario.needs %}<tr><td>{{ n.key }}</td><td><span class="r-kind {{ n.kind }}">{{ need_kind(n.kind) }}</span></td><td>{{ n.text }}</td><td>{{ n.key_points }}</td></tr>{% endfor %}</tbody>
+          </table></div>
+        </details>
+      </article>
+    {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if not within %}
+<section class="r-step" id="arms" aria-labelledby="arms-title">
+  {{ step_head(steps, "arms") }}
+  <div class="r-step-body">
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">方式</th><th scope="col">位置づけ</th><th scope="col">状態</th><th scope="col"><span class="sr">操作</span></th></tr></thead>
+    <tbody>{% for a in plan.arms %}
+    <tr><td>{{ method_label(a.method) }}</td><td>{{ "主比較" if a.method in primary else "追加の比較" }}</td>
+      <td>{% if a.enabled %}<span class="r-state done">{{ icon("check") }}使う</span>{% else %}<span class="r-state todo">使わない</span>{% endif %}</td>
+      <td>{% if a.method not in primary %}<form class="inline" method="post" action="/research/experiments/{{ eid }}/arms/{{ a.method }}"><input type="hidden" name="enabled" value="{{ 0 if a.enabled else 1 }}"><button type="submit" class="small secondary">{{ "使わない設定にする" if a.enabled else "使う設定にする" }}</button></form>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+    </table></div>
+  </div>
+</section>
+{% endif %}
+
+{# ---- 招待 ---- #}
+<section class="r-step" id="invite" aria-labelledby="invite-title">
+  {{ step_head(steps, "invite") }}
+  <div class="r-step-body">
+    {% if closed.buyer %}<p class="r-closed">{{ icon("lock") }}受付を締め切ったため，招待は作成できません．</p>{% else %}
+    <form method="post" action="/research/experiments/{{ eid }}/invites" class="r-form">
+      <div class="r-fields">
+        {% if within %}<div><label for="group">群{{ need() }}</label>
+        <select id="group" name="group" required>{% for key, label in group_labels.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>{% endif %}
+        <div><label for="blocks">まとまりの数{{ need() }}</label>
+        <input id="blocks" name="blocks" type="number" min="1" max="200" value="1" required class="r-num-input">
+        <p class="r-help">1まとまり = {{ "4件（条件の順2通り × 商品の順2通り）" if within else (plan.arms|selectattr("enabled")|list|length * 2)|string + "件（方式 × 商品の順2通り）" }}</p></div>
+        <div><label for="stratum">層{{ need("opt") }}</label>
+        <input id="stratum" name="stratum" type="text" placeholder="例：ECサイトの利用が週1回以上"></div>
+      </div>
+      <button type="submit">招待を作成する</button>
+    </form>
+    {% endif %}
+    {% if invites %}
+    <details class="r-fold">
+      <summary>{{ icon("chevron-down", "disclosure") }}作成した招待<span class="r-count">{{ invites|length }}件</span></summary>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">番号</th>{% if within %}<th scope="col">条件の順</th>{% else %}<th scope="col">方式</th>{% endif %}<th scope="col">前半の商品</th><th scope="col">状態</th></tr></thead>
+      <tbody>{% for i in invites %}
+      <tr><td>{{ i.label }}</td><td>{% if i.conditions %}{{ i.conditions|fromjson|map("condition_label")|join(" → ") }}{% else %}{{ method_label(i.method) }}{% endif %}</td><td>商品{{ i.first_slot + 1 }}</td>
+        <td><span class="r-state {{ {'finished': 'done', 'active': 'now', 'unused': 'todo'}[i.state] }}">{{ {"finished": "完了", "active": "実施中", "unused": "未使用"}[i.state] }}</span></td></tr>
+      {% endfor %}</tbody>
+      </table></div>
+      <p class="r-help">招待コードは作成した直後の画面にだけ表示します．</p>
+    </details>
+    {% endif %}
+  </div>
+</section>
+
+{# ---- 実施 ---- #}
+<section class="r-step" id="run" aria-labelledby="run-title">
+  {{ step_head(steps, "run") }}
+  <div class="r-step-body">
+    <div class="r-grid-2">
+    {% for key, t in by_group.items() %}
+      <div class="r-card">
+        <h3>{{ group_labels[key] if within else method_label(key) }}</h3>
+        <div class="r-stats">{{ stat("完了", t.finished ~ "人") }}{{ stat("実施中", t.active ~ "人") }}{{ stat("招待", t.invites ~ "件") }}</div>
+        {{ stacked(progress_parts(t), "招待の使われ方") }}
+        {% if within %}
+        <table class="r-orders">
+          <caption>順序の均衡（完了 / 招待）</caption>
+          <thead><tr><th scope="col">条件の順</th><th scope="col">商品1が先</th><th scope="col">商品2が先</th></tr></thead>
+          <tbody>{% for row in orders[key]|batch(2) %}<tr><th scope="row">{{ row[0].conditions }}</th>{% for cell in row %}<td class="num"><b>{{ cell.finished }}</b> / {{ cell.invites }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+        {% endif %}
+      </div>
+    {% endfor %}
+    </div>
+    {% if sessions %}
+    <details class="r-fold">
+      <summary>{{ icon("chevron-down", "disclosure") }}セッション<span class="r-count">{{ sessions|length }}件</span></summary>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">招待</th><th scope="col">{{ "群" if within else "方式" }}</th><th scope="col">いまの段階</th><th scope="col">開始（UTC）</th><th scope="col"><span class="sr">シート</span></th></tr></thead>
+      <tbody>{% for s in sessions %}
+      <tr><td>{{ s.label }}</td><td>{{ group_labels.get(s.grp, s.grp) if within else method_label(s.method) }}</td><td>{% if s.ended_at %}<span class="r-state done">{{ icon("check") }}完了</span>{% else %}{{ step_label(s.step) }}{% endif %}</td><td>{{ when(s.started_at) }}</td><td><a href="/research/sessions/{{ s.id }}">聞き取りのシート</a></td></tr>
+      {% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}
+  </div>
+</section>
+
+{# ---- 締め切り（購入検討者） ---- #}
+<section class="r-step" id="close-buyer" aria-labelledby="close-buyer-title">
+  {{ step_head(steps, "close-buyer") }}
+  <div class="r-step-body">
+    {{ close_form("/research/experiments/" ~ eid ~ "/close", "buyer", closed.buyer, active_buyers, "購入検討者") }}
+  </div>
+</section>
+
+{% if within %}
+{# ---- 質問の採点 ---- #}
+<section class="r-step" id="score-q" aria-labelledby="score-q-title">
+  {{ step_head(steps, "score-q") }}
+  <div class="r-step-body">
+    <ol class="r-substeps">
+      <li><span>採点表を書き出し，2名に別々に配布する</span><a class="button secondary small" href="/research/experiments/{{ eid }}/question-sheet.csv">{{ icon("download") }}質問の採点表</a></li>
+      <li><span>記入した表を採点者ごとに取り込む</span>{{ upload_form("/research/experiments/" ~ eid ~ "/scores", "question", "採点を取り込む", "例：A") }}</li>
+      <li><span>判定が異なる行を協議し，採点者を <code>consensus</code> として取り込む</span></li>
+    </ol>
+    {{ stacked(q_parts, "質問の採点表の行") }}
+    <div class="r-stats">{{ stat("協議前の一致率", pct(agreement.question.exact), "2名が採点した" ~ agreement.question.pairs ~ "行のうち，判定が同じ行の割合") }}{{ stat("二値での一致率", pct(agreement.question.binary), "「一致」かそれ以外かで比較") }}{% for coder, n in q_progress.coders.items() %}{{ stat("採点者 " ~ coder, n ~ "行") }}{% endfor %}</div>
+  </div>
+</section>
+
+{# ---- 回答を求める ---- #}
+<section class="r-step" id="answer" aria-labelledby="answer-title">
+  {{ step_head(steps, "answer") }}
+  <div class="r-step-body">
+    {% if q_progress.disagree or q_progress.single or q_progress.unscored %}<p class="flag soft">{{ icon("circle-alert") }}採点が確定していない質問があります．回答者には，採点が確定した質問だけを割り付けます．</p>{% endif %}
+    {% if closed.answer %}<p class="r-closed">{{ icon("lock") }}受付を締め切ったため，招待は作成できません．</p>{% else %}
+    <form method="post" action="/research/experiments/{{ eid }}/answer-invites" class="r-form">
+      <div class="r-fields">
+        <div><label for="slot">商品{{ need() }}</label>
+        <select id="slot" name="slot" required>{% for s in plan.slots %}<option value="{{ s.ord }}">商品{{ s.ord + 1 }}：{{ s.material_name }}</option>{% endfor %}</select></div>
+        <div><label for="count">人数{{ need() }}</label><input id="count" name="count" type="number" min="1" max="200" value="1" required class="r-num-input"></div>
+        <div><label for="answer-label">メモ{{ need("opt") }}</label><input id="answer-label" name="label" type="text" placeholder="例：募集の経路"></div>
+      </div>
+      <button type="submit">招待を作成する</button>
+    </form>
+    {% endif %}
+    <div class="r-grid-2">
+    {% for s in plan.slots %}{% set t = answer_slots[s.ord] %}
+      <div class="r-card"><h3>商品{{ s.ord + 1 }}：{{ s.material_name }}</h3>{{ stacked(progress_parts(t), "使用経験者の招待の使われ方") }}</div>
+    {% endfor %}
+    </div>
+    <h3>回答枠の状態（第一の群）</h3>
+    {{ stacked(frame_parts, "回答枠の状態") }}
+    <p class="r-help">分母は，招待を作成した時点で抽出した回答枠です．招待が未使用か，相が未確定の{{ frames_outside }}件は分母に含めません．</p>
+  </div>
+</section>
+
+{# ---- 締め切り（回答） ---- #}
+<section class="r-step" id="close-answer" aria-labelledby="close-answer-title">
+  {{ step_head(steps, "close-answer") }}
+  <div class="r-step-body">
+    {% if not closed.buyer and not closed.answer %}<p class="flag soft">{{ icon("circle-alert") }}先に購入検討者の受付を締め切ってください．</p>{% endif %}
+    {{ close_form("/research/experiments/" ~ eid ~ "/close", "answer", closed.answer, answer_active, "使用経験者") }}
+  </div>
+</section>
+
+{# ---- 回答の採点 ---- #}
+<section class="r-step" id="score-a" aria-labelledby="score-a-title">
+  {{ step_head(steps, "score-a") }}
+  <div class="r-step-body">
+    <ol class="r-substeps">
+      <li><span>採点表を書き出し，2名に別々に配布する</span><a class="button secondary small" href="/research/experiments/{{ eid }}/answer-sheet.csv">{{ icon("download") }}回答の採点表</a></li>
+      <li><span>記入した表を採点者ごとに取り込む</span>{{ upload_form("/research/experiments/" ~ eid ~ "/scores", "answer", "採点を取り込む", "例：A") }}</li>
+      <li><span>判定が異なる行を協議し，採点者を <code>consensus</code> として取り込む</span></li>
+    </ol>
+    {{ stacked(a_parts, "回答の採点表の行") }}
+    <div class="r-stats">{{ stat("協議前の一致率", pct(agreement.answer.exact), "2名が採点した" ~ agreement.answer.pairs ~ "行のうち，判定が同じ行の割合") }}{{ stat("二値での一致率", pct(agreement.answer.binary), "「一致」かそれ以外かで比較") }}{% for coder, n in a_progress.coders.items() %}{{ stat("採点者 " ~ coder, n ~ "行") }}{% endfor %}</div>
+  </div>
+</section>
+{% else %}
+<section class="r-step" id="score" aria-labelledby="score-title">
+  {{ step_head(steps, "score") }}
+  <div class="r-step-body">
+    <p class="row"><a class="button secondary small" href="/interpret">受け手の画面</a><a class="button secondary small" href="/code?experiment={{ eid }}">採点の画面</a></p>
+  </div>
+</section>
+{% endif %}
+
+{# ---- 分析 ---- #}
+<section class="r-step" id="analyze" aria-labelledby="analyze-title">
+  {{ step_head(steps, "analyze") }}
+  <div class="r-step-body">
+    <p class="row"><a class="button small" href="/research/experiments/{{ eid }}/analysis">{{ icon("chart-column") }}分析を開く</a>
+    {% if within %}{% for name, label in [("h2", "H2の表"), ("frames", "H3の表"), ("phases", "H4の表")] %}<a class="button secondary small" href="/research/experiments/{{ eid }}/{{ name }}.csv">{{ icon("download") }}{{ label }}</a>{% endfor %}{% endif %}</p>
+  </div>
+</section>
+
+</div>
+</div>
+{% endblock %}

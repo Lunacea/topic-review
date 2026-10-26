@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}レビュー研究の実験システム{% endblock %}</title>
+<link rel="stylesheet" href="{{ asset('style.css') }}">
+</head>
+<body class="r-body">
+<header class="topbar">
+  <a class="area" href="/research">{% block area %}研究者{% endblock %}</a>
+  {% block nav %}{% endblock %}
+</header>
+{% block banner %}
+{% if token_state == "default" %}<p class="r-banner" role="note">{{ icon("lock") }}既定の合言葉で動作しています．参加者と同じサーバで運用する場合は，<code>STUDY_RESEARCH_TOKEN</code> で変更してください．</p>
+{% elif token_state == "open" %}<p class="r-banner" role="note">{{ icon("circle-alert") }}合言葉が空のため，誰でもこの画面を開けます．</p>{% endif %}
+{% endblock %}
+<main class="{% block main_class %}{% endblock %}">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

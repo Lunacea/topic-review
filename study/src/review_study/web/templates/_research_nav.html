@@ -1,0 +1,16 @@
+{% set here = request.url.path %}
+<nav class="r-nav" aria-label="研究者の画面">
+  <a href="/research"{% if here == "/research" or here.startswith("/research/experiments") or here.startswith("/research/owner") or here.startswith("/research/judge") or here.startswith("/research/sessions") %} aria-current="page"{% endif %}>実験の一覧</a>
+  <a href="/research/design"{% if here == "/research/design" %} aria-current="page"{% endif %}>研究の設計</a>
+  <a href="/research/export">{{ icon("download") }}記録の書き出し</a>
+  <details class="r-menu">
+    <summary>{{ icon("chevron-down", "disclosure") }}旧設計の作業</summary>
+    <div class="r-menu-list">
+      <a href="/rate">質問項目の評定</a>
+      <a href="/judge">既存の記述の参照判定</a>
+      <a href="/research/rq1">質問項目の集計</a>
+      <a href="/interpret">受け手の解釈（参加者間）</a>
+      <a href="/code">採点（参加者間）</a>
+    </div>
+  </details>
+</nav>

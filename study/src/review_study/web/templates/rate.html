@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}実験1の評定{% endblock %}
+{% block area %}旧設計：質問項目の評定{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<h1>実験1の評定</h1>
+<p class="muted">評価者：{{ judge }}／残り {{ remaining }} / {{ total }} 件</p>
+{% if not item %}
+<div class="panel"><p>すべて評定しました．ありがとうございました．</p></div>
+{% else %}
+<div class="panel accent"><h2 style="margin-top:0">質問項目</h2><p>{{ item.text }}</p></div>
+<form method="post" action="/rate" class="panel stack">
+  <input type="hidden" name="judge" value="{{ judge }}"><input type="hidden" name="sets" value="{{ sets }}"><input type="hidden" name="n" value="{{ n }}"><input type="hidden" name="item_id" value="{{ item.id }}">
+  <fieldset><legend>何によって確かめられる事柄か</legend>
+    <label style="font-weight:normal"><input type="radio" name="attribute_type" value="search" required> 仕様や商品説明で確かめられる（探索属性）</label>
+    <label style="font-weight:normal"><input type="radio" name="attribute_type" value="experience"> 使ってみないと分からない（経験属性）</label>
+    <label style="font-weight:normal"><input type="radio" name="attribute_type" value="unclear"> どちらともいえない</label></fieldset>
+  <fieldset><legend>下のレビューで答えが得られるか</legend>
+    <label style="font-weight:normal"><input type="radio" name="answerable" value="yes" required> 得られる</label>
+    <label style="font-weight:normal"><input type="radio" name="answerable" value="partial"> 一部だけ得られる</label>
+    <label style="font-weight:normal"><input type="radio" name="answerable" value="no"> 得られない</label>
+    <label style="font-weight:normal"><input type="radio" name="answerable" value="unsure"> 判断できない</label></fieldset>
+  <fieldset><legend>購入の判断に関わるか（1：関わらない〜5：大きく関わる）</legend>
+    <div class="scale">{% for v in range(1, 6) %}<label><input type="radio" name="relevance" value="{{ v }}" required> {{ v }}</label>{% endfor %}</div></fieldset>
+  <fieldset><legend>商品説明にないことを事実として前提にしていないか</legend>
+    <label style="font-weight:normal"><input type="radio" name="grounded" value="1" required> 前提にしていない</label>
+    <label style="font-weight:normal"><input type="radio" name="grounded" value="0"> 前提にしている</label></fieldset>
+  <label for="note">メモ（任意）</label><input id="note" name="note" type="text">
+  <p><button type="submit">保存して次へ</button></p>
+</form>
+<h2>評定の材料：{{ material.name }}</h2>
+<pre>{{ material.info }}</pre>
+<h3>レビュー（{{ material.reviews|length }}件）</h3>
+{% for r in material.reviews %}<div class="review"><div class="meta">{{ r.external_id }}（評価 {{ r.rating }}）</div><p>{{ r.text }}</p></div>{% endfor %}
+{% endif %}
+{% endblock %}

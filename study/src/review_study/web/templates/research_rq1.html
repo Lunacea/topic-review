@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}実験1の集計{% endblock %}
+{% block area %}研究者{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<h1>質問項目の集計</h1>
+<p>同じ商品について，作成方法の異なる質問項目の集合を選択してください．評定が付いた項目だけを集計します．</p>
+{% if error %}<p class="flag">{{ error }}</p>{% endif %}
+<form method="get" action="/research/rq1" class="panel" id="rq1-form">
+{% for s in item_sets %}
+  <p><label style="font-weight:normal"><input type="checkbox" value="{{ s.id }}" {{ "checked" if s.id in chosen else "" }} class="set"> {{ s.material_name }}：{{ s.label }}（{{ s.origin }}）</label></p>
+{% endfor %}
+  <input type="hidden" name="sets" id="sets" value="{{ chosen|join(',') }}">
+  <p><button type="submit">集計する</button></p>
+</form>
+<script>
+document.getElementById("rq1-form").addEventListener("submit", function () {
+  var ids = Array.from(document.querySelectorAll("input.set:checked")).map(function (e) { return e.value; });
+  document.getElementById("sets").value = ids.join(",");
+});
+</script>
+{% if summary %}<pre>{{ summary }}</pre>{% endif %}
+<p class="note">重なりの計算には簡易な埋め込みを使います．概況の確認用であり，論文の数値は analyze コマンドの出力を使います．</p>
+{% endblock %}

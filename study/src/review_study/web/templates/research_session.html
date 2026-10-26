@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% from "_ui.html" import need %}
+{% from "_research_ui.html" import stat %}
+{% block title %}聞き取りのシート{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}r-wide-main{% endblock %}
+{% block content %}
+{% macro reasons(record_id) %}{% set a = reflection.get(record_id) %}{% if a %}<dl class="r-reason"><dt>理由</dt><dd>{{ a.get("reason", "—") }}</dd>{% if a.get("origin") %}<dt>気になった時点</dt><dd>{{ a.origin }}</dd><dt>大事さ</dt><dd>{{ a.importance }}</dd>{% endif %}{% if a.get("use") %}<dt>使い道</dt><dd>{{ a.use }}</dd>{% endif %}</dl>{% endif %}{% endmacro %}
+{% set conds = session.conditions|fromjson if session.conditions else [] %}
+<nav class="r-crumbs" aria-label="現在地"><a href="/research">実験の一覧</a>{{ icon("chevron-right", "crumb-sep") }}<a href="/research/experiments/{{ session.experiment_id }}#run">実験</a>{{ icon("chevron-right", "crumb-sep") }}<span>聞き取りのシート</span></nav>
+<header class="r-page-head">
+  <div><h1>聞き取りのシート</h1>
+  <p class="r-meta">{% if conds %}{{ conds|map("condition_label")|join(" → ") }}{% else %}{{ method_label(session.method) }}{% endif %}<span>開始 {{ when(session.started_at) }}（UTC）</span></p></div>
+  <div class="r-head-side"><span class="r-status {{ 'done' if session.ended_at else 'open' }}">{% if session.ended_at %}{{ icon("check") }}完了{% else %}{{ step_label(step) }}{% endif %}</span></div>
+</header>
+
+<div class="r-layout r-sheet">
+<aside class="r-aside">
+  <section class="r-card r-questions" aria-labelledby="q-title">
+    <h2 id="q-title">聞き取りの質問</h2>
+    <ol>{% for q in questions %}<li>{{ q }}</li>{% endfor %}</ol>
+  </section>
+</aside>
+<div class="r-steps">
+{% for p in phases %}
+  <section class="r-section" aria-labelledby="phase-{{ p.phase }}">
+    <h2 id="phase-{{ p.phase }}"><span class="r-product-num">{{ "前半" if p.phase == 1 else "後半" }}</span>{{ p.view.material.name }}{% if conds %}<span class="r-cond">{{ conds[p.phase - 1]|condition_label }}</span>{% endif %}</h2>
+    {% if p.view.scenario %}{% set persona, concerns = scenario_lines(p.view.scenario.text) %}<div class="r-scenario"><p class="r-label">課題文</p><p>{{ persona }}</p>{% if concerns %}<ul>{% for c in concerns %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}</div>{% endif %}
+    <div class="r-stats">{{ stat("記録", p.records|length ~ "件") }}{{ stat("記録にかかった時間", num(metrics["time_" ~ p.phase ~ "_sec"], 0) ~ "秒") }}{{ stat("トピックのボタン", metrics["feature_clicks_" ~ p.phase] ~ "回") }}</div>
+    {% if p.records %}<ol class="r-records">{% for r in p.records %}<li><p>{{ r.display }}{% if p.phase == 1 and not r.counts %}<span class="r-state todo">採点の対象外</span>{% endif %}</p>{{ reasons(r.id) }}</li>{% endfor %}</ol>{% else %}<p class="muted">記録なし</p>{% endif %}
+  </section>
+{% endfor %}
+{% if recall %}
+  <section class="r-section" aria-labelledby="recall-title">
+    <h2 id="recall-title">事後の書き出し</h2>
+    <ol class="r-records">{% for r in recall %}<li><p>{{ r.text }}</p></li>{% endfor %}</ol>
+  </section>
+{% endif %}
+  <section class="r-section" aria-labelledby="rating-title">
+    <h2 id="rating-title">評価</h2>
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">質問</th><th scope="col" class="num">回答</th><th scope="col">理由</th></tr></thead>
+    <tbody>{% for key, text in rating_questions.items() %}<tr><td>{{ text }}</td><td class="num">{{ metrics.rating.get(key, "—") }}</td><td>{{ metrics.rating_reasons.get(key, "") }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="r-section" aria-labelledby="general-title">
+    <h2 id="general-title">振り返り（全体）</h2>
+    {% if general %}<table class="r-kv">{% for key, text in general_questions.items() %}{% if general.get(key) %}<tr><th scope="row">{{ text }}</th><td>{{ general[key] }}</td></tr>{% endif %}{% endfor %}</table>{% else %}<p class="muted">回答なし</p>{% endif %}
+  </section>
+  <section class="r-section" aria-labelledby="profile-title">
+    <h2 id="profile-title">あなたについて</h2>
+    {% if metrics.profile %}<table class="r-kv">{% for key, value in metrics.profile.items() %}<tr><th scope="row">{{ profile_labels.get(key, key) }}</th><td>{{ value }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">回答なし</p>{% endif %}
+  </section>
+  <section class="r-section" id="notes" aria-labelledby="notes-title">
+    <h2 id="notes-title">聞き取りのメモ</h2>
+    {% for n in notes %}<div class="r-note"><p class="r-meta">{{ when(n.created_at) }}<span>{{ n.author or "記録者の記入なし" }}</span></p><p>{{ n.text }}</p></div>{% endfor %}
+    <form method="post" action="/research/sessions/{{ session.id }}/notes" class="r-form">
+      <div class="r-fields">
+        <div><label for="author">記録者{{ need("opt") }}</label><input id="author" name="author" type="text"></div>
+      </div>
+      <label for="note-text">メモ{{ need() }}</label><textarea id="note-text" name="text" required></textarea>
+      <button type="submit">メモを追加する</button>
+    </form>
+  </section>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<nav class="r-crumbs" aria-label="現在地"><a href="/research">実験の一覧</a>{{ icon("chevron-right", "crumb-sep") }}<a href="{{ back }}">{{ name }}</a>{{ icon("chevron-right", "crumb-sep") }}<span>{{ title }}</span></nav>
+<h1>{{ title }}（{{ rows|length }}件）</h1>
+<p class="flag soft" role="note">{{ icon("circle-alert") }}招待コードはこの画面にだけ表示します．印刷するか，控えを取ってから戻ってください．</p>
+<p class="r-does">{{ lead }}</p>
+<div class="table-wrap"><table class="r-codes">
+<thead><tr>{% for key in rows[0] %}<th scope="col">{{ key }}</th>{% endfor %}</tr></thead>
+<tbody>{% for r in rows %}<tr>{% for key, value in r.items() %}<td>{% if key == "招待コード" %}<code>{{ value }}</code>{% else %}{{ value }}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+<p class="row r-noprint"><button type="button" class="secondary" onclick="window.print()">{{ icon("printer") }}印刷する</button><a class="button" href="{{ back }}">実験の画面に戻る</a></p>
+{% endblock %}

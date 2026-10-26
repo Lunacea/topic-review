@@ -1,0 +1,40 @@
+{# 参加者の画面で共通に使う部品．説明は文を短くし，実際の部品の見本と並べて示す． #}
+{% macro sample(kind) %}
+  {% if kind == "topic" %}
+  <span class="sample" aria-hidden="true"><span class="chip small on">モーターの音</span><span class="sample-arrow">{{ icon("chevron-right") }}</span><span class="sample-mark">強調された記述</span></span>
+  {% elif kind == "pills" %}
+  <span class="sample" aria-hidden="true"><span class="pill pill-used">{{ icon("bookmark-check", "pill-icon") }}判断材料になった</span><span class="pill pill-detail">{{ icon("circle-help", "pill-icon") }}もっと詳しく知りたい</span></span>
+  {% elif kind == "unwritten" %}
+  <span class="sample" aria-hidden="true"><span class="chip dashed">手入れ<span class="chip-sub">レビューに記述なし</span></span><span class="chip dashed">ほかのトピック</span></span>
+  {% elif kind == "question" %}
+  <span class="sample" aria-hidden="true"><span class="excerpt">充電は何分もちますか</span><span class="pill solid">追加</span></span>
+  {% elif kind == "owner" %}
+  <span class="sample" aria-hidden="true"><span class="chip">経験と一致する</span><span class="chip">経験と異なる</span><span class="pill solid">保存</span></span>
+  {% elif kind == "answer" %}
+  <span class="sample" aria-hidden="true"><span class="chip">経験したので答えられる</span><span class="sample-arrow">{{ icon("chevron-right") }}</span><span class="excerpt">答えを書く</span></span>
+  {% elif kind == "confirm" %}
+  <span class="sample" aria-hidden="true"><span class="pill primary-sample">記録を確定して次へ</span></span>
+  {% endif %}
+{% endmacro %}
+
+{# 入力欄の見出しに付ける印．必須は塗り，任意は枠だけにして，見出しを読まなくても区別できるようにする． #}
+{% macro need(kind="must", text="") -%}
+<span class="need {{ kind }}">{{ text or ("任意" if kind == "opt" else "必須") }}</span>
+{%- endmacro %}
+
+{% macro how_steps(steps, label="手順") %}
+<ol class="how-steps" aria-label="{{ label }}">
+  {% for step in steps %}
+  <li class="{{ '' if step.sample else 'no-sample' }}"><p class="how-text">{{ step.text }}</p>{% if step.sample %}{{ sample(step.sample) }}{% endif %}</li>
+  {% endfor %}
+</ol>
+{% endmacro %}
+
+{# 課題文．どんな人かを1行で示し，知りたいこと・気にしていることを箇条で並べる． #}
+{% macro situation(scenario, label="この人の状況と気にしていること") %}
+<div class="situation">
+  {% if label %}<span class="situation-label">{{ label }}</span>{% endif %}
+  <p class="persona">{{ scenario.persona }}</p>
+  {% if scenario.concerns %}<ul class="concerns">{% for c in scenario.concerns %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
+</div>
+{% endmacro %}

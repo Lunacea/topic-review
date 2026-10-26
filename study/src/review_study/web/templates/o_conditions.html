@@ -1,0 +1,29 @@
+{% extends "p_base.html" %}
+{% block title %}{{ "あなたの使い方" if fields else "商品の使用について" }}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{{ "あなたの使い方" if fields else "商品の使用について" }}</h1>
+  {% if not fields %}<p>「{{ material.name }}」の使用について，次の質問に答えてください．このあとレビューの記述ごとに，あなたの経験と比べてもらいます．</p>
+  {% elif lead %}<p>{{ lead }}</p><p class="note">対象の商品：{{ material.name }}</p>{% else %}
+  <p>「{{ material.name }}」を，ふだんどのように使っているかを教えてください．このあとレビューの文ごとに，あなたの経験と比べてもらいます．答えは，この使い方での経験として記録します．</p>
+  <p class="note">文によって思い浮かべる使い方が違うときは，文ごとに変えられます．ここで使い方を変更しても，すでに保存した文の答えと使い方は変わりません．</p>{% endif %}
+  {% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+  <form method="post" action="{{ action or '/o/conditions' }}">
+    {% if usage_questions %}<fieldset><legend>商品の使用について</legend>
+    {% for q in usage_questions %}
+    <label for="usage-{{ q.key }}">{{ q.text }}</label>
+    <textarea id="usage-{{ q.key }}" name="usage:{{ q.key }}" maxlength="600" required>{{ usage_answers.get(q.key, "") }}</textarea>
+    {% endfor %}
+    </fieldset>{% endif %}
+    {% for key, label in fields.items() %}
+    <label for="cond-{{ key }}">{{ label }}</label>
+    <select id="cond-{{ key }}" name="{{ key }}" required>
+      <option value="">選んでください</option>
+      {% for v in options[key] %}<option value="{{ v }}"{% if current.get(key) == v %} selected{% endif %}>{{ v }}</option>{% endfor %}
+    </select>
+    {% endfor %}
+    <p><button type="submit" class="primary wide">次へ</button></p>
+  </form>
+</section>
+{% endblock %}

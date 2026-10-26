@@ -1,0 +1,1127 @@
+[
+  {
+    "id": "E50-naacl2021",
+    "status": "downloaded",
+    "url": "https://aclanthology.org/2021.naacl-main.55.pdf",
+    "file": "papers/E50-naacl2021.pdf",
+    "bytes": 879764,
+    "pages": "14",
+    "sha256": "fd4dfebc2dfd95a27fd1ddc63dfa482a02fed88c2f68542468e69e9575ef210f",
+    "attempts": [],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "E11-www2016",
+    "status": "downloaded",
+    "url": "https://archives.iw3c2.org/www2016/WWW2016-Proceedings/proceedings/p625.pdf",
+    "file": "papers/E11-www2016.pdf",
+    "bytes": 1680515,
+    "pages": "11",
+    "sha256": "7d33dab11b109cc983c5a91164351326eaa4053a5ef5d3de0d2fc655cd2baad5",
+    "attempts": [],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "E32-science2013",
+    "status": "downloaded",
+    "url": "https://snap.stanford.edu/class/cs224w-readings/muchnik13bias.pdf",
+    "file": "papers/E32-science2013.pdf",
+    "bytes": 438006,
+    "pages": "6",
+    "sha256": "6dccef12578472d0235d616257736bf68ee82595ebda622b0f79af7930f9c848",
+    "attempts": [],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "N12-dss2026",
+    "status": "downloaded",
+    "attempts": [
+      {
+        "url": "https://www.sciencedirect.com/science/article/pii/S0167923625001472/pdfft?isDTMRedir=true&download=true",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "acquisition": "user-provided",
+    "file": "papers/N12-dss2026.pdf",
+    "version": "出版社掲載版",
+    "bytes": 2229881,
+    "pages": "13",
+    "sha256": "eb65f27ee0cc15ad3ffff52c7bf9ef16684e3af0f7e6da3050beba697a369bd7"
+  },
+  {
+    "id": "E65-acl2026",
+    "status": "downloaded",
+    "url": "https://aclanthology.org/2026.acl-long.147.pdf",
+    "file": "papers/E65-acl2026.pdf",
+    "bytes": 473710,
+    "pages": "15",
+    "sha256": "5a13e390ec2943b7a295acd1b9104fa30cdbd6e2bd39b84a205029536f5f6758",
+    "attempts": [],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "E65-arxiv2024v1",
+    "status": "downloaded",
+    "url": "https://arxiv.org/pdf/2403.03952v1",
+    "file": "papers/E65-arxiv2024v1.pdf",
+    "bytes": 459260,
+    "pages": "12",
+    "sha256": "33f02cdfa6a37a09fa51987bb886c7b0c89c488a22647131c51f869fc690b902",
+    "attempts": [],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "E56-eacl2023",
+    "status": "downloaded",
+    "url": "https://aclanthology.org/2023.findings-eacl.125.pdf",
+    "file": "papers/E56-eacl2023.pdf",
+    "bytes": 603665,
+    "pages": "9",
+    "sha256": "247a6c9eefe0a4c5289c29543e84bca73e3a9e74b440c9288020cff5d1e44913",
+    "attempts": [],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "E58-sigir2019",
+    "status": "downloaded",
+    "url": "https://arxiv.org/pdf/1907.06554",
+    "file": "papers/E58-sigir2019.pdf",
+    "bytes": 2483597,
+    "pages": "10",
+    "sha256": "2468c0e24ebd074432e9a9c35d061e08815561661f9b7c8ef5009f5d22c2390b",
+    "attempts": [],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "E12-sigir2024",
+    "status": "downloaded",
+    "url": "https://cdn.amazon.science/42/6e/c7c7aed9433d87fd1ab1f8bef4ff/question-suggestion-for-conversational-shopping-assistants-using-product-metadata.pdf",
+    "file": "papers/E12-sigir2024.pdf",
+    "bytes": 463250,
+    "pages": "5",
+    "sha256": "3a082b7771b1adc5337d84696d29dfd2fc127fc7f014d7478c4d3c817ee8838b",
+    "attempts": [
+      {
+        "url": "https://assets.amazon.science/42/6e/c7c7aed9433d87fd1ab1f8bef4ff/question-suggestion-for-conversational-shopping-assistants-using-product-metadata.pdf",
+        "error": "HTTP Error 404: Not Found"
+      }
+    ],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "N14-ijec2013",
+    "status": "downloaded",
+    "url": "https://ndownloader.figshare.com/files/50514981",
+    "file": "papers/N14-ijec2013.pdf",
+    "bytes": 654604,
+    "pages": "50",
+    "sha256": "cb86535764e47583e10e7b35d143398b882803e8f07da83040b805677ae5faff",
+    "attempts": [
+      {
+        "url": "https://www.tandfonline.com/doi/pdf/10.2753/JEC1086-4415170404",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06"
+  },
+  {
+    "id": "N09-jep2014",
+    "status": "downloaded",
+    "attempts": [
+      {
+        "url": "https://psycnet.apa.org/journals/xge/143/5/2020.pdf",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://jakewestfall.org/publications/power.pdf",
+        "error": "HTTP Error 410: Gone"
+      },
+      {
+        "url": "https://www.colorado.edu/psych-neuro/sites/default/files/attached-files/westfall_kenny_judd_2014.pdf",
+        "error": "HTTP Error 404: Not Found"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "acquisition": "user-provided",
+    "file": "papers/N09-jep2014.pdf",
+    "version": "先行公開版・掲載頁との対応未照合",
+    "bytes": 2094034,
+    "pages": "26",
+    "sha256": "c1290f9838df192f6b8cfc8a3d66d08f8b01eed6569751b177d7fc16c75d3ab6"
+  },
+  {
+    "id": "E26-jdoc1982",
+    "status": "downloaded",
+    "attempts": [
+      {
+        "url": "https://surface.syr.edu/cgi/viewcontent.cgi?article=1149&context=istpub",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "acquisition": "user-provided",
+    "file": "papers/E26-jdoc1982.pdf",
+    "version": "著者最終稿・リポジトリ表紙付き",
+    "bytes": 242878,
+    "pages": "12",
+    "sha256": "0dde18fde67ed3248cbd5ed7539d3beacbaf40d536808b705b966f29e0ac482d"
+  },
+  {
+    "id": "E40-misq2010",
+    "status": "downloaded",
+    "attempts": [
+      {
+        "url": "https://www.researchgate.net/profile/Susan-Mudambi/publication/220259990_What_Makes_a_Helpful_Online_Review_A_Study_of_Customer_Reviews_on_Amazoncom/links/09e4150ecd21880bc6000000/What-Makes-a-Helpful-Online-Review-A-Study-of-Customer-Reviews-on-AmazonCom1.pdf",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://aisel.aisnet.org/cgi/viewcontent.cgi?article=2871&context=misq",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "acquisition": "user-provided",
+    "file": "papers/E40-misq2010.pdf",
+    "version": "出版社掲載版",
+    "bytes": 406939,
+    "pages": "17",
+    "sha256": "bc0109fa177782ec2cd275e192491058caccd80f0c811a8d831a2bbbfca438a4"
+  },
+  {
+    "id": "E47-schuman-presser-1981",
+    "status": "unavailable",
+    "source": "user-report",
+    "checked_date": "2026-10-06",
+    "reason": "ユーザーから本文確認不可との連絡．今回の取得対象から外し，実験結果・回答形式の効果の採用を保留する．"
+  },
+  {
+    "id": "E02-firstmonday2023",
+    "status": "downloaded",
+    "file": "papers/E02-firstmonday2023.pdf",
+    "bytes": 674500,
+    "pages": "22",
+    "sha256": "6794b755f193cd7a2ec52305f378cddc8327550a7b1884300aefd8d30934a300",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://firstmonday.org/ojs/index.php/fm/article/download/13157/11299",
+    "final_url": "https://firstmonday.org/ojs/index.php/fm/article/download/13157/11299",
+    "version": "First Mondayの原著ページをPDFで公開した版",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E02.md"
+  },
+  {
+    "id": "E59-sigir2020",
+    "status": "downloaded",
+    "file": "papers/E59-sigir2020.pdf",
+    "bytes": 3131732,
+    "pages": "10",
+    "sha256": "7002e12893037c827230207841f5fba52d1fd63ec7df832556da19b27869479c",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://bhaskar-mitra.github.io/files/3397271.3401160.pdf",
+    "final_url": "https://bhaskar-mitra.github.io/files/3397271.3401160.pdf",
+    "version": "SIGIR 2020掲載版・著者公開",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E59.md"
+  },
+  {
+    "id": "E15-recsys2020",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2020/10/who.does_.not_.like_.dinosaurs.pdf",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2020/10/who.does_.not_.like_.dinosaurs.pdf?download=1",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://www.microsoft.com/en-us/research/wp-content/uploads/2020/10/who.does_.not_.like_.dinosaurs.pdf/",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://www.microsoft.com/en-us/research/uploads/prod/2020/10/who.does_.not_.like_.dinosaurs.pdf",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": true,
+    "fulltext_access": "web-reader",
+    "fulltext_url": "https://www.microsoft.com/en-us/research/uploads/prod/2020/10/who.does_.not_.like_.dinosaurs.pdf",
+    "pages": "10",
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/E15.md",
+    "original_acquisition_status": "closed-unavailable-per-user",
+    "user_report_date": "2026-10-06",
+    "user_report": "Original document unavailable to the user; seek accessible related primary sources instead.",
+    "alternative_notes": []
+  },
+  {
+    "id": "E17-cscw2015",
+    "status": "downloaded",
+    "file": "papers/E17-cscw2015.pdf",
+    "bytes": 6888014,
+    "pages": "12",
+    "sha256": "5077ca7ed37720e636b5108540fdd831792375d2efe18b200ed7891f76e1c4d8",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://www.cs.cmu.edu/~spdow/files/CrowdFeedback-Voyant-cscw2015.pdf",
+    "final_url": "https://www.cs.cmu.edu/~spdow/files/CrowdFeedback-Voyant-cscw2015.pdf",
+    "version": "CSCW 2015会議論文版・著者公開",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E17.md"
+  },
+  {
+    "id": "E18-cscw2016",
+    "status": "downloaded",
+    "file": "papers/E18-cscw2016.pdf",
+    "bytes": 653156,
+    "pages": "13",
+    "sha256": "5f07d5c90e246c3d1d0081d84dc3b198b6d3fc6ea4d792c13ff37efa80d22863",
+    "attempts": [
+      {
+        "url": "https://escholarship.org/content/qt3nh311v9/qt3nh311v9.pdf",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://www.kurtluther.com/pdf/CrowdCrit_CSCW_2016_camera.pdf",
+        "error": "HTTP Error 404: Not Found"
+      },
+      {
+        "url": "https://kurtluther.com/pdf/CrowdCrit_CSCW_2016_camera.pdf",
+        "error": "HTTP Error 404: Not Found"
+      },
+      {
+        "url": "https://pdfs.semanticscholar.org/7c0c/1bef1e605fd5b8929ef623861ec59f930b35.pdf",
+        "error": "PDFではない応答"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "url": "https://people.eecs.berkeley.edu/~bjoern/papers/yuan-crowdcrit-cscw2016.pdf",
+    "final_url": "https://people.eecs.berkeley.edu/~bjoern/papers/yuan-crowdcrit-cscw2016.pdf",
+    "version": "CSCW 2016掲載版・共著者の大学公開",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E18.md"
+  },
+  {
+    "id": "E13-sigirecom2025",
+    "status": "downloaded",
+    "file": "papers/E13-sigirecom2025.pdf",
+    "bytes": 1143265,
+    "pages": "10",
+    "sha256": "325ca23c3d043109936a6f6d4e964fa41e39d03b992785f97d1a9714b5f57755",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://ceur-ws.org/Vol-4123/paper_6.pdf",
+    "final_url": "https://ceur-ws.org/Vol-4123/paper_6.pdf",
+    "version": "SIGIR Workshop on eCommerce 2025・CEUR掲載版",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E13.md"
+  },
+  {
+    "id": "E24-semeval2016",
+    "status": "downloaded",
+    "file": "papers/E24-semeval2016.pdf",
+    "bytes": 432361,
+    "pages": "12",
+    "sha256": "6bd50ad93b39bbbafe70d2ce4b0690de5018c3926d68c422aea7fcff5ef30dd2",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://aclanthology.org/S16-1002.pdf",
+    "final_url": "https://aclanthology.org/S16-1002.pdf",
+    "version": "SemEval 2016掲載版",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E24.md"
+  },
+  {
+    "id": "E25-acl2021",
+    "status": "downloaded",
+    "file": "papers/E25-acl2021.pdf",
+    "bytes": 560576,
+    "pages": "11",
+    "sha256": "607976d42b2adcef11ccea06bd4de23b49af7a8cc5aad994fdf8d96b3549c5a8",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://aclanthology.org/2021.acl-long.29.pdf",
+    "final_url": "https://aclanthology.org/2021.acl-long.29.pdf",
+    "version": "ACL-IJCNLP 2021掲載版",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E25.md"
+  },
+  {
+    "id": "E35-jpe1970",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://www.journals.uchicago.edu/doi/pdf/10.1086/259630",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": false,
+    "fulltext_access": "abstract-or-metadata-only",
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/E35.md",
+    "original_acquisition_status": "closed-unavailable-per-user",
+    "user_report_date": "2026-10-06",
+    "user_report": "Original document unavailable to the user; seek accessible related primary sources instead.",
+    "alternative_notes": [
+      "notes/E40.md"
+    ]
+  },
+  {
+    "id": "E41-ijec2012",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://www.tandfonline.com/doi/pdf/10.2753/JEC1086-4415170204",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": false,
+    "fulltext_access": "abstract-or-metadata-only",
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/E41.md",
+    "original_acquisition_status": "closed-unavailable-per-user",
+    "user_report_date": "2026-10-06",
+    "user_report": "Original document unavailable to the user; seek accessible related primary sources instead.",
+    "alternative_notes": [
+      "notes/N17.md",
+      "notes/N14.md"
+    ]
+  },
+  {
+    "id": "E42-jrcs2023",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://www.sciencedirect.com/science/article/pii/S0969698923000474/pdfft?isDTMRedir=true&download=true",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": false,
+    "fulltext_access": "abstract-or-metadata-only",
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/E42.md",
+    "original_acquisition_status": "closed-unavailable-per-user",
+    "user_report_date": "2026-10-06",
+    "user_report": "Original document unavailable to the user; seek accessible related primary sources instead.",
+    "alternative_notes": [
+      "notes/N14.md"
+    ]
+  },
+  {
+    "id": "N11-dss2017",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://www.sciencedirect.com/science/article/pii/S0167923617301197/pdfft?isDTMRedir=true&download=true",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": false,
+    "fulltext_access": "abstract-or-metadata-only",
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/N11.md",
+    "original_acquisition_status": "closed-unavailable-per-user",
+    "user_report_date": "2026-10-06",
+    "user_report": "Original document unavailable to the user; seek accessible related primary sources instead.",
+    "alternative_notes": [
+      "notes/N18.md"
+    ]
+  },
+  {
+    "id": "E44-www2009",
+    "status": "downloaded",
+    "file": "papers/E44-www2009.pdf",
+    "bytes": 673200,
+    "pages": "10",
+    "sha256": "776fd1517e56e754a8069002800383b02b1cdc02353676b274011be920eda4c7",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://www.cs.cornell.edu/home/llee/papers/helpful.pdf",
+    "final_url": "https://www.cs.cornell.edu/home/llee/papers/helpful.pdf",
+    "version": "WWW 2009会議論文版・著者公開",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E44.md"
+  },
+  {
+    "id": "E45-database2018",
+    "status": "downloaded",
+    "attempts": [
+      {
+        "url": "https://dl.acm.org/doi/pdf/10.1145/3229335.3229341",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": true,
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/E45.md",
+    "file": "papers/E45-database2018.pdf",
+    "bytes": 1573305,
+    "pages": "14",
+    "sha256": "dd21cdd1dc84c0b9fc87a1ddfc14989b4d24949af22c33c4976a83b0a7361a81",
+    "acquisition": "user-provided",
+    "original_filename": "3229335.3229341.pdf",
+    "version": "published",
+    "identity_checked": true
+  },
+  {
+    "id": "E69-cacm2009",
+    "status": "downloaded",
+    "attempts": [
+      {
+        "url": "https://dl.acm.org/doi/pdf/10.1145/1562764.1562800",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": true,
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/E69.md",
+    "file": "papers/E69-cacm2009.pdf",
+    "bytes": 446372,
+    "pages": "4",
+    "sha256": "9c33e8013db6c9830e7ae5e21d213fbb7f4afdd52a8e8b507e7f5d56faa3665b",
+    "acquisition": "user-provided",
+    "original_filename": "1562764.1562800.pdf",
+    "version": "published",
+    "identity_checked": true
+  },
+  {
+    "id": "E48-jcr1998",
+    "status": "downloaded",
+    "file": "papers/E48-jcr1998.pdf",
+    "bytes": 3628147,
+    "pages": "31",
+    "sha256": "28e913c26d358b2caaeb59fdd3171e4b8c6a1143697ef7f1f9f43c79859ce8a0",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://people.duke.edu/~jrb12/bio/Jim/48.pdf",
+    "final_url": "https://people.duke.edu/~jrb12/bio/Jim/48.pdf",
+    "version": "JCR 1998掲載版・著者大学公開・画像PDF",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E48.md"
+  },
+  {
+    "id": "E60-gesis2017",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://www.ssoar.info/ssoar/bitstream/handle/document/56166/ssoar-2017-behr_et_al-Web_probing_-_implementing_probing.pdf",
+        "error": "PDFではない応答"
+      },
+      {
+        "url": "https://www.gesis.org/fileadmin/admin/Dateikatalog/pdf/guidelines/web_probing_behr_2017.pdf",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://www.ssoar.info/ssoar/bitstream/handle/document/56166/ssoar-2017-behr_et_al-Web_probing_-_implementing_probing.pdf?sequence=1&isAllowed=y",
+        "error": "PDFではない応答"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": true,
+    "fulltext_access": "web-reader",
+    "fulltext_url": "https://www.gesis.org/fileadmin/admin/Dateikatalog/pdf/guidelines/web_probing_behr_2017.pdf",
+    "pages": "20",
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/E60.md",
+    "original_acquisition_status": "closed-unavailable-per-user",
+    "user_report_date": "2026-10-06",
+    "user_report": "Original document unavailable to the user; seek accessible related primary sources instead.",
+    "alternative_notes": []
+  },
+  {
+    "id": "E57-www2019",
+    "status": "downloaded",
+    "file": "papers/E57-www2019.pdf",
+    "bytes": 920909,
+    "pages": "7",
+    "sha256": "100862d7f01b6705d53a9cc166483f6cf7bce43ca2e8355b4e293324fdcf0fae",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "url": "https://cdn.amazon.science/92/27/6409b2524ab194ba62e4d2c53d02/productqna-answering-user-questions-on-e-commerce-product-pages.pdf",
+    "final_url": "https://cdn.amazon.science/92/27/6409b2524ab194ba62e4d2c53d02/productqna-answering-user-questions-on-e-commerce-product-pages.pdf",
+    "version": "WWW Companion 2019掲載版・著者機関公開",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E57.md"
+  },
+  {
+    "id": "E64-psychrev1977",
+    "status": "downloaded",
+    "file": "papers/E64-psychrev1977.pdf",
+    "bytes": 1276689,
+    "pages": "29",
+    "sha256": "e5e0d888cfdfdeb2bb709925290203cbc6a89f143634d38ea0b2769ea93a653d",
+    "attempts": [
+      {
+        "url": "https://deepblue.lib.umich.edu/bitstream/handle/2027.42/92167/TellingMoreThanWeCanKnow.pdf",
+        "error": "HTTP Error 404: Not Found"
+      },
+      {
+        "url": "https://www.wisebrain.org/papers/Self-ReportofInnerStates.pdf",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "url": "https://gwern.net/doc/psychology/cognitive-bias/illusion-of-depth/1977-nisbett.pdf",
+    "final_url": "https://gwern.net/doc/psychology/cognitive-bias/illusion-of-depth/1977-nisbett.pdf",
+    "version": "Psychological Review 1977掲載版の公開転載",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "priority_group": "P2",
+    "note": "notes/E64.md"
+  },
+  {
+    "id": "E63-sage2005",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://au.sagepub.com/en-gb/anz/node/46746/download.pdf",
+        "error": "PDFではない応答"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "fulltext_checked": false,
+    "fulltext_access": "abstract-or-metadata-only",
+    "reason": "公開先を確認したが，この環境ではPDFを保存できなかった．本文の確認範囲は個別ノートに記録．",
+    "priority_group": "P2",
+    "note": "notes/E63.md",
+    "original_acquisition_status": "closed-unavailable-per-user",
+    "user_report_date": "2026-10-06",
+    "user_report": "Original document unavailable to the user; seek accessible related primary sources instead.",
+    "alternative_notes": [
+      "notes/N16.md"
+    ]
+  },
+  {
+    "id": "E29-ampps2018",
+    "status": "downloaded",
+    "url": "https://pure.tue.nl/ws/portalfiles/portal/91049519/PREPRINT_Lakens_etal_EquivalenceTestingTutorial_20171117.pdf",
+    "final_url": "https://pure.tue.nl/ws/portalfiles/portal/91049519/PREPRINT_Lakens_etal_EquivalenceTestingTutorial_20171117.pdf",
+    "file": "papers/E29-ampps2018.pdf",
+    "bytes": 478925,
+    "pages": "15",
+    "sha256": "a3791ebfca9aae1a4dacfe3dfb3df32211c5c3f6f85abd516f8e15eba4085e08",
+    "version": "author-preprint",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/E29.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "E30-collabra2022",
+    "status": "downloaded",
+    "url": "https://pure.tue.nl/ws/portalfiles/portal/214011492/collabra_2022_8_1_33267.pdf",
+    "final_url": "https://pure.tue.nl/ws/portalfiles/portal/214011492/collabra_2022_8_1_33267.pdf",
+    "file": "papers/E30-collabra2022.pdf",
+    "bytes": 2647301,
+    "pages": "29",
+    "sha256": "07dda81e2f25e93b8fafb813698143cf25466615be4682991b3a116f6676a579",
+    "version": "published",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/E30.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N08-cl2008",
+    "status": "downloaded",
+    "url": "https://aclanthology.org/J08-4004.pdf",
+    "final_url": "https://aclanthology.org/J08-4004.pdf",
+    "file": "papers/N08-cl2008.pdf",
+    "bytes": 291595,
+    "pages": "42",
+    "sha256": "1729af43712921de3857555972c6a3376d66bcba2474f81a32cddf4f98aef058",
+    "version": "published",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N08.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N01-sigdial2024",
+    "status": "downloaded",
+    "url": "https://aclanthology.org/2024.sigdial-1.37.pdf",
+    "final_url": "https://aclanthology.org/2024.sigdial-1.37.pdf",
+    "file": "papers/N01-sigdial2024.pdf",
+    "bytes": 318832,
+    "pages": "12",
+    "sha256": "cb8d82b6ebb526b6aec2a6b12475b9f828bc8e3091d6ae7d9bd7c4495dd3d79b",
+    "version": "published",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N01.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N02-icdm2016",
+    "status": "downloaded",
+    "url": "https://cseweb.ucsd.edu/~jmcauley/pdfs/icdm16c.pdf",
+    "final_url": "https://cseweb.ucsd.edu/~jmcauley/pdfs/icdm16c.pdf",
+    "file": "papers/N02-icdm2016.pdf",
+    "bytes": 575321,
+    "pages": "10",
+    "sha256": "17b53f2f56ad94aa89a808ad4950f4c636f231ed419578bc020364b2efea3bf3",
+    "version": "author-version",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N02.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "E09-ijcai2019",
+    "status": "downloaded",
+    "url": "https://www.ijcai.org/proceedings/2019/0694.pdf",
+    "final_url": "https://www.ijcai.org/proceedings/2019/0694.pdf",
+    "file": "papers/E09-ijcai2019.pdf",
+    "bytes": 3253960,
+    "pages": "7",
+    "sha256": "6e2cfe03d9a67606139c8f635456300747ddc2f2a6ca753e5cfc2e27cce640bc",
+    "version": "published",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/E09.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N16-asa1999",
+    "status": "downloaded",
+    "url": "https://www.hkr.se/contentassets/9ed7b1b3997e4bf4baa8d4eceed5cd87/gordonwillis.pdf",
+    "final_url": "https://www.hkr.se/contentassets/9ed7b1b3997e4bf4baa8d4eceed5cd87/gordonwillis.pdf/",
+    "file": "papers/N16-asa1999.pdf",
+    "bytes": 159033,
+    "pages": "41",
+    "sha256": "06266cedc6f7dccf5ad19e516282244bf40be57bdf733d404b9fd3d0b37861ee",
+    "version": "university-repost-guide",
+    "attempts": [],
+    "checked_date": "2026-10-06",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N16.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N17-jecr2015",
+    "url": "https://www.jecr.org/sites/default/files/16_4_p03.pdf",
+    "final_url": "https://www.jecr.org/sites/default/files/16_4_p03.pdf",
+    "status": "downloaded",
+    "file": "papers/N17-jecr2015.pdf",
+    "sha256": "87b3b7fdd3c4f0dd57a47e3e0d00e945acad3b73ce191f42f73877c94635c181",
+    "bytes": 697589,
+    "pages": "17",
+    "version": "published",
+    "checked_date": "2026-10-06",
+    "attempts": [
+      {
+        "url": "https://ojs.jecr.org/jecr/sites/default/files/16_4_p03.pdf",
+        "error": "DNS lookup failed"
+      }
+    ],
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N17.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N18-whiceb2017",
+    "status": "unavailable",
+    "url": "https://aisel.aisnet.org/cgi/viewcontent.cgi?article=1035&context=whiceb2017",
+    "attempts": [
+      {
+        "url": "https://aisel.aisnet.org/cgi/viewcontent.cgi?article=1035&context=whiceb2017",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://www.researchgate.net/profile/Roc-Xu-2/publication/392925146_A_meta-analysis_on_the_determinants_of_online_review_helpfulness/links/68593da9e8fa0f5c2825d699/A-meta-analysis-on-the-determinants-of-online-review-helpfulness.pdf",
+        "error": "HTTP Error 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-06",
+    "version": "conference-paper",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "fulltext_access": "web-reader-author-upload",
+    "fulltext_url": "https://www.researchgate.net/publication/392925146_A_meta-analysis_on_the_determinants_of_online_review_helpfulness",
+    "note": "notes/N18.md",
+    "adoption": "methodological-details-and-pooled-effects-on-hold"
+  },
+  {
+    "id": "N19-tssc1966",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://ieeexplore.ieee.org/stamp/stamp.jsp?tp=&arnumber=4082064",
+        "error": "HTTP 202 with empty body (subscription required)"
+      }
+    ],
+    "checked_date": "2026-10-07",
+    "fulltext_checked": false,
+    "fulltext_access": "abstract-or-metadata-only",
+    "reason": "Unpaywall・OpenAlex・Semantic Scholarで公開版なし．著者・機関の公開版も見つからず．無許諾の転載は不使用．",
+    "note": "notes/N19.md"
+  },
+  {
+    "id": "N20-obhdp2020",
+    "status": "downloaded",
+    "url": "https://web.archive.org/web/20230920200547id_/http://libres.uncg.edu/ir/uncg/f/Z_Yang_When_2020.pdf",
+    "original_url": "http://libres.uncg.edu/ir/uncg/f/Z_Yang_When_2020.pdf",
+    "file": "papers/N20-obhdp2020.pdf",
+    "version": "著者版（UNCG機関リポジトリ，CC BY-NC-ND 4.0，OpenAlexの分類は投稿版）",
+    "acquisition": "web-archive-of-institutional-repository",
+    "bytes": 602236,
+    "pages": "37",
+    "sha256": "3b7ce592cdd8ed3f0484e4462b15894b14718bf4977b93553b4da27f476ce307",
+    "attempts": [
+      {
+        "url": "https://scholarworks.utrgv.edu/cgi/viewcontent.cgi?article=1096&context=marketing_fac",
+        "error": "HTTP 403 (Cloudflare challenge)"
+      },
+      {
+        "url": "https://libres.uncg.edu/ir/uncg/f/Z_Yang_When_2020.pdf",
+        "error": "connection refused / timeout (ports 80 and 443)"
+      },
+      {
+        "url": "https://www.sciencedirect.com/science/article/pii/S0749597819301633/pdfft?isDTMRedir=true&download=true",
+        "error": "HTTP 403"
+      }
+    ],
+    "checked_date": "2026-10-07"
+  },
+  {
+    "id": "N21-psychsci2017",
+    "status": "downloaded",
+    "url": "https://reasoning.psych.ucla.edu/KH%20pdfs/Powell_etal.2017.pdf",
+    "file": "papers/N21-psychsci2017.pdf",
+    "version": "出版社掲載版（著者の研究室公開）",
+    "bytes": 837776,
+    "pages": "11",
+    "sha256": "06d92acbee7241ac9251da6633a6c154574199007ed133be610f97efe2434c60",
+    "attempts": [],
+    "checked_date": "2026-10-07"
+  },
+  {
+    "id": "N22-mnsc2012",
+    "status": "downloaded",
+    "url": "https://people.bu.edu/monic/variance.pdf",
+    "file": "papers/N22-mnsc2012.pdf",
+    "version": "出版社掲載版（著者公開）",
+    "bytes": 217027,
+    "pages": "12",
+    "sha256": "6615339847d67c76a0109953a8688292eefaf9967f7b20ce3f375a0096a2f24a",
+    "attempts": [],
+    "checked_date": "2026-10-07"
+  },
+  {
+    "id": "N23-dss2012",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://www.sciencedirect.com/science/article/pii/S0167923612002357/pdfft?isDTMRedir=true&download=true",
+        "error": "HTTP 403: Forbidden"
+      }
+    ],
+    "checked_date": "2026-10-07",
+    "fulltext_checked": false,
+    "fulltext_access": "abstract-or-metadata-only",
+    "reason": "Unpaywall・OpenAlex・Semantic ScholarでCLOSED．CityU Scholarsは書誌・要旨のみ．",
+    "note": "notes/N23.md"
+  },
+  {
+    "id": "N24-jcr2015",
+    "status": "downloaded",
+    "url": "https://www.scheller.gatech.edu/directory/research/marketing/bond/pdf/he_bond-jcr-2015.pdf",
+    "file": "papers/N24-jcr2015.pdf",
+    "version": "出版社掲載版（著者の所属機関公開）",
+    "bytes": 2481326,
+    "pages": "19",
+    "sha256": "93761ba998c3a964dfc4e29c2236a21358c5e281f06a32d4f1d2346f3ea61068",
+    "attempts": [],
+    "checked_date": "2026-10-07"
+  },
+  {
+    "id": "N25-sigirecom2024",
+    "status": "downloaded",
+    "url": "https://ceur-ws.org/Vol-3843/paper_2.pdf",
+    "final_url": "https://ceur-ws.org/Vol-3843/paper_2.pdf",
+    "file": "papers/N25-sigirecom2024.pdf",
+    "bytes": 243336,
+    "pages": "10",
+    "sha256": "40a7d8b52cc5fbc1ee039ff7ddf73108d37346877a36492ee8db6b23c4ab15cf",
+    "version": "SIGIR Workshop on eCommerce 2024・CEUR掲載版（CC BY 4.0）",
+    "attempts": [
+      {
+        "url": "https://assets.amazon.science/4e/45/6130c9ea4752a48f4a78e13ceda4/a-bespoke-question-intent-taxonomy-for-e-commerce.pdf",
+        "error": "空の応答（0バイト）"
+      }
+    ],
+    "checked_date": "2026-10-07",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N25.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N26-sigir2022",
+    "status": "downloaded",
+    "url": "https://marksanderson.org/files/papers/SIGIR_taxonomy.pdf",
+    "final_url": "https://marksanderson.org/files/papers/SIGIR_taxonomy.pdf",
+    "file": "papers/N26-sigir2022.pdf",
+    "bytes": 3552540,
+    "pages": "12",
+    "sha256": "b6e2330e31447301f9a446f14bd922333e69b120c92fdca490cd8fa786b05a4f",
+    "version": "著者公開版（ACM書式）．掲載版との頁照合は未了",
+    "attempts": [
+      {
+        "url": "https://marksanderson.org/publications/my_papers/SIGIR_taxonomy.pdf",
+        "error": "PDFではない応答"
+      },
+      {
+        "url": "https://dl.acm.org/doi/pdf/10.1145/3477495.3531926",
+        "error": "PDFではない応答"
+      }
+    ],
+    "checked_date": "2026-10-07",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N26.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N27-firstmonday2010",
+    "status": "web-html-checked",
+    "url": "https://firstmonday.org/ojs/index.php/fm/article/view/2913",
+    "fulltext_url": "https://firstmonday.org/ojs/index.php/fm/article/download/2913/2571?inline=1",
+    "fulltext_access": "publisher-html",
+    "attempts": [],
+    "checked_date": "2026-10-07",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "reason": "掲載版はHTMLだけが公開されPDF版がない．本文の確認範囲は個別ノートに記録．",
+    "note": "notes/N27.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N28-ssrn2020",
+    "status": "downloaded",
+    "url": "https://people.bu.edu/zg/publications/reviews-qa.pdf",
+    "final_url": "https://people.bu.edu/zg/publications/reviews-qa.pdf",
+    "file": "papers/N28-ssrn2020.pdf",
+    "bytes": 1052320,
+    "pages": "56",
+    "sha256": "ea63883298f9f4245aa3d0fd401716e9e9f23784206b4f685f2c30dcaa9249cb",
+    "version": "著者公開のワーキングペーパー（2020-09-29付，SSRN 3240885）．JMR掲載版（2021）との主要箇所の照合はnotes/N28.mdを参照",
+    "attempts": [],
+    "checked_date": "2026-10-07",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N28.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N29-naacl2021",
+    "status": "downloaded",
+    "url": "https://aclanthology.org/2021.naacl-main.23.pdf",
+    "final_url": "https://aclanthology.org/2021.naacl-main.23.pdf",
+    "file": "papers/N29-naacl2021.pdf",
+    "bytes": 462586,
+    "pages": "12",
+    "sha256": "abf4f798d9440eb80afa2b20a72201d3071523407b5fc916d8c56cb99c78444a",
+    "version": "NAACL-HLT 2021掲載版",
+    "attempts": [],
+    "checked_date": "2026-10-07",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N29.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "N30-aclindustry2023",
+    "status": "downloaded",
+    "url": "https://aclanthology.org/2023.acl-industry.12.pdf",
+    "final_url": "https://aclanthology.org/2023.acl-industry.12.pdf",
+    "file": "papers/N30-aclindustry2023.pdf",
+    "bytes": 715422,
+    "pages": "13",
+    "sha256": "6d48504860fb82b8d5268b0fb8c5222102bb247208bf40be4d51546f73db3855",
+    "version": "ACL 2023 Industry Track掲載版（PDFの題名はacross，書誌はin）",
+    "attempts": [],
+    "checked_date": "2026-10-07",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N30.md",
+    "priority_group": "supplement"
+  },
+  {
+    "id": "candidate-graesser-person-1994-aerj",
+    "status": "unavailable",
+    "attempts": [
+      {
+        "url": "https://journals.sagepub.com/doi/pdf/10.3102/00028312031001104",
+        "error": "PDFではない応答"
+      }
+    ],
+    "checked_date": "2026-10-07",
+    "fulltext_checked": false,
+    "fulltext_access": "abstract-or-metadata-only",
+    "reason": "Crossrefで書誌（AERJ Vol.31, No.1, pp.104–137）を確認．Unpaywallではclosed．talkbank.orgの授業用ディレクトリに写しがあるが，著者・出版者の公開ではないため使用しない．分類の内容はN26の関連研究の記述による間接参照に限る．"
+  },
+  {
+    "id": "N07-mnsc2021",
+    "status": "downloaded",
+    "url": "https://web.archive.org/web/20210812151427id_/https://ink.library.smu.edu.sg/cgi/viewcontent.cgi?article=7585&context=lkcsb_research",
+    "file": "papers/N07-mnsc2021.pdf",
+    "bytes": 1029989,
+    "pages": "55",
+    "sha256": "fe5096f4387c4a9b21dbb37ac9d51b3aa84c4db6f0dd4ef2e858bebe8897da48",
+    "attempts": [
+      {
+        "url": "https://pubsonline.informs.org/doi/pdf/10.1287/mnsc.2020.3758",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://pubsonline.informs.org/doi/epdf/10.1287/mnsc.2020.3758",
+        "error": "HTTP Error 403: Forbidden"
+      },
+      {
+        "url": "https://ink.library.smu.edu.sg/context/lkcsb_research/article/7585/viewcontent/ONLINE_REVIEW.pdf",
+        "error": "PDFではない応答（ボット対策のページ）"
+      },
+      {
+        "url": "https://ink.library.smu.edu.sg/cgi/viewcontent.cgi?article=7585&context=lkcsb_research",
+        "error": "PDFではない応答（ボット対策のページ）"
+      }
+    ],
+    "checked_date": "2026-10-07",
+    "acquisition": "web-archive",
+    "original_url": "https://ink.library.smu.edu.sg/cgi/viewcontent.cgi?article=7585&context=lkcsb_research",
+    "version": "著者最終稿（2020年6月付，機関リポジトリ公開，表紙付き）",
+    "note": "掲載版（CC BY-NC-ND 4.0，27頁，52,437,513バイト，sha256 bf05e74d56444e38a79609634236dbd464751a945c24844d94def0e1f43eb27d）はhttps://web.archive.org/web/20231112235336id_/https://ink.library.smu.edu.sg/cgi/viewcontent.cgi?article=7585&context=lkcsb_research で取得しOCRで照合．容量のため未保存"
+  },
+  {
+    "id": "E21-isr2008",
+    "status": "downloaded",
+    "url": "https://faculty.wharton.upenn.edu/wp-content/uploads/2012/04/Self-selection.pdf",
+    "file": "papers/E21-isr2008.pdf",
+    "bytes": 295222,
+    "pages": "38",
+    "sha256": "cc3a55d81f49bdff2194e9b54aea7eee88b712993ca4394403f809924abca6e6",
+    "attempts": [],
+    "checked_date": "2026-10-07",
+    "version": "著者稿（2007年9月付）．掲載版との一致は未照合"
+  },
+  {
+    "id": "E51-kdd2004",
+    "status": "downloaded",
+    "url": "https://www.cs.uic.edu/~liub/publications/kdd04-revSummary.pdf",
+    "file": "papers/E51-kdd2004.pdf",
+    "bytes": 236632,
+    "pages": "10",
+    "sha256": "3bb4dbf9a206aff845bc90db3528a13fad108035199f24ddc6d1124c4f423c7f",
+    "attempts": [],
+    "checked_date": "2026-10-07",
+    "version": "著者公開版（頁番号なし）"
+  },
+  {
+    "id": "E33-arxiv2022v1",
+    "status": "downloaded",
+    "url": "https://arxiv.org/pdf/2210.15723v1",
+    "file": "papers/E33-arxiv2022v1.pdf",
+    "bytes": 2231016,
+    "pages": "25",
+    "sha256": "c8fae79236a9adac4942e50fc48df79fa0d7efae503b42299a936a963b793f77",
+    "attempts": [],
+    "checked_date": "2026-10-07",
+    "version": "arXiv v1（掲載版未確認）"
+  },
+  {
+    "id": "E72-chi2022",
+    "status": "downloaded",
+    "url": "https://vialab.ca/wp-content/publication_media/pdf/jas2022a.pdf",
+    "file": "papers/E72-chi2022.pdf",
+    "bytes": 4630754,
+    "pages": "34",
+    "sha256": "5e152736c3addcbca1943225371ce28b430a837cbb952fe7b88b7dd4c386691f",
+    "attempts": [],
+    "checked_date": "2026-10-25"
+  },
+  {
+    "id": "E68-deim2020",
+    "status": "downloaded",
+    "url": "https://raw.githubusercontent.com/Proceedings-of-DEIM/DEIM2020/master/papers/P1-3.pdf",
+    "file": "papers/E68-deim2020.pdf",
+    "bytes": 2969906,
+    "pages": "4",
+    "sha256": "cae3fbed0c9ac4f8cd821fb7a91021b5fff7e3f0cd2d36503a3f0f4058798d05",
+    "attempts": [],
+    "checked_date": "2026-10-25"
+  },
+  {
+    "id": "N28-jmr2021",
+    "status": "downloaded",
+    "url": "https://repository.tilburguniversity.edu/bitstreams/0bda5c95-e50f-4768-9ac4-bcbca0ff3b77/download",
+    "file": "papers/N28-jmr2021.pdf",
+    "bytes": 669171,
+    "pages": "21",
+    "sha256": "f6c0af6b62c9e663b99993a2e1b8cdb297655bc6595dd98d71b55eddae975832",
+    "version": "Tilburg大学リポジトリ公開のJMR掲載版．書誌・利用条件の表紙を含む21頁．Web Appendixは含まない",
+    "checked_date": "2026-10-26",
+    "identity_checked": true,
+    "fulltext_checked": true,
+    "note": "notes/N28.md",
+    "checked_sections": "pp.742–747の背景・データ・Q&Aとレビューの比較，表1・2，pp.758–759の議論と限界．全文精読・因果推定の再検証ではない",
+    "attempts": [
+      {
+        "url": "https://pure.uvt.nl/ws/portalfiles/portal/75428670/banerjee-et-al-2021-interacting-user-generated-content-technologies-how-questions-and-answers-affect-consumer-reviews.pdf",
+        "error": "Web閲覧で403．リポジトリの直接ダウンロードURLから取得"
+      }
+    ]
+  }
+]

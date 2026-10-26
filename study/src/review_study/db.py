@@ -1,0 +1,1203 @@
+"""SQLiteの接続とスキーマ.
+
+方針は二つある．
+
+一つは追記のみで記録することである．状態が変わる対象（質問項目の公開，
+購入検討者の要求，セッションの進行）は，行を書き換えずに出来事を追加し，
+現在の状態は最後の行から導く．こうすると，実験中に何が起きたかを後から
+復元できる．
+
+もう一つは，実験に使った素材と判定を書き換えられなくすることである．
+原文・区間・質問項目・AI判定・人手参照判定・snapshotには，更新と削除を
+禁じるトリガーを置く．参加者が見た内容と，後で集計する内容が食い違う
+ことを防ぐ．
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Iterable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+
+SCHEMA_VERSION = "14"
+
+# 書き換えを禁じる表．実験の記録そのものであり，訂正は新しい行の追加で表す．
+FROZEN_TABLES = (
+    "material",
+    "document",
+    "span",
+    "item_set",
+    "aspect",
+    "item",
+    "item_publication",
+    "assessment",
+    "assessment_element",
+    "reference_judgment",
+    "item_rating",
+    "llm_run",
+    "snapshot",
+    "demand_event",
+    "reaction_event",
+    "supplement",
+    "event",
+    "review_digest",
+    "scenario",
+    "scenario_need",
+    "trial_plan",
+    "product_slot",
+    "trial_invite",
+    "trial_record",
+    "trial_event",
+    "trial_rating",
+    "recall_item",
+    "trial_answer",
+    "interpretation",
+    "coding",
+    "coding_extra",
+    "interview_note",
+    "owner_plan",
+    "owner_invite",
+    "owner_condition",
+    "owner_reaction",
+    "owner_note",
+    "owner_event",
+    "owner_answer",
+    "judge_plan",
+    "judge_invite",
+    "judgement",
+    "judge_event",
+    "mention",
+    "mention_range",
+    "absent_topic",
+    "condition_vocab",
+    "request",
+    "answer_invite",
+    "answer_assignment",
+    "answer",
+    "answer_event",
+    "answer_frame",
+    "score",
+    "posted_judgment",
+    "recruitment_close",
+)
+
+REQUEST_INPUTS = ("free_text", "reactions", "items")
+"""旧実験基盤の入力方法．現在の研究2は trial.METHODS を使う.
+
+- `free_text`  自由記述だけ
+- `reactions`  レビューを文単位に分け，各文に選択式の反応を付ける（先行研究の方式）
+- `items`      側面ごとに整理した質問項目から選ぶ（以前の提案）
+
+以前は「入力方法」と「対象の単位」を別の設定にしていたが，対象の単位は
+入力方法から決まるうえ，画面が読んでいなかった．一つにまとめてある．
+"""
+
+EVIDENCE_ACCESS = ("off", "second_stage", "always")
+"""根拠の案内をいつ見せるか．実験2の二段階化のための設定.
+
+- `off`          見せない。表明そのものだけを比べる第一段階に使う
+- `second_stage` 第一段階を確定したあとだけ見せる
+- `always`       いつでも見せる
+
+以前は常に見せていた。A条件だけが根拠へ移動できるため，表明のしやすさと，
+途中で疑問が解けた効果が混ざっていた。
+"""
+
+REQUEST_INPUT_LABELS_JA = {
+    "free_text": "自由記述のみ",
+    "reactions": "文単位の反応（先行研究）",
+    "items": "質問項目から選ぶ（提案）",
+}
+
+ELEMENT_STATES = ("supported", "conditional", "contradicted", "absent", "unverified")
+
+# 同じ要素について複数のまとまりから判定が返ったとき，どれを採るか．
+# 食い違いは根拠の有無より優先する．見つかったことは，見つからなかったことより優先する．
+ELEMENT_PRECEDENCE = {"contradicted": 4, "supported": 3, "conditional": 2, "absent": 1, "unverified": 0}
+
+
+def derive_status(states: list[str]) -> str:
+    """要素の状態から，質問項目全体の状態を導く.
+
+    モデルに項目全体の可否を答えさせない。導出にすることで，要素が欠けて
+    いるのに「全部回答できる」になる経路をなくす。
+    """
+    if not states:
+        return "undetermined"
+    if "unverified" in states or "contradicted" in states:
+        return "undetermined"
+    if all(state == "supported" for state in states):
+        return "answerable"
+    if any(state in ("supported", "conditional") for state in states):
+        return "partial"
+    return "not_found"
+
+
+STATUSES = ("answerable", "partial", "not_found", "undetermined")
+"""回答可能性．全部回答可能／一部回答可能／回答を確認できない／判定不能.
+
+`not_found` は「対象の資料のなかに回答を確認できなかった」という意味であり，
+世の中に答えが存在しないという意味ではない．処理が終わらなかった場合は
+`undetermined` を使い，`not_found` に混ぜない．
+"""
+
+STATUS_LABELS_JA = {
+    "answerable": "全部回答できる",
+    "partial": "一部しか回答できない",
+    "not_found": "回答を確認できない",
+    "undetermined": "判定できない",
+}
+
+ATTRIBUTE_LABELS_JA = {
+    "search": "探索属性（仕様や商品説明で確かめられる）",
+    "experience": "経験属性（使ってみないと分からない）",
+    "unknown": "分類できない",
+}
+
+_SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS schema_meta (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+-- 一製品分の素材．取り込んだ時点で固定する．
+CREATE TABLE IF NOT EXISTS material (
+  id          TEXT PRIMARY KEY,
+  product_id  TEXT NOT NULL,
+  version     INTEGER NOT NULL,
+  name        TEXT NOT NULL,
+  category    TEXT NOT NULL,
+  spec_text   TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  source      TEXT NOT NULL DEFAULT '',
+  edited      INTEGER NOT NULL DEFAULT 0,
+  note        TEXT NOT NULL DEFAULT '',
+  checksum    TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  UNIQUE (product_id, version)
+);
+
+-- 原文．商品説明・レビュー・使用経験者の投稿を同じ形で持つ．
+CREATE TABLE IF NOT EXISTS document (
+  id          TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  kind        TEXT NOT NULL CHECK (kind IN ('product_info','review','supplement')),
+  external_id TEXT NOT NULL DEFAULT '',
+  source      TEXT NOT NULL DEFAULT '',
+  author_kind TEXT NOT NULL DEFAULT '',
+  rating      INTEGER,
+  posted_at   TEXT,
+  scope       TEXT NOT NULL DEFAULT '',
+  ord         INTEGER NOT NULL DEFAULT 0,
+  text        TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS document_material ON document(material_id, scope, kind);
+
+-- 原文の区間．位置はUnicodeコードポイント単位で，終了位置は含まない．
+CREATE TABLE IF NOT EXISTS span (
+  id          TEXT PRIMARY KEY,
+  document_id TEXT NOT NULL REFERENCES document(id),
+  ord         INTEGER NOT NULL,
+  start       INTEGER NOT NULL,
+  end         INTEGER NOT NULL,
+  text        TEXT NOT NULL,
+  UNIQUE (document_id, ord)
+);
+
+CREATE TABLE IF NOT EXISTS span_vector (
+  span_id TEXT NOT NULL REFERENCES span(id),
+  model   TEXT NOT NULL,
+  dim     INTEGER NOT NULL,
+  vec     BLOB NOT NULL,
+  PRIMARY KEY (span_id, model)
+);
+
+-- 質問項目の生成単位．origin が実験1の比較条件にあたる．
+CREATE TABLE IF NOT EXISTS item_set (
+  id             TEXT PRIMARY KEY,
+  material_id    TEXT NOT NULL REFERENCES material(id),
+  origin         TEXT NOT NULL CHECK (origin IN ('product_info','review_derived','both')),
+  label          TEXT NOT NULL DEFAULT '',
+  model          TEXT NOT NULL DEFAULT '',
+  prompt_version TEXT NOT NULL DEFAULT '',
+  params         TEXT NOT NULL DEFAULT '{{}}',
+  input_hash     TEXT NOT NULL DEFAULT '',
+  created_at     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS aspect (
+  id          TEXT PRIMARY KEY,
+  item_set_id TEXT NOT NULL REFERENCES item_set(id),
+  ord         INTEGER NOT NULL,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT ''
+);
+
+-- 質問項目．回答できるかどうかを判定できる最小の単位．
+CREATE TABLE IF NOT EXISTS item (
+  id                TEXT PRIMARY KEY,
+  item_set_id       TEXT NOT NULL REFERENCES item_set(id),
+  aspect_id         TEXT NOT NULL REFERENCES aspect(id),
+  ord               INTEGER NOT NULL,
+  text              TEXT NOT NULL,
+  required_elements TEXT NOT NULL DEFAULT '[]',
+  attribute_type    TEXT NOT NULL CHECK (attribute_type IN ('search','experience','unknown')),
+  rationale         TEXT NOT NULL DEFAULT '',
+  source_spans      TEXT NOT NULL DEFAULT '[]',
+  flags             TEXT NOT NULL DEFAULT '[]',
+  created_at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS item_set_idx ON item(item_set_id);
+
+-- 公開・非公開は行の追加で表す．最後の行が現在の状態になる．
+CREATE TABLE IF NOT EXISTS item_publication (
+  id         TEXT PRIMARY KEY,
+  item_id    TEXT NOT NULL REFERENCES item(id),
+  published  INTEGER NOT NULL,
+  actor      TEXT NOT NULL DEFAULT '',
+  note       TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+-- 判定の対象となる原文の集合．投稿が加わるたびに revision を進める．
+CREATE TABLE IF NOT EXISTS corpus (
+  key         TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  revision    INTEGER NOT NULL DEFAULT 1,
+  updated_at  TEXT NOT NULL
+);
+
+-- 自動判定の結果．
+CREATE TABLE IF NOT EXISTS assessment (
+  id              TEXT PRIMARY KEY,
+  item_id         TEXT NOT NULL REFERENCES item(id),
+  corpus_key      TEXT NOT NULL,
+  corpus_revision INTEGER NOT NULL,
+  status          TEXT NOT NULL CHECK (status IN {STATUSES!r}),
+  evidence        TEXT NOT NULL DEFAULT '[]',
+  missing         TEXT NOT NULL DEFAULT '[]',
+  conflicts       TEXT NOT NULL DEFAULT '[]',
+  explanation     TEXT NOT NULL DEFAULT '',
+  coverage        TEXT NOT NULL DEFAULT '{{}}',
+  evidence_source TEXT NOT NULL DEFAULT '',
+  run_ids         TEXT NOT NULL DEFAULT '[]',
+  failure         TEXT NOT NULL DEFAULT '',
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS assessment_item ON assessment(item_id, corpus_key, corpus_revision);
+
+-- 要素ごとの判定．項目全体の状態はここから導く．
+CREATE TABLE IF NOT EXISTS assessment_element (
+  id            TEXT PRIMARY KEY,
+  assessment_id TEXT NOT NULL REFERENCES assessment(id),
+  ord           INTEGER NOT NULL,
+  element_key   TEXT NOT NULL,
+  element_text  TEXT NOT NULL,
+  evidence_type TEXT NOT NULL CHECK (evidence_type IN ('instance','conditional','general')),
+  state         TEXT NOT NULL CHECK (state IN ('supported','conditional','contradicted','absent','unverified')),
+  evidence      TEXT NOT NULL DEFAULT '[]',
+  note          TEXT NOT NULL DEFAULT '',
+  UNIQUE (assessment_id, element_key)
+);
+CREATE INDEX IF NOT EXISTS assessment_element_idx ON assessment_element(assessment_id);
+
+-- 人手による参照判定．自動判定を伏せた画面で入力する．
+CREATE TABLE IF NOT EXISTS reference_judgment (
+  id              TEXT PRIMARY KEY,
+  item_id         TEXT NOT NULL REFERENCES item(id),
+  corpus_key      TEXT NOT NULL,
+  corpus_revision INTEGER NOT NULL,
+  judge           TEXT NOT NULL,
+  status          TEXT NOT NULL CHECK (status IN {STATUSES!r}),
+  evidence        TEXT NOT NULL DEFAULT '[]',
+  missing         TEXT NOT NULL DEFAULT '[]',
+  note            TEXT NOT NULL DEFAULT '',
+  duration_ms     INTEGER,
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS reference_item ON reference_judgment(item_id, judge);
+
+-- 実験1のための人手評定．出所を伏せた質問項目に対して付ける．
+CREATE TABLE IF NOT EXISTS item_rating (
+  id             TEXT PRIMARY KEY,
+  item_id        TEXT NOT NULL REFERENCES item(id),
+  judge          TEXT NOT NULL,
+  attribute_type TEXT NOT NULL CHECK (attribute_type IN ('search','experience','unclear')),
+  answerable     TEXT NOT NULL CHECK (answerable IN ('yes','partial','no','unsure')),
+  relevance      INTEGER NOT NULL CHECK (relevance BETWEEN 1 AND 5),
+  grounded       INTEGER NOT NULL DEFAULT 1,
+  note           TEXT NOT NULL DEFAULT '',
+  created_at     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS item_rating_item ON item_rating(item_id, judge);
+
+-- モデル呼び出しの記録．入力の取り違えを避けるため入力ハッシュを残す．
+CREATE TABLE IF NOT EXISTS llm_run (
+  id                TEXT PRIMARY KEY,
+  kind              TEXT NOT NULL,
+  provider          TEXT NOT NULL DEFAULT '',
+  model             TEXT NOT NULL DEFAULT '',
+  model_digest      TEXT NOT NULL DEFAULT '',
+  prompt_version    TEXT NOT NULL DEFAULT '',
+  schema_version    TEXT NOT NULL DEFAULT '',
+  input_hash        TEXT NOT NULL,
+  params            TEXT NOT NULL DEFAULT '{{}}',
+  output            TEXT,
+  valid             INTEGER NOT NULL DEFAULT 0,
+  error             TEXT NOT NULL DEFAULT '',
+  duration_ms       INTEGER NOT NULL DEFAULT 0,
+  prompt_tokens     INTEGER,
+  completion_tokens INTEGER,
+  created_at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS llm_run_cache
+  ON llm_run(kind, model, prompt_version, schema_version, input_hash, valid);
+
+CREATE TABLE IF NOT EXISTS experiment (
+  id         TEXT PRIMARY KEY,
+  name       TEXT NOT NULL,
+  note       TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+
+-- 表示条件．実験で切り替える設定をここに集める．
+CREATE TABLE IF NOT EXISTS condition (
+  id                TEXT PRIMARY KEY,
+  experiment_id     TEXT NOT NULL REFERENCES experiment(id),
+  name              TEXT NOT NULL,
+  material_id       TEXT NOT NULL REFERENCES material(id),
+  item_set_id       TEXT REFERENCES item_set(id),
+  request_input     TEXT NOT NULL CHECK (request_input IN ('free_text','reactions','items')),
+  request_view      TEXT NOT NULL CHECK (request_view IN ('list','unanswered')),
+  show_missing      INTEGER NOT NULL DEFAULT 1,
+  allow_free_text   INTEGER NOT NULL DEFAULT 0,
+  evidence_access   TEXT NOT NULL DEFAULT 'second_stage'
+                    CHECK (evidence_access IN ('off','second_stage','always')),
+  reaction_set      TEXT NOT NULL CHECK (reaction_set IN ('common','role')),
+  display           TEXT NOT NULL CHECK (display IN ('frozen','live')),
+  resolve_ui        INTEGER NOT NULL DEFAULT 1,
+  snapshot_id       TEXT REFERENCES snapshot(id),
+  enabled           INTEGER NOT NULL DEFAULT 1,
+  created_at        TEXT NOT NULL
+);
+
+-- 参加者が見た内容を固定したもの．
+CREATE TABLE IF NOT EXISTS snapshot (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  material_id   TEXT NOT NULL REFERENCES material(id),
+  label         TEXT NOT NULL DEFAULT '',
+  payload       TEXT NOT NULL,
+  checksum      TEXT NOT NULL,
+  created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS invite (
+  id            TEXT PRIMARY KEY,
+  code_hash     TEXT NOT NULL UNIQUE,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  condition_id  TEXT NOT NULL REFERENCES condition(id),
+  role          TEXT NOT NULL CHECK (role IN ('buyer','owner')),
+  label         TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS session (
+  id            TEXT PRIMARY KEY,
+  invite_id     TEXT NOT NULL REFERENCES invite(id),
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  condition_id  TEXT NOT NULL REFERENCES condition(id),
+  role          TEXT NOT NULL CHECK (role IN ('buyer','owner')),
+  snapshot_id   TEXT REFERENCES snapshot(id),
+  started_at    TEXT NOT NULL,
+  ended_at      TEXT
+);
+
+-- 購入検討者が知りたいと表明した記録．状態の変更は行の追加で表す．
+CREATE TABLE IF NOT EXISTS demand_event (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES session(id),
+  item_id    TEXT NOT NULL REFERENCES item(id),
+  state      TEXT NOT NULL CHECK (state IN ('pending','resolved','withdrawn')),
+  source     TEXT NOT NULL CHECK (source IN ('suggested','free_text')),
+  free_text  TEXT NOT NULL DEFAULT '',
+  stage      INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS demand_lookup ON demand_event(item_id, session_id);
+
+CREATE TABLE IF NOT EXISTS reaction_event (
+  id          TEXT PRIMARY KEY,
+  session_id  TEXT NOT NULL REFERENCES session(id),
+  role        TEXT NOT NULL,
+  document_id TEXT REFERENCES document(id),
+  span_id     TEXT REFERENCES span(id),
+  aspect_id   TEXT REFERENCES aspect(id),
+  kind        TEXT NOT NULL,
+  detail      TEXT NOT NULL DEFAULT '',
+  stage       INTEGER NOT NULL DEFAULT 1,
+  created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS supplement (
+  id              TEXT PRIMARY KEY,
+  session_id      TEXT NOT NULL REFERENCES session(id),
+  item_id         TEXT NOT NULL REFERENCES item(id),
+  document_id     TEXT NOT NULL REFERENCES document(id),
+  body            TEXT NOT NULL,
+  conditions      TEXT NOT NULL DEFAULT '',
+  -- どの対象集合の，どの版から現れる投稿かを保存する。集計で「その間の投稿」を
+  -- 正しく絞れるようにするため。以前は item_id だけで数えており，別の条件・
+  -- 別の参加者の投稿まで混ざっていた。
+  corpus_key      TEXT NOT NULL DEFAULT '',
+  corpus_revision INTEGER NOT NULL DEFAULT 0,
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS supplement_corpus ON supplement(corpus_key, corpus_revision);
+
+CREATE TABLE IF NOT EXISTS event (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT REFERENCES session(id),
+  name       TEXT NOT NULL,
+  target     TEXT NOT NULL DEFAULT '',
+  payload    TEXT NOT NULL DEFAULT '{{}}',
+  client_ms  INTEGER,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS event_session ON event(session_id, created_at);
+
+-- ===== 実験2：質問項目の選択と自由記述の比較 =====
+
+-- レビューの要約と特徴．どの方式の商品ページにも同じものを出す（共通の土台）．
+-- features は [{{key, name, sentiment, summary, span_ids}}]．origin は model（生成），
+-- manual（研究者が書いたか直したもの），demo（デモ用）のどれか．
+CREATE TABLE IF NOT EXISTS review_digest (
+  id             TEXT PRIMARY KEY,
+  material_id    TEXT NOT NULL REFERENCES material(id),
+  origin         TEXT NOT NULL CHECK (origin IN ('model','manual','demo')),
+  model          TEXT NOT NULL DEFAULT '',
+  prompt_version TEXT NOT NULL DEFAULT '',
+  run_id         TEXT NOT NULL DEFAULT '',
+  summary        TEXT NOT NULL,
+  features       TEXT NOT NULL DEFAULT '[]',
+  note           TEXT NOT NULL DEFAULT '',
+  created_at     TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS review_digest_material ON review_digest(material_id, created_at);
+
+-- 模擬課題．購入の状況を書いた短い文．何を調べるべきかは書かない．
+CREATE TABLE IF NOT EXISTS scenario (
+  id          TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  label       TEXT NOT NULL DEFAULT '',
+  text        TEXT NOT NULL,
+  author_note TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+
+-- 課題に含めた知りたいこと（指定要求）．参加者には，状況の文のなかの cue の言葉で示す．
+-- kind は要求の三種類（答えが書かれている，書かれているが足りない，書かれていない）．
+-- 書かれているが足りない要求は，関連する記述（related_text），欠けている情報の種類
+-- （lack_type），条件の値（condition_value）を持つ．条件の値があれば条件の水準でも採点する．
+-- 採点者は text と key_points で判断する．answered は，商品ページ（説明，要約，レビュー）で
+-- 十分に答えられると人手で確かめたもの．主の再現率の分母からは外し，対照として別に数える．
+-- in_items は，実験で見せる質問項目の一覧にその事柄があるか．
+CREATE TABLE IF NOT EXISTS scenario_need (
+  id          TEXT PRIMARY KEY,
+  scenario_id TEXT NOT NULL REFERENCES scenario(id),
+  ord         INTEGER NOT NULL,
+  key         TEXT NOT NULL,
+  text        TEXT NOT NULL,
+  cue         TEXT NOT NULL,
+  key_points  TEXT NOT NULL DEFAULT '',
+  answered    INTEGER NOT NULL CHECK (answered IN (0,1)),
+  in_items    INTEGER NOT NULL CHECK (in_items IN (0,1)),
+  kind        TEXT NOT NULL DEFAULT 'unwritten'
+              CHECK (kind IN ('answered','insufficient','unwritten')),
+  lack_type   TEXT NOT NULL DEFAULT '',
+  related_text    TEXT NOT NULL DEFAULT '',
+  condition_value TEXT NOT NULL DEFAULT '',
+  UNIQUE (scenario_id, key)
+);
+
+-- 実験全体の設定．
+CREATE TABLE IF NOT EXISTS trial_plan (
+  experiment_id      TEXT PRIMARY KEY REFERENCES experiment(id),
+  time_limit_minutes INTEGER NOT NULL,
+  recall_max         INTEGER NOT NULL,
+  ui                 TEXT NOT NULL DEFAULT '{{}}',
+  created_at         TEXT NOT NULL
+);
+
+-- 比べる方式．enabled を 0 にすると，新しい招待の割り付けと集計の既定から外れる．
+-- 先行研究の方式（reactions）を，ほかを変えずに外せるようにするための列である．
+CREATE TABLE IF NOT EXISTS arm (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  method        TEXT NOT NULL CHECK (method IN ('role','items','free_text','reactions','comments')),
+  enabled       INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0,1)),
+  created_at    TEXT NOT NULL,
+  UNIQUE (experiment_id, method)
+);
+
+-- 実験で使う2件の商品．参加者ごとに前半と後半の順を入れ替える．
+-- 商品ページの内容は snapshot に固定する．
+CREATE TABLE IF NOT EXISTS product_slot (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  ord           INTEGER NOT NULL CHECK (ord IN (0,1)),
+  material_id   TEXT NOT NULL REFERENCES material(id),
+  item_set_id   TEXT NOT NULL REFERENCES item_set(id),
+  scenario_id   TEXT NOT NULL REFERENCES scenario(id),
+  snapshot_id   TEXT NOT NULL REFERENCES snapshot(id),
+  digest_id     TEXT REFERENCES review_digest(id),
+  created_at    TEXT NOT NULL,
+  UNIQUE (experiment_id, ord)
+);
+
+-- 招待．どの方式で，どちらの商品を前半に見るかを，発行した時点で決める．
+-- 招待コードそのものは保存しない．
+CREATE TABLE IF NOT EXISTS trial_invite (
+  id            TEXT PRIMARY KEY,
+  code_hash     TEXT NOT NULL UNIQUE,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  arm_id        TEXT NOT NULL REFERENCES arm(id),
+  first_slot    INTEGER NOT NULL CHECK (first_slot IN (0,1)),
+  stratum       TEXT NOT NULL DEFAULT '',
+  seq           INTEGER NOT NULL DEFAULT 0,
+  label         TEXT NOT NULL DEFAULT '',
+  reusable      INTEGER NOT NULL DEFAULT 0 CHECK (reusable IN (0,1)),
+  created_at    TEXT NOT NULL,
+  grp           TEXT NOT NULL DEFAULT '',
+  conditions    TEXT NOT NULL DEFAULT ''
+);
+-- grp と conditions は二群の参加者内比較（design = within）の招待だけが持つ．
+-- conditions は前半・後半の生成条件の JSON 配列（例 ["role","free_text"]）．空なら arm の方式を両方に使う．
+
+-- reusable の招待（デモ用）だけは，終わったセッションのあとに同じコードで
+-- 新しいセッションを始められる．実験の招待では1コード1セッションである．
+CREATE TABLE IF NOT EXISTS trial_session (
+  id            TEXT PRIMARY KEY,
+  invite_id     TEXT NOT NULL REFERENCES trial_invite(id),
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  arm_id        TEXT NOT NULL REFERENCES arm(id),
+  method        TEXT NOT NULL,
+  first_slot    INTEGER NOT NULL,
+  started_at    TEXT NOT NULL,
+  ended_at      TEXT,
+  grp           TEXT NOT NULL DEFAULT '',
+  conditions    TEXT NOT NULL DEFAULT ''
+);
+
+-- 参加者の記録．追加と取り消しを行の追加で表す．
+-- buyer は立場別の反応の文への反応で，reaction は used（判断材料になった）か
+-- detail（もっと詳しく知りたい）．detail の text には欠けている情報の種類を「,」で区切って入れる．
+-- comment は自由記述の方式で文に付けるコメント．
+-- topic は立場別の反応で，トピックについて「レビューにないことを知りたい」を付けたもの．
+-- 反応の対象を言及にした計画では，span_id の代わりに mention_id を持つ．
+-- detail は「どの場合について」（cases）と「どんな情報を」（forms），
+-- 書かれていない事柄の属性（topic）を JSON で持つ．
+CREATE TABLE IF NOT EXISTS trial_record (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES trial_session(id),
+  phase      INTEGER NOT NULL CHECK (phase IN (1,2)),
+  kind       TEXT NOT NULL CHECK (kind IN ('item','free_text','reaction','no_match','buyer','comment','topic')),
+  action     TEXT NOT NULL CHECK (action IN ('add','remove')),
+  item_id    TEXT REFERENCES item(id),
+  span_id    TEXT REFERENCES span(id),
+  reaction   TEXT NOT NULL DEFAULT '',
+  text       TEXT NOT NULL DEFAULT '',
+  target     TEXT NOT NULL DEFAULT '',
+  mention_id TEXT REFERENCES mention(id),
+  detail     TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trial_session_invite ON trial_session(invite_id);
+CREATE INDEX IF NOT EXISTS trial_record_session ON trial_record(session_id, phase);
+
+-- 進み具合と時刻．画面を出した時刻と確定した時刻から，記録にかかった時間を求める．
+CREATE TABLE IF NOT EXISTS trial_event (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES trial_session(id),
+  phase      INTEGER NOT NULL DEFAULT 0,
+  name       TEXT NOT NULL,
+  payload    TEXT NOT NULL DEFAULT '{{}}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trial_event_session ON trial_event(session_id, name);
+
+-- 前半の後に尋ねる，負担の主観的な評価（5段階）と，その理由（任意の自由記述）．
+CREATE TABLE IF NOT EXISTS trial_rating (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES trial_session(id),
+  question   TEXT NOT NULL,
+  value      INTEGER NOT NULL CHECK (value BETWEEN 1 AND 5),
+  reason     TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  UNIQUE (session_id, question)
+);
+
+-- 後半の後に，商品ページと記録を伏せた画面で書き出してもらった「知りたかったこと」．
+-- 聞き取りの手がかりに使う．
+CREATE TABLE IF NOT EXISTS recall_item (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES trial_session(id),
+  ord        INTEGER NOT NULL,
+  text       TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS recall_session ON recall_item(session_id, ord);
+
+-- 質問紙の回答．stage は reflection（記録ごとの理由と全体の感想）か
+-- profile（参加者の属性）．記録ごとの問いでは record_id に記録の行を入れる．
+CREATE TABLE IF NOT EXISTS trial_answer (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES trial_session(id),
+  stage      TEXT NOT NULL CHECK (stage IN ('reflection','profile')),
+  question   TEXT NOT NULL,
+  record_id  TEXT REFERENCES trial_record(id),
+  value      TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS trial_answer_session ON trial_answer(session_id, stage);
+
+-- 受け手の解釈．課題も指定要求も見ていない人が，前半の記録を読んで，何を尋ねられて
+-- いるかを自分の言葉で書く．「他者に伝わったか」は，記録ではなくこの解釈で採点する．
+CREATE TABLE IF NOT EXISTS interpretation (
+  id         TEXT PRIMARY KEY,
+  receiver   TEXT NOT NULL,
+  record_id  TEXT NOT NULL REFERENCES trial_record(id),
+  text       TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS interpretation_record ON interpretation(record_id, receiver);
+
+-- 採点．採点者が，受け手の解釈が指定要求のそれぞれに当たるかを判断する．
+-- level は種類の水準，condition は条件の水準（条件の値を持つ指定要求だけ．ほかは na）．
+-- 訂正は新しい行の追加で表し，同じ採点者・解釈・知りたいことの最後の行を使う．
+CREATE TABLE IF NOT EXISTS coding (
+  id                TEXT PRIMARY KEY,
+  coder             TEXT NOT NULL,
+  interpretation_id TEXT NOT NULL REFERENCES interpretation(id),
+  record_id         TEXT NOT NULL REFERENCES trial_record(id),
+  need_id           TEXT NOT NULL REFERENCES scenario_need(id),
+  level             TEXT NOT NULL CHECK (level IN ('match','partial','none')),
+  condition         TEXT NOT NULL DEFAULT 'na' CHECK (condition IN ('match','none','na')),
+  created_at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS coding_lookup ON coding(coder, interpretation_id);
+
+-- 解釈に含まれる，指定要求のどれにも当たらない要求の数．適合率を要求の単位で
+-- 数えるために使う（一件にまとめるか分けるかで適合率が変わらないようにする）．
+CREATE TABLE IF NOT EXISTS coding_extra (
+  id                TEXT PRIMARY KEY,
+  coder             TEXT NOT NULL,
+  interpretation_id TEXT NOT NULL REFERENCES interpretation(id),
+  extra             INTEGER NOT NULL CHECK (extra >= 0),
+  created_at        TEXT NOT NULL
+);
+
+-- 聞き取りのメモ．
+CREATE TABLE IF NOT EXISTS interview_note (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES trial_session(id),
+  author     TEXT NOT NULL DEFAULT '',
+  text       TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+-- 言及（反応の対象）．一つのレビューの中の，一つ以上の範囲．人が確かめた範囲を取り込む．
+-- 異なるレビューの記述は一つの言及にまとめない．
+CREATE TABLE IF NOT EXISTS mention (
+  id          TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  key         TEXT NOT NULL,
+  topic       TEXT NOT NULL,
+  document_id TEXT NOT NULL REFERENCES document(id),
+  ord         INTEGER NOT NULL,
+  note        TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL,
+  UNIQUE (material_id, key)
+);
+
+-- レビューに記述のないトピック．研究者が商品のすべてのレビューの原文を確かめて，記述がないと
+-- 判断したトピックだけを持つ．要約の特徴に選ばれなかったことは，記述がないことを意味しない．
+CREATE TABLE IF NOT EXISTS absent_topic (
+  id          TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  topic       TEXT NOT NULL,
+  note        TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL,
+  UNIQUE (material_id, topic)
+);
+
+-- 言及の範囲．role は target（反応の対象）か context（解釈に必要な文脈）．
+CREATE TABLE IF NOT EXISTS mention_range (
+  id         TEXT PRIMARY KEY,
+  mention_id TEXT NOT NULL REFERENCES mention(id),
+  role       TEXT NOT NULL CHECK (role IN ('target','context')),
+  start      INTEGER NOT NULL,
+  "end"      INTEGER NOT NULL,
+  text       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mention_range_mention ON mention_range(mention_id);
+
+-- 条件の語彙．購入検討者が知りたい場合と，使用経験者の条件に共通に使う．最後の行を使う．
+CREATE TABLE IF NOT EXISTS condition_vocab (
+  id          TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  vocab       TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+
+-- 依頼．購入検討者の記録から作る．同じ記録の最後の行を使う．
+-- origin：pending（確認待ち），confirmed（候補を選んだ），own_text（どれでもなく自分で書いた），
+-- unconfirmed（確認しないまま確定したので先頭の候補を使った），inferred（確認のない方式で推定した），
+-- written（自由記述をそのまま使った）．
+CREATE TABLE IF NOT EXISTS request (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES trial_session(id),
+  phase      INTEGER NOT NULL,
+  record_id  TEXT NOT NULL REFERENCES trial_record(id),
+  candidates TEXT NOT NULL DEFAULT '[]',
+  chosen     INTEGER,
+  text       TEXT NOT NULL DEFAULT '',
+  options    TEXT NOT NULL DEFAULT '[]',
+  origin     TEXT NOT NULL CHECK (origin IN ('pending','confirmed','own_text','unconfirmed','inferred','written')),
+  inference  TEXT NOT NULL DEFAULT '',
+  run_id     TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS request_record ON request(record_id);
+CREATE INDEX IF NOT EXISTS request_session ON request(session_id, phase);
+
+-- 使用経験者が依頼に答える．招待は実験2の計画と商品（slot_ord）ごとに出す．
+CREATE TABLE IF NOT EXISTS answer_invite (
+  id            TEXT PRIMARY KEY,
+  code_hash     TEXT NOT NULL UNIQUE,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  slot_ord      INTEGER NOT NULL CHECK (slot_ord IN (0,1)),
+  label         TEXT NOT NULL DEFAULT '',
+  reusable      INTEGER NOT NULL DEFAULT 0 CHECK (reusable IN (0,1)),
+  created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS answer_session (
+  id            TEXT PRIMARY KEY,
+  invite_id     TEXT NOT NULL REFERENCES answer_invite(id),
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  slot_ord      INTEGER NOT NULL,
+  conditions    TEXT,
+  started_at    TEXT NOT NULL,
+  ended_at      TEXT
+);
+
+-- 使用経験者に割り付けた依頼と，示す順．開始時に一度だけ決め，以後は変えない．
+-- 回答済みの依頼を除いて，この順に示す．
+CREATE TABLE IF NOT EXISTS answer_assignment (
+  session_id TEXT NOT NULL REFERENCES answer_session(id),
+  ord        INTEGER NOT NULL,
+  request_id TEXT NOT NULL REFERENCES request(id),
+  topic_key  TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (session_id, ord),
+  UNIQUE (session_id, request_id)
+);
+
+-- 回答．gate は答えられるかの確認（can：経験したので答えられる，differs：自分の使い方は違う，
+-- unknown：経験していない・分からない）．conditions は回答者の使用条件（元のレビューの条件や
+-- 購入検討者が知りたい場合とは別）．
+CREATE TABLE IF NOT EXISTS answer (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES answer_session(id),
+  request_id TEXT NOT NULL REFERENCES request(id),
+  gate       TEXT NOT NULL CHECK (gate IN ('can','differs','unknown')),
+  choice     TEXT NOT NULL DEFAULT '',
+  number     TEXT NOT NULL DEFAULT '',
+  text       TEXT NOT NULL DEFAULT '',
+  conditions TEXT NOT NULL DEFAULT '{{}}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS answer_session_idx ON answer(session_id);
+
+CREATE TABLE IF NOT EXISTS answer_event (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES answer_session(id),
+  name       TEXT NOT NULL,
+  payload    TEXT NOT NULL DEFAULT '{{}}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS answer_event_session ON answer_event(session_id, name);
+
+-- 第一の群で回答を求める質問内容の枠．招待を作る時点（生成の前）に無作為に抽出する．
+-- 質問が作られなかった枠も分母に残す．
+CREATE TABLE IF NOT EXISTS answer_frame (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  invite_id     TEXT NOT NULL REFERENCES trial_invite(id),
+  phase         INTEGER NOT NULL CHECK (phase IN (1,2)),
+  need_id       TEXT NOT NULL REFERENCES scenario_need(id),
+  created_at    TEXT NOT NULL,
+  UNIQUE (invite_id, phase, need_id)
+);
+
+-- 採点．unit は question（質問文と事前の質問内容の一致）か answer（回答が必須情報を含むか）．
+-- unit_id は質問なら質問文の識別子（scoring.question_id），回答なら answer.id．
+-- 訂正は行の追加で表し，同じ採点者・対象・質問内容の最後の行を使う．協議後の判定は coder = consensus．
+CREATE TABLE IF NOT EXISTS score (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  coder         TEXT NOT NULL,
+  unit          TEXT NOT NULL CHECK (unit IN ('question','answer')),
+  unit_id       TEXT NOT NULL,
+  need_id       TEXT NOT NULL REFERENCES scenario_need(id),
+  level         TEXT NOT NULL CHECK (level IN ('match','partial','none')),
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS score_unit ON score(experiment_id, unit, unit_id);
+
+-- 研究1：投稿済みレビューの言及の判定（A1の比較対象）．対象の言及ごとに，ほかのレビューの
+-- 同じトピックの記述を採点者が抽出し，同じ経験（same）・異なる経験（different）・判断できない
+-- （undecidable）を判定する．レビュー1件を1件の報告として数える．協議後は coder = consensus．
+CREATE TABLE IF NOT EXISTS posted_judgment (
+  id          TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  mention_id  TEXT NOT NULL REFERENCES mention(id),
+  document_id TEXT NOT NULL REFERENCES document(id),
+  excerpt     TEXT NOT NULL DEFAULT '',
+  coder       TEXT NOT NULL,
+  label       TEXT NOT NULL CHECK (label IN ('same','different','undecidable')),
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS posted_judgment_mention ON posted_judgment(mention_id, coder);
+
+-- 受付の締め切り．実験と参加者の種類（role）ごとに一度だけ記録し，取り消さない．
+-- 締め切った後は新しい招待もセッションも作らない．始まっていたセッションは最後まで記録できる．
+-- role は buyer（研究2の購入検討者），answer（研究2の使用経験者），owner（研究1の使用経験者），
+-- judge（研究1の第二段階の購入検討者）．
+CREATE TABLE IF NOT EXISTS recruitment_close (
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  role          TEXT NOT NULL CHECK (role IN ('buyer','answer','owner','judge')),
+  closed_at     TEXT NOT NULL,
+  note          TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (experiment_id, role)
+);
+
+-- 研究1：使用経験者の反応．
+-- 使用経験者に見せるレビューは snapshot に固定し，使用条件の選択肢は plan に持つ．
+CREATE TABLE IF NOT EXISTS owner_plan (
+  experiment_id TEXT PRIMARY KEY REFERENCES experiment(id),
+  material_id   TEXT NOT NULL REFERENCES material(id),
+  snapshot_id   TEXT NOT NULL REFERENCES snapshot(id),
+  conditions    TEXT NOT NULL,
+  match_on      TEXT NOT NULL DEFAULT 'scene',
+  target_unit   TEXT NOT NULL DEFAULT 'mention' CHECK (target_unit IN ('sentence','mention')),
+  created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS owner_invite (
+  id            TEXT PRIMARY KEY,
+  code_hash     TEXT NOT NULL UNIQUE,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  method        TEXT NOT NULL DEFAULT 'role' CHECK (method IN ('role','free_text','reactions')),
+  label         TEXT NOT NULL DEFAULT '',
+  reusable      INTEGER NOT NULL DEFAULT 0 CHECK (reusable IN (0,1)),
+  created_at    TEXT NOT NULL
+);
+
+-- 群（表示群か基準群か）は，使用条件を入力した時点で，照合に使う条件の値ごとに割り付ける．
+CREATE TABLE IF NOT EXISTS owner_session (
+  id            TEXT PRIMARY KEY,
+  invite_id     TEXT NOT NULL REFERENCES owner_invite(id),
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  method        TEXT NOT NULL DEFAULT 'role' CHECK (method IN ('role','free_text','reactions')),
+  grp           TEXT CHECK (grp IN ('display','reference')),
+  stratum       TEXT NOT NULL DEFAULT '',
+  started_at    TEXT NOT NULL,
+  ended_at      TEXT
+);
+
+-- 使用条件．span_id が空なら全体の使用条件，反応の対象の id（計画の単位により文か言及）が
+-- あれば，その対象について思い浮かべた使用条件．訂正は行の追加で表し，最後の行を使う．
+CREATE TABLE IF NOT EXISTS owner_condition (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES owner_session(id),
+  span_id    TEXT,
+  period     TEXT NOT NULL,
+  scene      TEXT NOT NULL,
+  usage      TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS owner_condition_session ON owner_condition(session_id, span_id);
+
+-- 反応の対象（計画の単位により文か言及．span_id にその id を持つ）への反応．consistency は
+-- 問1（consistent，inconsistent，not_experienced．空は取り消し），depends は問2の条件の種類を
+-- 「,」で区切ったもの．最後の行を使う．
+CREATE TABLE IF NOT EXISTS owner_reaction (
+  id          TEXT PRIMARY KEY,
+  session_id  TEXT NOT NULL REFERENCES owner_session(id),
+  span_id     TEXT NOT NULL,
+  consistency TEXT NOT NULL CHECK (consistency IN ('consistent','inconsistent','not_experienced','')),
+  depends     TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS owner_reaction_session ON owner_reaction(session_id, span_id);
+
+-- 問1・問2以外の記録．kind は reaction（汎用の反応．span_id は文，value は反応の種類），
+-- unwritten（レビューに書かれていない事柄についての経験．topic と text を持ち，span_id は空），
+-- comment（以前の自由記述の方式）．取り消しは action = remove の行の追加で表す
+-- （unwritten と comment の取り消しは value に取り消す行の id を持つ）．
+CREATE TABLE IF NOT EXISTS owner_note (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES owner_session(id),
+  span_id    TEXT,
+  topic      TEXT NOT NULL DEFAULT '',
+  kind       TEXT NOT NULL CHECK (kind IN ('comment','reaction','unwritten')),
+  action     TEXT NOT NULL CHECK (action IN ('add','remove')),
+  value      TEXT NOT NULL DEFAULT '',
+  text       TEXT NOT NULL DEFAULT '',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS owner_note_session ON owner_note(session_id, span_id);
+
+CREATE TABLE IF NOT EXISTS owner_event (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES owner_session(id),
+  name       TEXT NOT NULL,
+  payload    TEXT NOT NULL DEFAULT '{{}}',
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS owner_event_session ON owner_event(session_id, name);
+
+CREATE TABLE IF NOT EXISTS owner_answer (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES owner_session(id),
+  question   TEXT NOT NULL,
+  value      TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+-- 研究1の第二段階：購入検討者による当てはまりの判断．
+-- 表示する集計（D2，D3）は，計画を作った時点の表示群の反応から作り，snapshot に固定する．
+CREATE TABLE IF NOT EXISTS judge_plan (
+  experiment_id       TEXT PRIMARY KEY REFERENCES experiment(id),
+  owner_experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  snapshot_id         TEXT NOT NULL REFERENCES snapshot(id),
+  settings            TEXT NOT NULL,
+  created_at          TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS judge_invite (
+  id            TEXT PRIMARY KEY,
+  code_hash     TEXT NOT NULL UNIQUE,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  display       TEXT NOT NULL CHECK (display IN ('D1','D2','D3')),
+  situation     TEXT NOT NULL,
+  seq           INTEGER NOT NULL DEFAULT 0,
+  reusable      INTEGER NOT NULL DEFAULT 0 CHECK (reusable IN (0,1)),
+  created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS judge_session (
+  id            TEXT PRIMARY KEY,
+  invite_id     TEXT NOT NULL REFERENCES judge_invite(id),
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  display       TEXT NOT NULL,
+  situation     TEXT NOT NULL,
+  started_at    TEXT NOT NULL,
+  ended_at      TEXT
+);
+
+-- span_id は判断の対象（第一段階の計画の単位により文か言及）の id．
+CREATE TABLE IF NOT EXISTS judgement (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES judge_session(id),
+  span_id    TEXT NOT NULL,
+  answer     TEXT NOT NULL CHECK (answer IN ('holds','not_holds','unknown')),
+  confidence INTEGER NOT NULL CHECK (confidence BETWEEN 1 AND 5),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS judgement_session ON judgement(session_id, span_id);
+
+CREATE TABLE IF NOT EXISTS judge_event (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES judge_session(id),
+  name       TEXT NOT NULL,
+  payload    TEXT NOT NULL DEFAULT '{{}}',
+  created_at TEXT NOT NULL
+);
+
+-- 現在の状態を導く view．
+CREATE VIEW IF NOT EXISTS item_current AS
+SELECT
+  i.*,
+  COALESCE((SELECT p.published FROM item_publication p
+            WHERE p.item_id = i.id ORDER BY p.rowid DESC LIMIT 1), 0) AS published
+FROM item i;
+
+CREATE VIEW IF NOT EXISTS demand_current AS
+SELECT d.session_id, d.item_id, d.state, d.source, d.free_text, d.created_at
+FROM demand_event d
+WHERE d.rowid = (
+  SELECT MAX(d2.rowid) FROM demand_event d2
+  WHERE d2.session_id = d.session_id AND d2.item_id = d.item_id
+);
+
+-- 第一段階を終えた時点の要求。根拠を見たあとの変更を混ぜずに分析するため。
+CREATE VIEW IF NOT EXISTS demand_at_stage1 AS
+SELECT d.session_id, d.item_id, d.state, d.source, d.free_text, d.created_at
+FROM demand_event d
+WHERE d.stage = 1
+  AND d.rowid = (
+    SELECT MAX(d2.rowid) FROM demand_event d2
+    WHERE d2.session_id = d.session_id AND d2.item_id = d.item_id AND d2.stage = 1
+  );
+
+CREATE VIEW IF NOT EXISTS assessment_current AS
+SELECT a.*
+FROM assessment a
+WHERE a.rowid = (
+  SELECT MAX(a2.rowid) FROM assessment a2
+  WHERE a2.item_id = a.item_id AND a2.corpus_key = a.corpus_key
+);
+"""
+
+
+def _frozen_triggers() -> str:
+    out = []
+    for table in FROZEN_TABLES:
+        out.append(
+            f"""
+CREATE TRIGGER IF NOT EXISTS {table}_no_update BEFORE UPDATE ON {table}
+BEGIN SELECT RAISE(ABORT, '{table} は書き換えられない（訂正は新しい行の追加で表す）'); END;
+CREATE TRIGGER IF NOT EXISTS {table}_no_delete BEFORE DELETE ON {table}
+BEGIN SELECT RAISE(ABORT, '{table} は削除できない'); END;
+"""
+        )
+    return "\n".join(out)
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def connect(path: Path | str, *, create: bool = True) -> sqlite3.Connection:
+    path = Path(path)
+    if create:
+        path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA busy_timeout = 10000")
+    return conn
+
+
+class SchemaMismatch(RuntimeError):
+    """既存のファイルの版が実装の版と違う."""
+
+
+def _stored_version(conn: sqlite3.Connection) -> str | None:
+    try:
+        row = conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()
+    except sqlite3.OperationalError:
+        return None
+    return row[0] if row else None
+
+
+_MIGRATIONS = {
+    # 版12 → 13：二群の参加者内比較の割り付け列．既存の行は空（参加者間の旧設計）として残る．
+    "12": (
+        "ALTER TABLE trial_invite ADD COLUMN grp TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE trial_invite ADD COLUMN conditions TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE trial_session ADD COLUMN grp TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE trial_session ADD COLUMN conditions TEXT NOT NULL DEFAULT ''",
+    ),
+    # 版13 → 14：受付の締め切り（recruitment_close）．表は _SCHEMA の CREATE TABLE IF NOT EXISTS で作る．
+    "13": (),
+}
+"""前の版から次の版へ移す操作．列の追加と表の新設だけにし，既存の行は書き換えない．古い版から順に適用する."""
+
+_NEXT_VERSION = {"12": "13", "13": "14"}
+
+
+def init_db(conn: sqlite3.Connection) -> None:
+    """表を作る．版が違う既存のファイルは開かない.
+
+    表の定義は CREATE TABLE IF NOT EXISTS で作るため，古い版のファイルを開くと
+    古い定義のまま残り，列や参照先が食い違う．黙って進めず，ここで止める．
+    前の版（_MIGRATIONS にある版）は，列の追加と表の新設で順に移してから開く．
+    """
+    found = _stored_version(conn)
+    while found in _MIGRATIONS:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            for statement in _MIGRATIONS[found]:
+                conn.execute(statement)
+        except BaseException:
+            conn.execute("ROLLBACK")
+            raise
+        conn.execute("COMMIT")
+        found = _NEXT_VERSION[found]
+    if found is not None and found != SCHEMA_VERSION:
+        raise SchemaMismatch(
+            f"データベースの版（{found}）が実装の版（{SCHEMA_VERSION}）と違う．"
+            "既存ファイルは保持し，STUDY_DBで別の新規ファイルを指定する．旧版のデータは旧版の実装で書き出す"
+        )
+    conn.executescript(_SCHEMA)
+    conn.executescript(_frozen_triggers())
+    conn.execute(
+        "INSERT INTO schema_meta(key, value) VALUES('version', ?) "
+        "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        (SCHEMA_VERSION,),
+    )
+
+
+def open_db(path: Path | str) -> sqlite3.Connection:
+    conn = connect(path)
+    init_db(conn)
+    return conn
+
+
+@contextmanager
+def transaction(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        yield conn
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+    conn.execute("COMMIT")
+
+
+def insert(conn: sqlite3.Connection, table: str, row: dict[str, object]) -> None:
+    cols = ", ".join(row)
+    marks = ", ".join("?" for _ in row)
+    conn.execute(f"INSERT INTO {table} ({cols}) VALUES ({marks})", tuple(row.values()))
+
+
+def insert_many(conn: sqlite3.Connection, table: str, rows: Iterable[dict[str, object]]) -> int:
+    rows = list(rows)
+    if not rows:
+        return 0
+    cols = list(rows[0])
+    marks = ", ".join("?" for _ in cols)
+    conn.executemany(
+        f"INSERT INTO {table} ({', '.join(cols)}) VALUES ({marks})",
+        [tuple(r[c] for c in cols) for r in rows],
+    )
+    return len(rows)
+
+
+def jdump(value: object) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+def jload(raw: str | None, default: object = None) -> object:
+    if not raw:
+        return default
+    return json.loads(raw)

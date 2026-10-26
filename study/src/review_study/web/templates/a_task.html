@@ -1,0 +1,69 @@
+{% extends "p_base.html" %}
+{% from "_ui.html" import how_steps, need %}
+{% block title %}使っている人への質問{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+{% set steps = [
+  {"text": "購入を考えている人からの質問を読む．レビューの記述についての質問では，その記述を強調して示す", "sample": ""},
+  {"text": "あなたの経験で答えられるかを選び，答えられるときは答えを書く", "sample": "answer"},
+  {"text": "経験していないことは「経験していない・分からない」を選んで次へ進む", "sample": ""},
+] %}
+{% if gated %}
+<section class="brief" aria-labelledby="brief-title">
+  <h2 class="brief-title" id="brief-title">この画面ですること</h2>
+  <p class="brief-lead">購入を考えている人からの質問に，あなたの経験で答えてください．</p>
+  {{ how_steps(steps, "答えかた") }}
+  <form method="post" action="/a/brief" class="brief-go">
+    <button type="submit" id="brief-go" class="primary">指示を読みました．質問を表示する</button>
+  </form>
+</section>
+{% elif not item %}
+<section class="card center">
+  <h1>質問は以上です</h1>
+  <p>答えられる質問はもうありません．ありがとうございました．</p>
+  <form method="post" action="/a/finish"><p><button type="submit" class="primary wide">終える</button></p></form>
+</section>
+{% else %}
+<details class="situation-again brief-again">
+  <summary>{{ icon("chevron-down", "disclosure") }}この画面ですること</summary>
+  {{ how_steps(steps, "答えかた") }}
+</details>
+{% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+<section class="card">
+  <p class="note">残り {{ remaining }} 件</p>
+  <div class="ask-block">
+    <h1 class="ask-title">購入を考えている人からの質問</h1>
+    <p class="ask-text">{{ icon("circle-help", "ask-icon") }}{{ item.text }}</p>
+    {% if item.pieces %}
+    <p class="excerpt review-text">{% for p in item.pieces %}{% if p.kind == "target" %}<mark>{{ p.text }}</mark>{% elif p.kind == "context" %}<span class="ctx">{{ p.text }}</span>{% else %}{{ p.text }}{% endif %}{% endfor %}</p>
+    {% endif %}
+  </div>
+  <form method="post" action="/a/answer" class="answer-form">
+    <input type="hidden" name="request_id" value="{{ item.request.id }}">
+    <fieldset class="q-block">
+      <legend class="card-step">この質問に答えられますか{{ need() }}</legend>
+      <div class="options" role="radiogroup" aria-label="この質問に答えられますか">
+      {% for key, label in gates.items() %}<label class="option"><input type="radio" name="gate" value="{{ key }}" id="gate-{{ key }}" required><span>{{ label }}</span></label>{% endfor %}
+      </div>
+    </fieldset>
+    <fieldset class="q-block">
+      <legend class="card-step">答え{{ need("must", "答えられるときは必須") }}</legend>
+      {% if item.options %}
+      <div class="chip-set" role="radiogroup" aria-label="答え">
+      {% for o in item.options %}<label class="chip-toggle"><input type="radio" name="choice" value="{{ o }}" id="choice-{{ loop.index }}"><span>{{ o }}</span></label>{% endfor %}
+      </div>
+      {% endif %}
+      <label for="answer-number">数値{{ need("opt") if item.options else need("opt", "どちらか一方でよい") }}</label>
+      <input id="answer-number" name="number" type="text" maxlength="40" placeholder="例：約30分，40dB">
+      <label for="answer-text">{{ "補足" if item.options else "内容" }}{{ need("opt") if item.options else need("opt", "どちらか一方でよい") }}</label>
+      <textarea id="answer-text" name="text" rows="3" maxlength="400"></textarea>
+      {% if fields %}<details class="cond-edit"><summary>{{ icon("chevron-down", "disclosure") }}この質問で思い浮かべた使い方が，最初に答えた使い方と違うとき{{ need("opt") }}</summary>
+        {% for key, label in fields.items() %}<label for="a-{{ key }}">{{ label }}</label>
+        <select id="a-{{ key }}" name="{{ key }}">{% for v in options[key] %}<option value="{{ v }}"{% if current.get(key) == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>{% endfor %}
+      </details>{% endif %}
+    </fieldset>
+    <button type="submit" class="primary wide">答えて次へ</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

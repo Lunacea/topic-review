@@ -1,0 +1,19 @@
+# Render のブループリント．GitHub の main に push すると，デモ用の環境を作り直す．
+# 無料の環境は一定時間アクセスがないと停止し，再起動のたびにデモのデータは初期化される．
+services:
+  - type: web
+    name: topic-review-demo
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    branch: main
+    autoDeploy: true
+    healthCheckPath: /healthz
+    envVars:
+      # サイト全体の合言葉（HTTPの基本認証．ユーザー名は空でよい）．デモのデータは研究室の外に出さない
+      - key: STUDY_SITE_PASSWORD
+        generateValue: true
+      # 研究者の画面の合言葉．Render が値を生成する（ダッシュボードの Environment で確認する）
+      - key: STUDY_RESEARCH_TOKEN
+        generateValue: true

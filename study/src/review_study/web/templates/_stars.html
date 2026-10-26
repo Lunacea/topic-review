@@ -1,0 +1,1 @@
+{% set r = (value or 0)|round|int %}<span class="stars" role="img" aria-label="5点中{{ value }}点">{% for i in range(5) %}{{ icon("star", "star " ~ ("on" if i < r else "off"), filled=(i < r)) }}{% endfor %}</span>

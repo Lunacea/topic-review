@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}実験2の採点{% endblock %}
+{% block area %}旧設計：採点{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<h1>実験2の採点</h1>
+<p class="muted">採点者：{{ coder }}／残り {{ remaining }} / {{ total }} 件</p>
+{% if not target %}
+<div class="panel"><p>採点する解釈はありません．受け手の解釈が済んでいるかを確かめてください．</p></div>
+{% else %}
+<div class="panel"><h2 style="margin-top:0">状況の文</h2><p>{{ scenario.text }}</p></div>
+<div class="panel accent"><h2 style="margin-top:0">受け手の解釈</h2><p>{{ target.text }}</p><p class="note">参加者の記録を，課題を知らない受け手が読み，何を尋ねられていると受け取ったかを書いたものです．元の記録と方式は伏せています．</p></div>
+<p>この解釈は，指定要求のそれぞれに当たりますか．要点をすべて含むときだけ「一致」とし，一部だけ含むときは「一部一致」とします（種類の水準）．条件の値がある指定要求では，条件の値まで伝わっているかも判断します（条件の水準）．条件の値まで伝わっていれば，種類の水準も「一致」にしてください．</p>
+<form method="post" action="/code">
+  <input type="hidden" name="coder" value="{{ coder }}"><input type="hidden" name="experiment" value="{{ experiment }}"><input type="hidden" name="interpretation_id" value="{{ target.interpretation_id }}">
+  <div class="table-wrap"><table>
+  <tr><th></th><th>指定要求</th><th>種類</th><th>要点</th><th>種類の水準</th><th>条件の水準</th></tr>
+  {% for n in scenario.needs %}
+  <tr><td>{{ n.key }}</td><td>{{ n.text }}{% if n.related_text %}<br><span class="note">関連する記述：「{{ n.related_text }}」</span>{% endif %}</td>
+    <td>{{ need_kind_labels[n.kind] }}{% if n.lack_type %}<br><span class="note">欠けている情報：{{ lack_types[n.lack_type] }}</span>{% endif %}</td>
+    <td>{{ n.key_points }}</td>
+    <td>{% for lv in levels %}<label style="font-weight:normal;display:inline;margin-right:.6rem"><input type="radio" name="need:{{ n.id }}" value="{{ lv }}" required> {{ level_label(lv) }}</label>{% endfor %}</td>
+    <td>{% if n.condition_value %}<label style="font-weight:normal"><input type="checkbox" name="condition:{{ n.id }}" value="1"> 条件の値（{{ n.condition_value }}）まで一致</label>{% else %}<span class="note">—</span>{% endif %}</td></tr>
+  {% endfor %}
+  </table></div>
+  <label for="extra">この解釈に含まれる要求のうち，上のどれにも当たらないものの数</label>
+  <input id="extra" name="extra" type="text" inputmode="numeric" required style="max-width:6rem">
+  <p class="hint">例：「掃除の手間と，保証の期間を知りたい」で，掃除の手間だけが上にあれば 1．すべて上に当たれば 0．</p>
+  <p><button type="submit">保存して次へ</button></p>
+</form>
+{% endif %}
+{% endblock %}

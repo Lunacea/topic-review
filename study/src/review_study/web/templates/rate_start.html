@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}実験1の評定{% endblock %}
+{% block area %}旧設計：質問項目の評定{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>実験1の評定</h1>
+<p>同じ商品について作り方の違う質問項目の集合を選ぶと，どの集合からも同じ数の項目を選んで，出所を伏せて順に表示します．</p>
+{% if error %}<p class="flag">{{ error }}</p>{% endif %}
+<form method="get" action="/rate" class="panel" id="rate-form">
+  <label for="judge">評価者の名前</label>
+  <input id="judge" name="judge" type="text" value="{{ judge }}" required>
+  <label>質問項目の集合</label>
+  {% for s in item_sets %}<p><label style="font-weight:normal"><input type="checkbox" class="set" value="{{ s.id }}"> {{ s.material_name }}：{{ s.label }}（{{ s["items"] }}件）</label></p>{% endfor %}
+  <input type="hidden" name="sets" id="sets">
+  <label for="n">1集合あたりの数（空欄なら最も少ない集合にそろえる）</label>
+  <input id="n" name="n" type="text" inputmode="numeric" value="">
+  <p><button type="submit">評定を始める</button></p>
+</form>
+<script>
+document.getElementById("rate-form").addEventListener("submit", function () {
+  var ids = Array.from(document.querySelectorAll("input.set:checked")).map(function (e) { return e.value; });
+  document.getElementById("sets").value = ids.join(",");
+  var n = document.getElementById("n"); if (!n.value) { n.value = "0"; }
+});
+</script>
+{% endblock %}

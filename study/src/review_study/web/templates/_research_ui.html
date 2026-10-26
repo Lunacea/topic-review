@@ -1,0 +1,157 @@
+{# 研究者の画面で共通に使う部品．手順は番号と状態の印で示し，数値は棒と点で示して値を横に添える． #}
+{% from "_ui.html" import need %}
+
+{% set STATE_LABELS = {"done": "済", "now": "現在の手順", "todo": "未着手", "locked": "締め切り後"} %}
+
+{% macro state_chip(state) -%}
+<span class="r-state {{ state }}">{% if state == "done" %}{{ icon("check") }}{% endif %}{{ STATE_LABELS[state] }}</span>
+{%- endmacro %}
+
+{# 手順の一覧．各手順の区画へ移動できる．状態は印の形（塗り・枠・点線）でも区別する． #}
+{% macro stepper(steps, label="手順") %}
+<nav class="r-stepper" aria-label="{{ label }}">
+  <p class="r-stepper-title">{{ label }}</p>
+  <ol>
+  {% for s in steps %}
+    <li class="{{ s.state }}"><a href="#{{ s.id }}"{% if s.state == "now" %} aria-current="step"{% endif %}><span class="r-num">{% if s.state == "done" %}{{ icon("check") }}{% else %}{{ loop.index }}{% endif %}</span><span class="r-step-name">{{ s.title }}</span></a></li>
+  {% endfor %}
+  </ol>
+</nav>
+{% endmacro %}
+
+{# 手順の区画の見出し．何をするかを一文で示す． #}
+{% macro step_head(steps, id) %}{% for s in steps if s.id == id %}
+<header class="r-step-head">
+  <span class="r-num {{ s.state }}" aria-hidden="true">{{ steps.index(s) + 1 }}</span>
+  <div class="r-step-title">
+    <h2 id="{{ id }}-title">{{ s.title }}</h2>
+    {% if s.does %}<p class="r-does">{{ s.does }}</p>{% endif %}
+  </div>
+  {{ state_chip(s.state) }}
+</header>
+{% endfor %}{% endmacro %}
+
+{# 数値の札．大きな値と，何の値かと補足． #}
+{% macro stat(label, value, sub="") %}
+<div class="r-stat"><span class="r-stat-label">{{ label }}</span><span class="r-stat-value">{{ value }}</span>{% if sub %}<span class="r-stat-sub">{{ sub }}</span>{% endif %}</div>
+{% endmacro %}
+
+{# 全体に対する内訳の帯．parts は {label, value, tone}．凡例に件数を添え，色だけに頼らない． #}
+{% macro stacked(parts, label) %}{% set total = parts|sum(attribute="value") %}
+<figure class="r-stacked" aria-label="{{ label }}">
+  <div class="r-bar" role="img" aria-label="{{ label }}：{% for p in parts %}{{ p.label }} {{ p.value }}件{{ '，' if not loop.last }}{% endfor %}">
+  {% for p in parts if p.value %}<span class="r-seg {{ p.tone }}" style="flex-grow: {{ p.value }}" title="{{ p.label }}：{{ p.value }}件"></span>{% endfor %}
+  {% if not total %}<span class="r-seg empty"></span>{% endif %}
+  </div>
+  <figcaption class="r-legend">{% for p in parts %}<span><i class="r-key {{ p.tone }}" aria-hidden="true"></i>{{ p.label }} <b>{{ p.value }}</b></span>{% endfor %}</figcaption>
+</figure>
+{% endmacro %}
+
+{# 割合の横棒（0〜100%）．rows は {label, share, known, n, tone}． #}
+{% macro share_bars(rows, caption="") %}
+<figure class="r-shares">
+  {% if caption %}<figcaption class="r-fig-title">{{ caption }}</figcaption>{% endif %}
+  {% for r in rows %}
+  <div class="r-share-row">
+    <span class="r-share-label"><i class="r-key {{ r.tone }}" aria-hidden="true"></i>{{ r.label }}</span>
+    <span class="r-share-track" title="{{ r.label }}：{{ pct(r.share) }}（{{ r.known }}件中）">{% if r.share is not none %}<span class="r-share-fill {{ r.tone }}" style="width: {{ (r.share * 100)|round(1) }}%"></span>{% endif %}</span>
+    <span class="r-share-value">{{ pct(r.share) }}<span class="r-share-n">{{ r.known }}件{% if r.n is defined and r.n != r.known %}／未確定 {{ r.n - r.known }}件{% endif %}</span></span>
+  </div>
+  {% endfor %}
+  {{ axis(["0%", "50%", "100%"]) }}
+</figure>
+{% endmacro %}
+
+{# 横棒の目盛り．ラベルと値の列をあけ，棒の列にだけ目盛りを置く． #}
+{% macro axis(ticks) %}<div class="r-axis" aria-hidden="true"><span></span><span class="r-ticks">{% for t in ticks %}<span>{{ t }}</span>{% endfor %}</span><span></span></div>{% endmacro %}
+
+{# 差と95%区間．点は購入検討者一人ずつ．0（差なし）の線を引く．lo，hi は軸の範囲． #}
+{% macro interval(result, points, lo, hi, zero, fmt, caption, left_label, right_label) %}
+{% set span = hi - lo %}
+<figure class="r-interval">
+  <figcaption class="r-fig-title">{{ caption }}</figcaption>
+  <div class="r-plot">
+    <span class="r-zero" style="left: {{ ((zero - lo) / span * 100)|round(2) }}%" aria-hidden="true"></span>
+    {% for p in points %}<span class="r-dot" style="left: {{ (([[p, lo]|max, hi]|min - lo) / span * 100)|round(2) }}%" title="{{ fmt(p) }}"></span>{% endfor %}
+    {% if result.low is not none %}<span class="r-ci" style="left: {{ (([[result.low, lo]|max, hi]|min - lo) / span * 100)|round(2) }}%; width: {{ (([[result.high, lo]|max, hi]|min - [[result.low, lo]|max, hi]|min) / span * 100)|round(2) }}%" title="95%区間 {{ fmt(result.low) }}〜{{ fmt(result.high) }}"></span>{% endif %}
+    {% if result.mean is not none %}<span class="r-mean" style="left: {{ (([[result.mean, lo]|max, hi]|min - lo) / span * 100)|round(2) }}%" title="平均 {{ fmt(result.mean) }}"></span>{% endif %}
+  </div>
+  <div class="r-axis" aria-hidden="true"><span>{{ fmt(lo) }}</span><span>{{ fmt(zero) }}</span><span>{{ fmt(hi) }}</span></div>
+  <div class="r-axis-names" aria-hidden="true"><span>← {{ left_label }}</span><span>{{ right_label }} →</span></div>
+  <p class="r-interval-value">{% if result.mean is none %}比較できる購入検討者がいません{% else %}<b>{{ fmt(result.mean) }}</b>{% if result.low is not none %}　95%区間 {{ fmt(result.low) }}〜{{ fmt(result.high) }}{% endif %}<span class="r-share-n">{{ result.n }}人</span>{% endif %}</p>
+</figure>
+{% endmacro %}
+
+{# 端末で行う操作．画面にない操作だけに使う． #}
+{% macro cli(command) %}<pre class="r-cli"><code>{{ command }}</code></pre>{% endmacro %}
+
+{# 受付の締め切り．取り消せないので，確認の印を必須にする． #}
+{% macro close_form(action, role, at, active, who) %}
+{% if at %}
+<p class="r-closed">{{ icon("lock") }}{{ who }}の受付は {{ at[:16]|replace("T", " ") }}（UTC）に締め切りました．</p>
+{% else %}
+<form method="post" action="{{ action }}" class="r-close-form">
+  <input type="hidden" name="role" value="{{ role }}">
+  <ul class="r-effects">
+    <li>新しい招待とセッションを作成できなくなります</li>
+    <li>実施中の{{ active }}人は最後まで記録できます</li>
+    <li>締め切りは取り消せません</li>
+  </ul>
+  <div class="r-field"><label for="note-{{ role }}">締め切りのメモ{{ need("opt") }}</label>
+  <input id="note-{{ role }}" name="note" type="text" maxlength="200" placeholder="例：予定の人数に達した"></div>
+  <label class="check"><input type="checkbox" name="confirm" value="1" required id="confirm-{{ role }}">{{ who }}の受付を締め切ることを確認しました{{ need() }}</label>
+  <button type="submit" class="danger" id="close-{{ role }}">{{ icon("lock") }}{{ who }}の受付を締め切る</button>
+</form>
+{% endif %}
+{% endmacro %}
+
+{# 記入した表の取り込み． #}
+{% macro upload_form(action, unit, label, coder_hint) %}
+<form method="post" action="{{ action }}" enctype="multipart/form-data" class="r-upload">
+  {% if unit %}<input type="hidden" name="unit" value="{{ unit }}">{% endif %}
+  <div class="r-fields">
+    <div><label for="coder-{{ unit or 'posted' }}">採点者{{ need() }}</label>
+    <input id="coder-{{ unit or 'posted' }}" name="coder" type="text" required maxlength="40" placeholder="{{ coder_hint }}"></div>
+    <div><label for="file-{{ unit or 'posted' }}">記入した表（CSV）{{ need() }}</label>
+    <input id="file-{{ unit or 'posted' }}" name="file" type="file" accept=".csv,.json" required></div>
+  </div>
+  <button type="submit" class="secondary">{{ icon("upload") }}{{ label }}</button>
+</form>
+{% endmacro %}
+
+{# 受け取った結果の知らせ． #}
+{% macro notice(error, done) %}
+{% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+{% if done %}<p class="flag ok" role="status">{{ icon("check") }}{{ done }}</p>{% endif %}
+{% endmacro %}
+
+{# 締め切るまで比較を見せないときの代わりの表示． #}
+{% macro locked(who) %}
+<div class="r-locked">{{ icon("lock") }}<p>{{ who }}の受付を締め切ると，条件の比較を表示します．途中の結果を見て人数や手順を変更しないためです（D54）．</p></div>
+{% endmacro %}
+
+{# 研究の設計．実験目的から分析手法までを左から順に並べる．
+   facts は列ごとの，この実験の値．compact では各列の要点と値だけを示す． #}
+{% macro logic_map(study, columns, facts={}, compact=false) %}
+<section class="r-logic{{ ' compact' if compact }}" aria-labelledby="logic-{{ study.key }}">
+  <header class="r-logic-head">
+    <h2 id="logic-{{ study.key }}">{% if compact %}研究の設計{% else %}{{ study.title }}{% endif %}</h2>
+    <p class="r-question"><span class="r-label">問い</span>{{ study.question }}</p>
+    {% if compact %}<a class="button ghost small" href="/research/design#{{ study.key }}">詳しく見る</a>{% endif %}
+  </header>
+  <ol class="r-logic-cols">
+  {% for key, title in columns %}{% set cell = study[key] %}
+    <li class="r-logic-col">
+      <p class="r-logic-title"><span class="r-num" aria-hidden="true">{{ loop.index }}</span>{{ title }}</p>
+      <p class="r-logic-headline">{{ cell.headline }}</p>
+      {% if not compact %}
+      <dl class="r-logic-items">{% for label, text in cell["items"] %}<dt>{{ label }}</dt><dd>{{ text }}</dd>{% endfor %}</dl>
+      {% if cell.code %}<p class="r-logic-code">関係する関数：{% for c in cell.code %}<code>{{ c }}</code>{{ "，" if not loop.last }}{% endfor %}</p>{% endif %}
+      {% endif %}
+      {% if facts.get(key) %}<ul class="r-logic-facts" aria-label="この実験では">{% for f in facts[key] %}<li>{{ f }}</li>{% endfor %}</ul>{% endif %}
+    </li>
+  {% endfor %}
+  </ol>
+  {% if not compact %}<p class="r-help">根拠の文書：{% for d in study.docs %}<code>{{ d }}</code>{{ "，" if not loop.last }}{% endfor %}</p>{% endif %}
+</section>
+{% endmacro %}

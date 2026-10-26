@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}質問項目{% endblock %}
+{% block area %}研究者{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<h1>{{ item_set.label }}</h1>
+<p class="muted">{{ item_set.material_name }}／作り方：{{ item_set.origin }}／モデル：{{ item_set.model }}</p>
+<p>参加者に表示するのは，公開した項目だけです．商品ページは計画を作成した時点の公開状態で固定するため，計画の作成後に公開状態を変更しても，その実験の画面は変わりません．</p>
+<form method="post" action="/research/items/{{ item_set.id }}/publish">
+{% for topic in topics %}
+  <h2>{{ topic.name }}</h2>
+  <div class="table-wrap"><table>
+  <tr><th>公開</th><th>質問項目</th><th>属性（モデルによる）</th><th>印</th></tr>
+  {% for item in topic["items"] %}
+  <tr>
+    <td><input type="checkbox" name="item_ids" value="{{ item.id }}" {{ "checked" if item.published else "" }} aria-label="公開する"></td>
+    <td>{{ item.text }}</td>
+    <td>{{ attribute_label(item.attribute_type) }}</td>
+    <td>{% for f in item.flags %}<span class="pill warn">{{ f }}</span> {% endfor %}</td>
+  </tr>
+  {% endfor %}
+  </table></div>
+{% endfor %}
+<p><button type="submit">公開の状態を保存する</button></p>
+</form>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends "p_base.html" %}
+{% from "_ui.html" import need %}
+{% block title %}{{ view.material.name }}{% endblock %}
+{% block content %}
+<section class="brief" aria-label="この画面ですること">
+  <p class="brief-lead">次の人の状況で，レビューの文に書かれていることが成り立つかを判断してください．</p>
+  <div class="situation"><span class="situation-label">この人の状況</span><p>{{ view.situation.text }}</p></div>
+</section>
+{% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+<form method="post" action="/j/task">
+{% for t in view.targets %}{% set info = t.info %}
+<section class="card judge-item" aria-labelledby="t-{{ t.span_id }}">
+  <p class="note">「{{ view.material.name }}」のレビューの文</p>
+  <h2 id="t-{{ t.span_id }}" class="judge-sentence">「{{ t.text }}」</h2>
+  <div class="judge-info">
+  {% if info.display == "D1" %}
+    <p>このレビューが「役に立った」と答えた人：{{ info.helpful }}人</p>
+  {% else %}
+    <p>この商品を使っている人の答え：{{ consistency.consistent }} {{ info.counts.consistent }}人，{{ consistency.inconsistent }} {{ info.counts.inconsistent }}人，{{ consistency.not_experienced }} {{ info.counts.not_experienced }}人．「使用条件によって異なる」と答えた人：{{ info.depends }}人</p>
+    {% if info.display == "D3" %}
+    {% if info.by_condition %}
+    <table class="spec"><tr><th scope="col">{{ view.match_label }}</th><th scope="col">{{ consistency.consistent }}</th><th scope="col">{{ consistency.inconsistent }}</th></tr>
+    {% for value, c in info.by_condition.items() %}<tr><th scope="row">{{ value }}</th><td>{{ c.consistent }}人</td><td>{{ c.inconsistent }}人</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+    {% if info.depends_types %}<p class="note">異なるとされた条件の種類：{% for k, v in info.depends_types.items() %}{{ k }} {{ v }}人{% if not loop.last %}，{% endif %}{% endfor %}</p>{% endif %}
+    {% endif %}
+  {% endif %}
+  </div>
+  <fieldset><legend>この人の状況でも，書かれていることは成り立ちますか{{ need() }}</legend>
+  {% for key, label in answers.items() %}<label class="check"><input type="radio" name="answer:{{ t.span_id }}" value="{{ key }}" required> {{ label }}</label>{% endfor %}
+  </fieldset>
+  <fieldset><legend>自信{{ need() }}</legend>
+  {% for v, label in confidence.items() %}<label class="check"><input type="radio" name="confidence:{{ t.span_id }}" value="{{ v }}" required> {{ label }}</label>{% endfor %}
+  </fieldset>
+</section>
+{% endfor %}
+<p><button type="submit" class="primary wide">判断を確定する</button></p>
+</form>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_research_ui.html" import logic_map %}
+{% block title %}研究の設計{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}r-wide-main{% endblock %}
+{% block content %}
+<h1>研究の設計</h1>
+<p class="r-does">研究ごとに，実験目的・実験にかかわる機能・実験対象者・実験用データセット・分析手法を並べています．人数や件数は各実験の画面で確認できます．</p>
+{% for study in studies %}
+{{ logic_map(study, columns) }}
+{% if experiments[study.key] %}<p class="row r-logic-links">{% for e in experiments[study.key] %}<a class="button secondary small" href="{{ e.url }}">{{ e.name }}</a>{% endfor %}</p>{% endif %}
+{% endfor %}
+{% endblock %}

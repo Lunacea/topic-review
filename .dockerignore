@@ -1,0 +1,16 @@
+.git
+.venv
+.archive
+.devcontainer
+.vscode
+.pytest_cache
+.ruff_cache
+**/__pycache__
+docs
+study/tests
+study/scripts
+*.db
+*.db-wal
+*.db-shm
+*.pptx
+memo

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}実験2の採点{% endblock %}
+{% block area %}旧設計：採点{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>実験2の採点</h1>
+<p>受け手の解釈を1件ずつ表示します．元の記録と，どの方式の記録かは伏せています．自分が受け手として書いた解釈は出ません．</p>
+<form method="get" action="/code" class="panel">
+  <label for="coder">採点者の名前</label>
+  <input id="coder" name="coder" type="text" value="{{ coder }}" required>
+  <label for="experiment">実験</label>
+  <select id="experiment" name="experiment">{% for e in experiments %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select>
+  <p><button type="submit">採点を始める</button></p>
+</form>
+{% endblock %}

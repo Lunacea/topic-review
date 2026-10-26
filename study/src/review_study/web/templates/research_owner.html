@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% from "_ui.html" import need %}
+{% from "_research_ui.html" import logic_map, axis, stepper, step_head, stat, stacked, close_form, upload_form, notice, locked %}
+{% block title %}研究1：{{ plan.name }}{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}r-wide-main{% endblock %}
+{% block content %}
+{% set eid = plan.experiment_id %}
+<nav class="r-crumbs" aria-label="現在地"><a href="/research">実験の一覧</a>{{ icon("chevron-right", "crumb-sep") }}<span>{{ plan.name }}</span></nav>
+<header class="r-page-head">
+  <div>
+    <h1>{{ plan.name }}</h1>
+    <p class="r-meta">研究1<span>{{ page.material.name if page.material is mapping else "" }}</span><span>対象の言及 {{ page.mentions|length }}件</span><span>{{ "使用条件を質問する（旧案）" if legacy else "使用条件を質問しない" }}</span></p>
+  </div>
+  <div class="r-head-side"><span class="r-status {{ 'done' if closed else 'open' }}">{% if closed %}{{ icon("check") }}{% endif %}{{ status }}</span></div>
+</header>
+{{ notice(error, done) }}
+{{ logic_map(logic.STUDY1, logic.COLUMNS, facts, compact=true) }}
+
+<div class="r-layout">
+<aside class="r-aside">{{ stepper(steps, "実験の手順") }}</aside>
+<div class="r-steps">
+
+<section class="r-step" id="plan" aria-labelledby="plan-title">
+  {{ step_head(steps, "plan") }}
+  <div class="r-step-body">
+    <div class="r-stats">{{ stat("対象の言及", page.mentions|length ~ "件", "A1の分母") }}{{ stat("反応の対象", "言及" if page.target_unit == "mention" else "文") }}{% if legacy %}{{ stat("照合に使う条件", plan.match_on or "—") }}{% endif %}</div>
+    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}対象の言及<span class="r-count">{{ page.mentions|length }}件</span></summary>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">鍵</th><th scope="col">トピック</th><th scope="col">記述</th></tr></thead>
+      <tbody>{% for mid, m in page.mentions.items() %}<tr><td>{{ m.key }}</td><td>{{ m.topic }}</td><td>{{ m.target_text }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+  </div>
+</section>
+
+<section class="r-step" id="invite" aria-labelledby="invite-title">
+  {{ step_head(steps, "invite") }}
+  <div class="r-step-body">
+    {% if closed %}<p class="r-closed">{{ icon("lock") }}受付を締め切ったため，招待は作成できません．</p>{% else %}
+    <form method="post" action="/research/owner/{{ eid }}/invites" class="r-form">
+      <div class="r-fields">
+        <div><label for="count">人数{{ need() }}</label><input id="count" name="count" type="number" min="1" max="200" value="1" required class="r-num-input"></div>
+        <div><label for="owner-label">メモ{{ need("opt") }}</label><input id="owner-label" name="label" type="text" placeholder="例：募集の経路"></div>
+      </div>
+      <button type="submit">招待を作成する</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+
+<section class="r-step" id="run" aria-labelledby="run-title">
+  {{ step_head(steps, "run") }}
+  <div class="r-step-body">
+    <div class="r-stats">{{ stat("完了", owners.finished ~ "人") }}{{ stat("実施中", owners.active ~ "人") }}{{ stat("招待", owners.invites ~ "件") }}</div>
+    {{ stacked(progress_parts(owners), "招待の使われ方") }}
+    {% if legacy %}
+    <h3>条件の値ごと・群ごとの人数</h3>
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">条件の値</th><th scope="col" class="num">表示群（終了）</th><th scope="col" class="num">基準群（終了）</th></tr></thead>
+    <tbody>{% for value, g in groups.items() %}<tr><td>{{ value }}</td><td class="num">{{ g.display }}（{{ g.display_finished }}）</td><td class="num">{{ g.reference }}（{{ g.reference_finished }}）</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}課題時間と使用確認<span class="r-count">{{ sessions|length }}件</span></summary>
+      <p class="r-help">時間はレビューを初めて表示してから確定するまでで，読解を含みます．使用確認の回答は研究者が読んで確認します．<a href="/research/owner/{{ eid }}/sessions.csv">{{ icon("download") }}セッションの表</a></p>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">セッション</th>{% if legacy %}<th scope="col">群</th>{% endif %}<th scope="col">状態</th><th scope="col" class="num">反応数</th><th scope="col" class="num">課題時間（秒）</th><th scope="col">使用確認の回答</th></tr></thead>
+      <tbody>{% for s in sessions %}<tr><td>{{ s.session_id }}</td>{% if legacy %}<td>{{ s.group or '未割付' }}</td>{% endif %}<td>{% if s.finished %}<span class="r-state done">{{ icon("check") }}完了</span>{% else %}<span class="r-state now">実施中</span>{% endif %}</td><td class="num">{{ s.reactions }}</td><td class="num">{{ num(s.task_sec, 1) }}</td><td>{% for key, a in s.usage_answers.items() %}<p>{{ key }}：{{ a }}</p>{% endfor %}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+  </div>
+</section>
+
+<section class="r-step" id="close-owner" aria-labelledby="close-owner-title">
+  {{ step_head(steps, "close-owner") }}
+  <div class="r-step-body">
+    {{ close_form("/research/owner/" ~ eid ~ "/close", "owner", closed, owners.active, "使用経験者") }}
+  </div>
+</section>
+
+<section class="r-step" id="posted" aria-labelledby="posted-title">
+  {{ step_head(steps, "posted") }}
+  <div class="r-step-body">
+    <ol class="r-substeps">
+      <li><span>対象の言及ごとに，その言及を含まないレビューから同じトピックの記述を抽出し，「同じ経験」「異なる経験」「判断できない」のいずれかを記入する（列：mention，review，label，excerpt）</span></li>
+      <li><span>記入した表を判定者ごとに取り込む</span>{{ upload_form("/research/owner/" ~ eid ~ "/posted", "", "判定を取り込む", "例：A") }}</li>
+      <li><span>判定が異なる行を協議し，採点者を <code>consensus</code> として取り込む</span></li>
+    </ol>
+    <div class="r-stats">{{ stat("2名が判定した対応", posted.pairs ~ "件", "対象の言及と抽出元のレビューの対応") }}{{ stat("抽出の一致率", pct(posted.extraction_agreement), "2名とも抽出した対応の割合") }}{{ stat("判定の一致率", pct(posted.label_agreement), "2名とも抽出した対応のうち，判定が同じ割合") }}{{ stat("協議待ち", posted.pending ~ "件") }}</div>
+  </div>
+</section>
+
+<section class="r-step" id="analyze" aria-labelledby="analyze-title">
+  {{ step_head(steps, "analyze") }}
+  <div class="r-step-body">
+    <div class="table-wrap"><table class="r-plan">
+    <thead><tr><th scope="col">比較する内容</th><th scope="col">分母</th><th scope="col">方法</th></tr></thead>
+    <tbody><tr>
+      <td>除いた一人の使用経験者の一致（1）・異なる（0）を，ほかの使用経験者の直接回答と投稿済みレビューの言及の集計で予測した二乗誤差</td>
+      <td>事前に固定した全記述．両方の情報源で予測できた共通の記述で誤差を比較し，情報源ごとに予測できた記述の数を併記．経験していない回答は除いて件数を示す</td>
+      <td>記述ごとに平均した誤差の差（投稿済み − 直接）．商品ごとに示し，区間の計算法は予備調査後に固定（Q16）</td>
+    </tr></tbody>
+    </table></div>
+    {% if not a1 %}<p class="muted">言及を対象にした計画ではないので，A1は計算しません．</p>
+    {% elif not closed %}{{ locked("使用経験者") }}
+    {% else %}
+    {% set total = a1.mentions_total %}
+    <div class="r-grid-2">
+      <figure class="r-shares"><figcaption class="r-fig-title">予測できた記述（全{{ total }}件のうち）</figcaption>
+      {% for label, value in [("直接回答", a1.coverage.direct), ("投稿済みレビュー", a1.coverage.posted), ("両方（誤差を比較する記述）", a1.coverage.both)] %}
+        <div class="r-share-row"><span class="r-share-label">{{ label }}</span><span class="r-share-track" title="{{ label }}：{{ value }} / {{ total }}件">{% if total %}<span class="r-share-fill c1" style="width: {{ (value / total * 100)|round(1) }}%"></span>{% endif %}</span><span class="r-share-value">{{ value }}<span class="r-share-n">/ {{ total }}件</span></span></div>
+      {% endfor %}
+      </figure>
+      <div class="r-stats">
+        {{ stat("直接回答の誤差", num(a1.error.direct_mean, 3), a1.error.common_mentions ~ "記述の平均") }}
+        {{ stat("投稿済みの誤差", num(a1.error.posted_mean, 3)) }}
+        {{ stat("差（投稿済み − 直接）", num(a1.error.posted_minus_direct, 3), "正なら直接回答の誤差が小さい") }}
+        {{ stat("使用経験者", a1.owners ~ "人") }}
+      </div>
+    </div>
+    {% set rows = a1.mentions|selectattr("common_pairs")|list %}
+    {% if rows %}
+    <figure class="r-dumbbell">
+      <figcaption class="r-fig-title">記述ごとの二乗誤差（0に近いほど予測が正確）<span class="r-legend"><span><i class="r-key c1" aria-hidden="true"></i>直接回答</span><span><i class="r-key c2" aria-hidden="true"></i>投稿済みレビュー</span></span></figcaption>
+      {% for m in rows %}{% set d, q = m.common_direct_error, m.common_posted_error %}
+      <div class="r-db-row">
+        <span class="r-share-label">{{ m.mention_key }}<span class="r-share-n">{{ m.topic }}</span></span>
+        <span class="r-db-track">
+          <span class="r-db-line" style="left: {{ ([d, q]|min * 100)|round(2) }}%; width: {{ (([d, q]|max - [d, q]|min) * 100)|round(2) }}%"></span>
+          <span class="r-db-dot c1" style="left: {{ (d * 100)|round(2) }}%" title="直接回答 {{ num(d, 3) }}"></span>
+          <span class="r-db-dot c2" style="left: {{ (q * 100)|round(2) }}%" title="投稿済み {{ num(q, 3) }}"></span>
+        </span>
+        <span class="r-share-value">{{ num(d, 2) }} / {{ num(q, 2) }}</span>
+      </div>
+      {% endfor %}
+      {{ axis(["0", "0.5", "1"]) }}
+    </figure>
+    {% endif %}
+    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}記述ごとの値<span class="r-count">{{ a1.mentions|length }}件</span></summary>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">言及</th><th scope="col" class="num">直接回答</th><th scope="col" class="num">経験なし</th><th scope="col" class="num">同じ / 異なる / 判断できない</th><th scope="col" class="num">協議待ち</th><th scope="col" class="num">誤差（直接 / 投稿済み）</th></tr></thead>
+      <tbody>{% for m in a1.mentions %}<tr><td>{{ m.mention_key }}　{{ m.topic }}</td><td class="num">{{ m.reports }}</td><td class="num">{{ m.not_experienced }}</td><td class="num">{{ m.posted_same }} / {{ m.posted_different }} / {{ m.posted_undecidable }}</td><td class="num">{{ m.posted_pending }}</td><td class="num">{{ num(m.common_direct_error, 3) }} / {{ num(m.common_posted_error, 3) }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}
+    <p class="row"><a class="button secondary small" href="/research/owner/{{ eid }}/reactions.csv">{{ icon("download") }}反応の表</a></p>
+    {% if legacy and h1 %}
+    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}旧案：仮説1（条件による不一致）</summary>
+      <p>傾き {{ num(h1.slope, 3) }}，95%区間 {% if h1.ci95 %}[{{ num(h1.ci95[0], 3) }}, {{ num(h1.ci95[1], 3) }}]{% else %}—{% endif %}，片側 p {{ num(h1.p_one_sided, 3) }}（使用経験者 {{ h1.owners }}人，文 {{ h1.sentences_used }}件，再標本化 {{ h1.bootstrap }}回）</p>
+      <p class="r-help">{{ h1.note }}</p>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">文</th><th scope="col" class="num">回答</th><th scope="col" class="num">付与率</th><th scope="col" class="num">同じ条件の二人の回答の不一致率</th><th scope="col" class="num">異なる条件の二人の回答の不一致率</th><th scope="col" class="num">差</th></tr></thead>
+      <tbody>{% for sid, v in h1.per_span.items() %}<tr><td>{{ sentence_text.get(sid, sid) }}</td><td class="num">{{ v.answered }}</td><td class="num">{{ pct(v.depends_rate) }}</td><td class="num">{{ pct(v.within_disagreement) }}（{{ v.within_pairs }}対）</td><td class="num">{{ pct(v.between_disagreement) }}（{{ v.between_pairs }}対）</td><td class="num">{{ num(v.excess, 3) }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}
+    {% if judges %}
+    <h3>第二段階（補助的な探索）</h3>
+    <p class="row">{% for j in judges %}<a class="button ghost small" href="/research/judge/{{ j.id }}">{{ j.name }}（{{ j.sessions }}セッション）</a>{% endfor %}</p>
+    {% endif %}
+  </div>
+</section>
+
+</div>
+</div>
+{% endblock %}

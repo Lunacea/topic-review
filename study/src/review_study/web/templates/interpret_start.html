@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}実験2の受け手{% endblock %}
+{% block area %}旧設計：受け手{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>実験2の受け手</h1>
+<p>参加者が商品について記録したことを1件ずつ表示します．その商品を使ったことがある人として読み，何を尋ねられていると受け取ったかを書いてください．参加者に示した状況は表示しません．受け手は採点者と別の人にしてください．</p>
+<form method="get" action="/interpret" class="panel">
+  <label for="receiver">受け手の名前</label>
+  <input id="receiver" name="receiver" type="text" value="{{ receiver }}" required>
+  <label for="experiment">実験</label>
+  <select id="experiment" name="experiment">{% for e in experiments %}<option value="{{ e.id }}">{{ e.name }}</option>{% endfor %}</select>
+  <p><button type="submit">始める</button></p>
+</form>
+{% endblock %}

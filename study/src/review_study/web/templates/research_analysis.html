@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% from "_research_ui.html" import logic_map, axis, stat, stacked, share_bars, interval, locked %}
+{% block title %}分析：{{ plan.experiment.name }}{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}r-wide-main{% endblock %}
+{% block content %}
+{% set eid = plan.experiment.id %}
+<nav class="r-crumbs" aria-label="現在地"><a href="/research">実験の一覧</a>{{ icon("chevron-right", "crumb-sep") }}<a href="/research/experiments/{{ eid }}">{{ plan.experiment.name }}</a>{{ icon("chevron-right", "crumb-sep") }}<span>分析</span></nav>
+<header class="r-page-head">
+  <div><h1>分析</h1><p class="r-meta">{{ plan.experiment.name }}<span>{{ "二群の参加者内比較" if within else "参加者間（旧設計）" }}</span></p></div>
+  <div class="r-head-side"><span class="r-status {{ 'done' if status == '完了' else ('half' if '締め切り済み' in status else 'open') }}">{{ status }}</span></div>
+</header>
+
+{{ logic_map(logic.STUDY2, logic.COLUMNS, facts, compact=true) }}
+{% if within %}
+<section class="r-section" aria-labelledby="how-title">
+  <h2 id="how-title">分析の手順</h2>
+  <div class="table-wrap"><table class="r-plan">
+  <thead><tr><th scope="col">仮説</th><th scope="col">比較する内容</th><th scope="col">分母と欠測</th><th scope="col">方法</th><th scope="col">表</th></tr></thead>
+  <tbody>
+  <tr><th scope="row">H2<span class="r-role">主検証</span></th>
+    <td>第二の群で，最初の候補が事前の質問内容（不足）に一致した割合．指定箇所を入力する − 入力しない</td>
+    <td>事前に固定した質問内容のすべて．質問なしと生成失敗は不一致．採点の協議待ちは未確定</td>
+    <td>混合効果ロジスティック回帰（方式・順序・課題を固定効果，購入検討者を変量効果）．両側5%，H4とHolm法で調整</td>
+    <td><a href="/research/experiments/{{ eid }}/h2.csv">{{ icon("download") }}h2.csv</a></td></tr>
+  <tr><th scope="row">H4<span class="r-role">補助比較</span></th>
+    <td>第一の群の課題時間（生成待ちを含む）．提案 / 自由記述</td>
+    <td>確定した相．画面を離れた時間と極端に短い記録の扱いは予備調査後に固定</td>
+    <td>対数時間の混合モデル（方式・商品・順序，購入検討者の反復）．両側5%，H2とHolm法で調整</td>
+    <td><a href="/research/experiments/{{ eid }}/phases.csv">{{ icon("download") }}phases.csv</a></td></tr>
+  <tr><th scope="row">H3<span class="r-role">推定</span></th>
+    <td>第一の群の回答枠で，必要な情報を含む回答が得られた割合．提案 − 自由記述</td>
+    <td>招待を作成した時点で抽出した回答枠．割り付け漏れ・回収漏れは欠測として件数を示す</td>
+    <td>差と95%区間（購入検討者・回答者・課題の反復を考慮）．一部の回答を成功とする，欠測を不成功とする感度分析を併記</td>
+    <td><a href="/research/experiments/{{ eid }}/frames.csv">{{ icon("download") }}frames.csv</a></td></tr>
+  </tbody>
+  </table></div>
+  <p class="r-help">この画面の値は確認用です．検定は，書き出した表を統計ソフトに読み込んで行います．</p>
+</section>
+
+<section class="r-section" aria-labelledby="data-title">
+  <h2 id="data-title">データの状態</h2>
+  <div class="r-grid-2">
+    <div class="r-card"><h3>質問の採点</h3>
+      {{ stacked([{"label": "確定", "value": q_progress.done, "tone": "s-done"}, {"label": "1名だけ採点", "value": q_progress.single, "tone": "s-active"}, {"label": "協議待ち", "value": q_progress.disagree, "tone": "s-wait"}, {"label": "未採点", "value": q_progress.unscored, "tone": "s-empty"}], "質問の採点") }}
+      <div class="r-stats">{{ stat("協議前の一致率", pct(summary.agreement.question.exact), "2名が採点した" ~ summary.agreement.question.pairs ~ "行のうち，判定が同じ行の割合") }}{{ stat("未確定の相", unconfirmed_phases ~ "件", phases_total ~ "相のうち") }}</div>
+    </div>
+    <div class="r-card"><h3>回答の採点</h3>
+      {{ stacked([{"label": "確定", "value": a_progress.done, "tone": "s-done"}, {"label": "1名だけ採点", "value": a_progress.single, "tone": "s-active"}, {"label": "協議待ち", "value": a_progress.disagree, "tone": "s-wait"}, {"label": "未採点", "value": a_progress.unscored, "tone": "s-empty"}], "回答の採点") }}
+      <div class="r-stats">{{ stat("協議前の一致率", pct(summary.agreement.answer.exact), "2名が採点した" ~ summary.agreement.answer.pairs ~ "行のうち，判定が同じ行の割合") }}{{ stat("分母に含めない回答枠", frames_outside ~ "件", "招待が未使用か，相が未確定") }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="r-section r-panel" aria-labelledby="h2-title">
+  <h2 id="h2-title">H2　指定箇所をモデルに入力すると，トピックだけを入力する場合より，最初の候補が事前に設定した質問内容に一致する割合は高くなるか</h2>
+  {% if not closed.buyer %}{{ locked("購入検討者") }}{% else %}
+  {% set h2 = summary.h2 %}
+  <div class="r-grid-2">
+    {{ share_bars([
+      {"label": "指定箇所を入力する（提案）", "share": h2.role.first.share, "known": h2.role.first.known, "n": h2.role.first.n, "tone": "c1"},
+      {"label": "トピックだけを入力する（対照）", "share": h2.role_blind.first.share, "known": h2.role_blind.first.known, "n": h2.role_blind.first.n, "tone": "c2"},
+    ], "最初の候補の一致（主要）") }}
+    {{ interval(paired.h2, paired.h2.buyers|map(attribute="diff")|list, -1, 1, 0, signed_pt,
+       "購入検討者ごとの差（提案 − 対照）と95%区間", "対照が高い", "提案が高い") }}
+  </div>
+  <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}最終質問の一致（補助）</summary>
+    {{ share_bars([
+      {"label": "指定箇所を入力する（提案）", "share": h2.role.final.share, "known": h2.role.final.known, "n": h2.role.final.n, "tone": "c1"},
+      {"label": "トピックだけを入力する（対照）", "share": h2.role_blind.final.share, "known": h2.role_blind.final.known, "n": h2.role_blind.final.n, "tone": "c2"},
+    ]) }}
+  </details>
+  {% endif %}
+</section>
+
+<section class="r-section r-panel" aria-labelledby="h4-title">
+  <h2 id="h4-title">H4　提案の課題時間は自由記述より短いか</h2>
+  {% if not closed.buyer %}{{ locked("購入検討者") }}{% else %}
+  {% set h4 = summary.h4 %}
+  <div class="r-grid-2">
+    <div>
+      <p class="r-fig-title">課題時間の中央値（第一の群）</p>
+      <div class="r-stats">{{ stat("提案", num(h4.role.median_sec, 0) ~ "秒", h4.role.n ~ "相") }}{{ stat("自由記述", num(h4.free_text.median_sec, 0) ~ "秒", h4.free_text.n ~ "相") }}{{ stat("未確定の相", (h4.role.unconfirmed_phases + h4.free_text.unconfirmed_phases) ~ "件") }}</div>
+    </div>
+    {{ interval(paired.h4.log, paired.h4.buyers|map(attribute="log_ratio")|list, -1.0986, 1.0986, 0, times,
+       "購入検討者ごとの時間の比（提案 / 自由記述）と95%区間", "提案が短い", "提案が長い") }}
+  </div>
+  {% endif %}
+</section>
+
+<section class="r-section r-panel" aria-labelledby="h3-title">
+  <h2 id="h3-title">H3　必要な情報を含む回答が得られた割合</h2>
+  {% if not closed.answer %}{{ locked("使用経験者") }}{% else %}
+  {% set h3 = summary.h3 %}
+  <div class="r-grid-2">
+    {{ share_bars([
+      {"label": "提案", "share": h3.role.success.share, "known": h3.role.success.known, "n": h3.role.success.n, "tone": "c1"},
+      {"label": "自由記述", "share": h3.free_text.success.share, "known": h3.free_text.success.known, "n": h3.free_text.success.n, "tone": "c2"},
+    ], "成功の割合（主要．欠測は除く）") }}
+    <div class="r-stats">
+      {{ stat("差（提案 − 自由記述）", signed_pt(h3.role.success.share - h3.free_text.success.share) if h3.role.success.share is not none and h3.free_text.success.share is not none else "—", "区間は書き出した表で計算") }}
+      {{ stat("欠測を不成功に", signed_pt(h3.role.missing_as_fail.share - h3.free_text.missing_as_fail.share) if h3.role.missing_as_fail.share is not none and h3.free_text.missing_as_fail.share is not none else "—", "感度分析") }}
+      {{ stat("一部を成功に", signed_pt(h3.role.partial_ok.share - h3.free_text.partial_ok.share) if h3.role.partial_ok.share is not none and h3.free_text.partial_ok.share is not none else "—", "感度分析") }}
+    </div>
+  </div>
+  <div class="r-grid-2">
+    <div><p class="r-fig-title">提案の回答枠</p>{{ stacked(frame_by_condition.role, "提案の回答枠の状態") }}</div>
+    <div><p class="r-fig-title">自由記述の回答枠</p>{{ stacked(frame_by_condition.free_text, "自由記述の回答枠の状態") }}</div>
+  </div>
+  {% endif %}
+</section>
+
+{% else %}
+{# ---- 参加者間（旧設計） ---- #}
+<p class="row">{% if all %}<a class="button secondary small" href="?all=0">使う設定の方式だけにする</a>{% else %}<a class="button secondary small" href="?all=1">使わない設定の方式も含める</a>{% endif %}
+<a class="button secondary small" href="/research/experiments/{{ eid }}/participants.csv{{ '?all=1' if all else '' }}">{{ icon("download") }}参加者ごとの値</a><a class="button secondary small" href="/research/experiments/{{ eid }}/needs.csv{{ '?all=1' if all else '' }}">{{ icon("download") }}質問内容ごとの値</a></p>
+<p class="r-help">{{ summary.note }}</p>
+{% if not closed.buyer %}{{ locked("購入検討者") }}{% else %}
+<section class="r-section" aria-labelledby="m-title">
+  <h2 id="m-title">方式ごとの値</h2>
+  <div class="r-grid-2">
+    <figure class="r-shares"><figcaption class="r-fig-title">再現率（平均）</figcaption>
+    {% for m, v in summary.by_method.items() %}<div class="r-share-row"><span class="r-share-label">{{ v.label }}</span><span class="r-share-track">{% if v.recall.mean is not none %}<span class="r-share-fill c{{ loop.index if loop.index <= 2 else 1 }}" style="width: {{ (v.recall.mean * 100)|round(1) }}%"></span>{% endif %}</span><span class="r-share-value">{{ pct(v.recall.mean) }}<span class="r-share-n">{{ v.sessions }}人</span></span></div>{% endfor %}
+    {{ axis(["0%", "50%", "100%"]) }}</figure>
+    <figure class="r-shares"><figcaption class="r-fig-title">適合率（平均）</figcaption>
+    {% for m, v in summary.by_method.items() %}<div class="r-share-row"><span class="r-share-label">{{ v.label }}</span><span class="r-share-track">{% if v.precision.mean is not none %}<span class="r-share-fill c{{ loop.index if loop.index <= 2 else 1 }}" style="width: {{ (v.precision.mean * 100)|round(1) }}%"></span>{% endif %}</span><span class="r-share-value">{{ pct(v.precision.mean) }}<span class="r-share-n">{{ v.sessions }}人</span></span></div>{% endfor %}
+    {{ axis(["0%", "50%", "100%"]) }}</figure>
+  </div>
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">方式</th><th scope="col" class="num">人数</th><th scope="col" class="num">前半の時間（秒）</th><th scope="col" class="num">適合率</th><th scope="col" class="num">再現率</th><th scope="col" class="num">再現率（質問項目にある）</th><th scope="col" class="num">再現率（質問項目にない）</th><th scope="col" class="num">前半の記録数</th></tr></thead>
+  <tbody>{% for m, v in summary.by_method.items() %}
+  <tr><td>{{ v.label }}</td><td class="num">{{ v.sessions }}</td><td class="num">{{ num(v.time_1_sec.mean, 0) }}（{{ num(v.time_1_sec.sd, 0) }}）</td><td class="num">{{ pct(v.precision.mean) }}</td><td class="num">{{ pct(v.recall.mean) }}</td><td class="num">{{ pct(v.recall_in_items.mean) }}</td><td class="num">{{ pct(v.recall_not_in_items.mean) }}</td><td class="num">{{ num(v.records_1.mean) }}</td></tr>
+  {% endfor %}</tbody>
+  </table></div>
+  <h3>負担の主観的な評価（5段階の平均）</h3>
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">方式</th>{% for key, text in rating_questions.items() %}<th scope="col" class="num">{{ text }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for m, v in summary.by_method.items() %}<tr><td>{{ v.label }}</td>{% for key in rating_questions %}<td class="num">{{ num(v.rating[key].mean, 2) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <h3>主比較（{{ method_label(summary.primary_contrast.minuend) }} − {{ method_label(summary.primary_contrast.subtrahend) }}）</h3>
+  <table class="r-kv">{% for k, v in summary.primary_contrast.difference_of_means.items() %}<tr><th scope="row">{{ k }}</th><td>{{ "—" if v is none else v }}</td></tr>{% endfor %}</table>
+  <h3>採点者の一致度</h3>
+  {% if summary.agreement %}<div class="r-stats">{{ stat("一致率", pct(summary.agreement.observed_agreement), "2名が採点した" ~ summary.agreement.pairs ~ "件のうち，判定が同じ割合") }}{{ stat("κ", summary.agreement.kappa if summary.agreement.kappa is not none else "—") }}</div>
+  {% else %}<p class="muted">採点者が2名そろっていません．</p>{% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,260 @@
+"""画面を確かめるためのデモ素材.
+
+Amazon Reviews 2023（McAuley Lab）から2商品を選び，商品情報とレビューの一部を
+日本語に翻訳したものを使う（`demo_data/amazon2023_ja.json`）．質問項目と模擬課題，
+言及の範囲，条件の語彙はデモのために手で書いたもので，モデルの出力ではない．レビューの要約と特徴は，
+研究室のサーバの qwen3.8 で作った出力を元に，レビュー本文と照らして直したものである
+（直した点は要約の note に書いてある）．
+
+デモの招待コードは使い回せる．終わったあとに同じコードを入れると，新しい
+セッションが始まる．この一式は実験の結果ではない．商品には翻訳した印
+（edited）を付け，質問項目の集合には「デモ用」と書いてある．
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from functools import cache
+from importlib import resources
+from typing import Any
+
+from . import answer, db, owner, targets, trial
+from . import digest as digest_mod
+from .generate import publish
+from .ids import content_id
+from .ingest import import_material
+
+DEMO_NOTE = "デモ用に手で用意したもの．モデルの出力ではない．"
+DEMO_EXPERIMENT = "デモ（実験2）"
+DEMO_CODES = {"role": "demo-role", "free_text": "demo-free", "reactions": "demo-reactions", "comments": "demo-comments"}
+"""本実験の三つの方式と，予備調査だけで試す文へのコメントの方式."""
+DEMO_ANSWER_CODE = "demo-answer"
+DEMO_UI = {"target_unit": "mention", "detail_fields": "cases_forms", "confirm": True, "inference": "template"}
+"""研究2のデモの画面の設定．言及を反応の対象にし，「どの場合について」と「どんな情報を」を使い，
+推定した依頼を購入検討者に確かめてもらう．"""
+DEMO_WITHIN_EXPERIMENT = "デモ（研究2・二群の参加者内比較）"
+DEMO_WITHIN_CODES = {"g1": "demo-g1", "g2": "demo-g2"}
+"""現在の研究2の本実験の形．g1 は前半が提案・後半が自由記述，g2 は前半が指定情報を渡す条件・後半が
+渡さない条件（どちらも1件目の商品から）．本実験では四通りの順を招待のまとまりで均衡化する．"""
+DEMO_WITHIN_ANSWER_CODE = "demo-answer-g1"
+DEMO_OWNER_A1_EXPERIMENT = "デモ（研究1・A1）"
+DEMO_OWNER_A1_CODE = "demo-owner-a1"
+"""使用条件を尋ねない研究1の主評価（A1）の画面のデモ."""
+DEMO_OWNER_EXPERIMENT = "デモ（研究1・使用経験者）"
+DEMO_OWNER_CODE = "demo-owner"
+DEMO_OWNER_CODES = {"role": DEMO_OWNER_CODE, "reactions": "demo-owner-reactions"}
+"""研究1の第一段階の方式ごとのデモのコード．立場別の反応以外は予備調査で試す方式."""
+DEMO_OWNER_CONDITIONS = {
+    "period": ["1か月未満", "1か月〜1年", "1年以上"],
+    "scene": ["寝室（大人）", "子ども部屋", "仕事部屋・書斎", "旅行先"],
+    "usage": ["音を大きめにしている", "音を小さめにしている"],
+}
+"""研究1のデモの使用条件の選択肢．デモのために手で決めたもの."""
+
+
+@cache
+def demo_data() -> dict[str, Any]:
+    """翻訳した素材，質問項目，模擬課題."""
+    text = resources.files("review_study").joinpath("demo_data/amazon2023_ja.json").read_text(
+        encoding="utf-8"
+    )
+    return json.loads(text)
+
+
+def _build_item_set(
+    conn: sqlite3.Connection, material_id: str, item_set_id: str, topics: list[dict[str, Any]]
+) -> None:
+    created = db.now()
+    item_ids: list[str] = []
+    with db.transaction(conn):
+        db.insert(
+            conn,
+            "item_set",
+            {
+                "id": item_set_id,
+                "material_id": material_id,
+                "origin": "product_info",
+                "label": "デモ用（手で用意した質問項目）",
+                "model": "（手書き）",
+                "prompt_version": "demo",
+                "params": db.jdump({"note": DEMO_NOTE}),
+                "input_hash": "demo",
+                "created_at": created,
+            },
+        )
+        for t_index, topic in enumerate(topics):
+            topic_id = content_id("asp", item_set_id, t_index)
+            db.insert(
+                conn,
+                "aspect",
+                {
+                    "id": topic_id,
+                    "item_set_id": item_set_id,
+                    "ord": t_index,
+                    "name": topic["name"],
+                    "description": "",
+                },
+            )
+            for i_index, item in enumerate(topic["items"]):
+                item_id = content_id("itm", topic_id, i_index, item["text"])
+                db.insert(
+                    conn,
+                    "item",
+                    {
+                        "id": item_id,
+                        "item_set_id": item_set_id,
+                        "aspect_id": topic_id,
+                        "ord": t_index * 100 + i_index,
+                        "text": item["text"],
+                        "required_elements": db.jdump(
+                            [{"key": "e1", "text": item["text"][:60], "evidence": "instance"}]
+                        ),
+                        "attribute_type": item["attribute"],
+                        "rationale": DEMO_NOTE,
+                        "source_spans": db.jdump([]),
+                        "flags": db.jdump([]),
+                        "created_at": created,
+                    },
+                )
+                item_ids.append(item_id)
+    publish(conn, item_ids, actor="demo", note=DEMO_NOTE)
+
+
+def _ensure_product(
+    conn: sqlite3.Connection, material: dict[str, Any], max_span_chars: int
+) -> tuple[str, str]:
+    material_id = content_id("mat", material["productId"], material["version"])
+    if not conn.execute("SELECT 1 FROM material WHERE id = ?", (material_id,)).fetchone():
+        material_id = import_material(conn, material, max_span_chars=max_span_chars)
+    item_set_id = content_id("iset", material_id, "demo")
+    if not conn.execute("SELECT 1 FROM item_set WHERE id = ?", (item_set_id,)).fetchone():
+        _build_item_set(conn, material_id, item_set_id, demo_data()["topics"][material["productId"]])
+    return material_id, item_set_id
+
+
+def setup(conn: sqlite3.Connection, *, max_span_chars: int = 120) -> dict[str, Any]:
+    """デモ一式を用意する．すでにあるものは作り直さない."""
+    data = demo_data()
+    slots = []
+    for material in data["materials"]:
+        material_id, item_set_id = _ensure_product(conn, material, max_span_chars)
+        spec = data["digests"][material["productId"]]
+        digest_id = digest_mod.import_digest(
+            conn, material_id, spec, origin="demo", note=spec.get("note", "")
+        )
+        targets.import_vocab(conn, {"material_id": material_id, "vocab": data["vocab"][material["productId"]]})
+        targets.import_mentions(
+            conn,
+            {
+                "material_id": material_id,
+                "mentions": data["mentions"][material["productId"]],
+                "absent_topics": data["absent_topics"].get(material["productId"], []),
+            },
+        )
+        scenario_id = trial.import_scenario(
+            conn,
+            {
+                "material_id": material_id,
+                "author_note": DEMO_NOTE,
+                **data["scenarios"][material["productId"]],
+            },
+        )
+        slots.append(trial.SlotSpec(material_id, item_set_id, scenario_id, digest_id))
+
+    experiment_id = content_id("exp", DEMO_EXPERIMENT)
+    if not conn.execute(
+        "SELECT 1 FROM trial_plan WHERE experiment_id = ?", (experiment_id,)
+    ).fetchone():
+        experiment_id = trial.create_plan(
+            conn,
+            name=DEMO_EXPERIMENT,
+            slots=slots,
+            methods=tuple(DEMO_CODES),
+            time_limit_minutes=8,
+            note=DEMO_NOTE,
+            ui=DEMO_UI,
+
+        )
+        answer.create_answer_invite(
+            conn, experiment_id, slot_ord=0, label="デモ（使用経験者の回答）", code=DEMO_ANSWER_CODE, reusable=True
+        )
+        for method, code in DEMO_CODES.items():
+            trial.create_invite(
+                conn,
+                experiment_id,
+                method=method,
+                first_slot=0,
+                stratum="デモ",
+                label=f"デモ（{trial.METHOD_LABELS_JA[method]}）",
+                code=code,
+                reusable=True,
+            )
+    within_id = content_id("exp", DEMO_WITHIN_EXPERIMENT)
+    if not conn.execute("SELECT 1 FROM trial_plan WHERE experiment_id = ?", (within_id,)).fetchone():
+        within_id = trial.create_plan(
+            conn,
+            name=DEMO_WITHIN_EXPERIMENT,
+            slots=slots,
+            methods=trial.PRIMARY_CONTRAST,
+            time_limit_minutes=8,
+            note=DEMO_NOTE,
+            ui={**DEMO_UI, "design": "within"},
+        )
+        for group, code in DEMO_WITHIN_CODES.items():
+            trial.create_invite(
+                conn,
+                within_id,
+                method=trial.CONDITION_METHOD[trial.GROUPS[group][0]],
+                first_slot=0,
+                stratum=f"{group}:デモ",
+                label=f"デモ（{trial.GROUP_LABELS_JA[group]}）",
+                code=code,
+                reusable=True,
+                group=group,
+                conditions=trial.GROUPS[group],
+            )
+        answer.create_answer_invite(
+            conn, within_id, slot_ord=0, label="デモ（第一の群の回答）", code=DEMO_WITHIN_ANSWER_CODE, reusable=True
+        )
+    a1_id = content_id("exp", DEMO_OWNER_A1_EXPERIMENT)
+    if not conn.execute("SELECT 1 FROM owner_plan WHERE experiment_id = ?", (a1_id,)).fetchone():
+        a1_id = owner.create_owner_plan(
+            conn, name=DEMO_OWNER_A1_EXPERIMENT, material_id=slots[0].material_id, conditions={}, note=DEMO_NOTE
+        )
+        owner.create_owner_invite(conn, a1_id, label="デモ（使用経験者・A1）", code=DEMO_OWNER_A1_CODE, reusable=True)
+    owner_experiment_id = content_id("exp", DEMO_OWNER_EXPERIMENT)
+    if not conn.execute(
+        "SELECT 1 FROM owner_plan WHERE experiment_id = ?", (owner_experiment_id,)
+    ).fetchone():
+        owner_experiment_id = owner.create_owner_plan(
+            conn,
+            name=DEMO_OWNER_EXPERIMENT,
+            material_id=slots[0].material_id,
+            conditions=DEMO_OWNER_CONDITIONS,
+            note=DEMO_NOTE,
+        )
+        owner.create_owner_invite(
+            conn, owner_experiment_id, label="デモ（使用経験者）", code=DEMO_OWNER_CODE, reusable=True
+        )
+        for method, code in DEMO_OWNER_CODES.items():
+            if method != "role":
+                owner.create_owner_invite(
+                    conn, owner_experiment_id, label=f"デモ（使用経験者・{owner.OWNER_METHOD_LABELS_JA[method]}）",
+                    code=code, reusable=True, method=method,
+                )
+    return {
+        "experiment_id": experiment_id,
+        "owner_experiment_id": owner_experiment_id,
+        "owner_code": DEMO_OWNER_CODE,
+        "owner_codes": dict(DEMO_OWNER_CODES),
+        "answer_code": DEMO_ANSWER_CODE,
+        "codes": dict(DEMO_CODES),
+        "within_experiment_id": within_id,
+        "within_codes": dict(DEMO_WITHIN_CODES),
+        "within_answer_code": DEMO_WITHIN_ANSWER_CODE,
+        "owner_a1_experiment_id": a1_id,
+        "owner_a1_code": DEMO_OWNER_A1_CODE,
+        "source": data["citation"],
+        "note": DEMO_NOTE,
+    }

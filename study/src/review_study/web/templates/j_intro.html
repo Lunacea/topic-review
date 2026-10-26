@@ -1,0 +1,12 @@
+{% extends "p_base.html" %}
+{% block title %}説明{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>説明</h1>
+  <p>ある人の状況と，ある商品のレビューの文をいくつか示します．文ごとに，その人の状況でも書かれていることが成り立つかを判断してください．</p>
+  <p>文の下には，{% if display == "D1" %}そのレビューに付いた「役に立った」の件数{% else %}その商品を実際に使っている人たちが，自分の経験と比べて答えた結果{% endif %}を示します．判断の参考にしてください．</p>
+  <p>判断がつかない文は「判断できない」を選んでください．判断ごとに，どのくらい自信があるかも答えてください．</p>
+  <form method="post" action="/j/intro"><p><button type="submit" class="primary wide">始める</button></p></form>
+</section>
+{% endblock %}

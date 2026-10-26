@@ -1,0 +1,4 @@
+{% set order = ["task1", "rating", "task2", "rating2", "profile"] if within else ["task1", "rating", "task2", "recall", "reflection", "profile"] %}
+<ol class="steps" aria-label="進み具合">
+{% for s in order %}<li class="{{ 'now' if s == now else ('done' if loop.index0 < order.index(now) else '') }}"{% if s == now %} aria-current="step"{% endif %}><span class="num">{{ loop.index }}</span>{{ step_label(s) }}</li>{% endfor %}
+</ol>

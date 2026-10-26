@@ -1,10 +1,25 @@
-# Python-generated files
+# Python
 __pycache__/
 *.py[oc]
 build/
 dist/
 wheels/
 *.egg-info
+.pytest_cache/
+.ruff_cache/
 
-# Virtual environments
+# 仮想環境
 .venv
+
+# 実験データ（個別に保管する）
+*.db
+*.db-wal
+*.db-shm
+export*.zip
+
+# 以前の実装の退避先（Git管理外）
+.archive/
+
+# ゼミの資料と個人のメモ
+*.pptx
+memo

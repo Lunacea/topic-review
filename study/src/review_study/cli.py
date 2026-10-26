@@ -1,0 +1,853 @@
+"""コマンド行の入口.
+
+処理はすべてここから実行できる．画面からしか行えない操作を作らないのは，
+実験の準備を手順として書き残せるようにするためである．
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any
+
+from . import (
+    analysis,
+    answer,
+    assess,
+    db,
+    demo,
+    digest,
+    export,
+    generate,
+    owner,
+    power,
+    scoring,
+    targets,
+    trial,
+)
+from .adapters import build_chat, build_embed
+from .adapters.offline import HashEmbed, PlaceholderChat
+from .config import Settings, load_settings
+from .ingest import base_corpus, import_material_file
+from .llm import StructuredCaller
+
+
+def _out(value: Any) -> None:
+    print(json.dumps(value, ensure_ascii=False, indent=2, default=str))
+
+
+def _conn(settings: Settings) -> sqlite3.Connection:
+    return db.open_db(settings.db_path)
+
+
+def _caller(conn: sqlite3.Connection, settings: Settings, *, offline: bool) -> StructuredCaller:
+    chat = PlaceholderChat() if offline else build_chat(settings)
+    return StructuredCaller(conn, settings, chat)
+
+
+def _embed(settings: Settings, *, offline: bool):
+    return HashEmbed() if offline else build_embed(settings)
+
+
+def cmd_init(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    _out({"db": str(settings.db_path), "schema": db.SCHEMA_VERSION})
+    conn.close()
+    return 0
+
+
+def cmd_import(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    material_id = import_material_file(conn, args.path, max_span_chars=settings.max_span_chars)
+    spans = conn.execute(
+        "SELECT COUNT(*) AS n FROM span s JOIN document d ON d.id = s.document_id "
+        "WHERE d.material_id = ?",
+        (material_id,),
+    ).fetchone()["n"]
+    _out({"material_id": material_id, "spans": spans, "corpus": base_corpus(material_id)})
+    return 0
+
+
+def cmd_materials(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    _out(
+        [
+            dict(r)
+            for r in conn.execute(
+                "SELECT id, product_id, version, name, category, edited, source, created_at "
+                "FROM material ORDER BY created_at"
+            )
+        ]
+    )
+    return 0
+
+
+def cmd_generate(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    result = generate.build_items(
+        conn,
+        _caller(conn, settings, offline=args.offline),
+        args.material,
+        source=args.source,
+        embed=_embed(settings, offline=args.offline),
+        aspect_count=args.aspects,
+        items_per_aspect=args.items,
+        max_chars=settings.max_material_chars,
+        label=args.label,
+    )
+    _out(
+        {
+            "item_set_id": result.item_set_id,
+            "渡した内容": generate.SOURCE_LABELS_JA[result.source],
+            "aspects": result.aspect_count,
+            "items": result.item_count,
+            "experience_items": result.experience_count,
+            "reused_stored_output": result.cached,
+        }
+    )
+    return 0
+
+
+def cmd_publish(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    ids = args.items or [
+        r["id"]
+        for r in conn.execute("SELECT id FROM item WHERE item_set_id = ?", (args.item_set,))
+    ]
+    count = generate.publish(conn, ids, actor=args.actor)
+    _out({"published": count})
+    return 0
+
+
+def cmd_assess(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    caller = _caller(conn, settings, offline=args.offline)
+    embed = _embed(settings, offline=args.offline)
+    item_set = conn.execute("SELECT * FROM item_set WHERE id = ?", (args.item_set,)).fetchone()
+    if item_set is None:
+        print(f"質問項目の集合がない: {args.item_set}", file=sys.stderr)
+        return 2
+    corpus_key = args.corpus or base_corpus(item_set["material_id"])
+    outcomes = assess.assess_item_set(
+        conn,
+        caller,
+        embed,
+        item_set_id=args.item_set,
+        corpus_key=corpus_key,
+        top_k=args.top_k,
+        sweep_batch=args.batch,
+        only_published=args.published_only,
+        stop_on_answerable=not args.full_sweep,
+    )
+    summary: dict[str, int] = {}
+    for outcome in outcomes:
+        summary[outcome.status] = summary.get(outcome.status, 0) + 1
+    _out(
+        {
+            "corpus": corpus_key,
+            "assessed": len(outcomes),
+            "status_counts": summary,
+            "with_failure": sum(1 for o in outcomes if o.failure),
+            "stopped_early": sum(1 for o in outcomes if o.stopped_early),
+        }
+    )
+    return 0
+
+
+def cmd_scenario(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    data = json.loads(Path(args.path).read_text(encoding="utf-8"))
+    scenario_id = trial.import_scenario(conn, data)
+    _out({"scenario_id": scenario_id, "scenario": trial.load_scenario(conn, scenario_id)})
+    return 0
+
+
+def cmd_digest_generate(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    digest_id = digest.generate(conn, _caller(conn, settings, offline=args.offline), args.material)
+    _out({"digest_id": digest_id, **digest.load(conn, digest_id)})
+    return 0
+
+
+def cmd_digest_import(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    data = json.loads(Path(args.path).read_text(encoding="utf-8"))
+    digest_id = digest.import_digest(conn, args.material, data, origin="manual", note=args.note)
+    _out({"digest_id": digest_id, **digest.load(conn, digest_id)})
+    return 0
+
+
+def cmd_digest_show(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    spans = {s["id"]: s for s in digest.review_spans(conn, args.material)}
+    out = []
+    for d in digest.for_material(conn, args.material):
+        for f in d["features"]:
+            f["evidence"] = [
+                {"review": spans[i]["review"], "quote": spans[i]["text"]} for i in f["span_ids"] if i in spans
+            ]
+        out.append(d)
+    _out({"latest": digest.latest(conn, args.material), "digests": out})
+    return 0
+
+
+def _slot(text: str) -> trial.SlotSpec:
+    parts = text.split(":")
+    if len(parts) not in (3, 4):
+        raise SystemExit("--slot は 商品ID:質問項目の集合ID:状況の文のID[:要約ID] の形で指定する")
+    return trial.SlotSpec(*parts)
+
+
+def cmd_plan_create(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    methods = args.methods
+    if args.design == "within" and methods == list(trial.DEFAULT_METHODS):
+        methods = list(trial.PRIMARY_CONTRAST)
+    experiment_id = trial.create_plan(
+        conn,
+        name=args.name,
+        slots=[_slot(s) for s in args.slot],
+        methods=methods,
+        disabled=args.disable,
+        time_limit_minutes=args.time_limit,
+        recall_max=args.recall_max,
+        note=args.note,
+        ui={
+            "topic_layout": args.topic_layout,
+            "show_digest": not args.no_digest,
+            "show_existing": args.show_existing,
+            "target_unit": args.target_unit,
+            "detail_fields": args.detail_fields,
+            "confirm": not args.no_confirm,
+            "inference": args.inference,
+            "design": args.design,
+            "on_failure": args.on_failure,
+            "candidates": args.candidates,
+            "attempts": args.attempts,
+            "frame_per_kind": args.frame_per_kind,
+        },
+    )
+    _out(trial.plan(conn, experiment_id))
+    return 0
+
+
+def cmd_mentions(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    data = _read_json(args.path)
+    created = targets.import_mentions(conn, data)
+    material_id = conn.execute("SELECT material_id FROM mention WHERE id = ?", (created[0],)).fetchone()[0] if created else ""
+    _out({"created": len(created),
+          "reviews_without_mentions": targets.reviews_without_mentions(conn, material_id) if material_id else []})
+    return 0
+
+
+def cmd_vocab(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    _out({"vocab_id": targets.import_vocab(conn, _read_json(args.path))})
+    return 0
+
+
+def cmd_answer_invites(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    codes = [
+        answer.create_answer_invite(conn, args.experiment, slot_ord=args.slot, label=args.label)
+        for _ in range(args.count)
+    ]
+    _out({"experiment_id": args.experiment, "slot": args.slot, "codes": codes})
+    return 0
+
+
+def cmd_plan_show(args, settings: Settings) -> int:
+    _out(trial.plan(_conn(settings), args.experiment))
+    return 0
+
+
+def cmd_plan_arm(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    trial.set_arm_enabled(conn, args.experiment, args.method, args.state == "on")
+    _out({"arms": trial.plan(conn, args.experiment)["arms"]})
+    return 0
+
+
+def cmd_plan_invites(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    created = trial.create_invites(
+        conn, args.experiment, stratum=args.stratum, blocks=args.blocks, group=args.group, seed=args.seed
+    )
+    _out(
+        {
+            "invites": created,
+            "note": "招待コードはここにしか表示されない．同じ層の参加者には番号の小さいものから順に渡す．",
+        }
+    )
+    return 0
+
+
+def _write_csv(path: str, columns: list[str], rows: list[dict[str, Any]]) -> None:
+    import csv
+
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(columns)
+        for row in rows:
+            writer.writerow(["" if row.get(k) is None else row.get(k) for k in columns])
+
+
+def _read_rows(path: str) -> list[dict[str, Any]]:
+    import csv
+
+    if path.endswith(".json"):
+        return list(_read_json(path))
+    with open(path, encoding="utf-8-sig", newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def cmd_score_table(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    if args.name.endswith("sheet"):
+        rows_of, columns = scoring.TABLES[args.name]
+        trial.plan(conn, args.experiment)
+        rows = rows_of(conn, args.experiment, seed=args.seed)
+    else:
+        columns, rows = scoring.table(conn, args.experiment, args.name)
+    _write_csv(args.out, columns, rows)
+    _out({"out": args.out, "rows": len(rows)})
+    return 0
+
+
+def cmd_score_import(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    saved = scoring.import_scores(
+        conn, args.experiment, coder=args.coder, unit=args.unit, rows=_read_rows(args.path)
+    )
+    _out({"saved": saved, "agreement": scoring.agreement(conn, args.experiment, args.unit)})
+    return 0
+
+
+def cmd_score_summary(args, settings: Settings) -> int:
+    _out(scoring.summary(_conn(settings), args.experiment))
+    return 0
+
+
+def cmd_owner_posted(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    saved = owner.import_posted(conn, args.material, _read_rows(args.path), coder=args.coder)
+    _out({"saved": saved, "agreement": owner.posted_agreement(conn, args.material)})
+    return 0
+
+
+def cmd_owner_a1(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    result = owner.a1_analysis(conn, args.experiment, min_direct=args.min_direct, min_posted=args.min_posted)
+    if args.out:
+        columns = ["mention_id", "mention_key", "topic", "session_id", "observed", "direct_n", "direct_pred",
+                   "posted_n", "posted_pred", "direct_error", "posted_error"]
+        _write_csv(args.out, columns, result["rows"])
+    if args.mentions_out:
+        _write_csv(args.mentions_out, list(result["mentions"][0]) if result["mentions"] else [], result["mentions"])
+    _out({k: v for k, v in result.items() if k not in ("rows",) and (k != "mentions" or not args.mentions_out)})
+    return 0
+
+
+def cmd_compare(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    methods = [a["method"] for a in trial.arms(conn, args.experiment)] if args.all_methods else None
+    _out(trial.comparison_summary(conn, args.experiment, methods=methods))
+    return 0
+
+
+def cmd_power(args, settings: Settings) -> int:
+    """研究2の本実験の検出力を，割り付けの構造を再現したシミュレーションで見積もる."""
+    if args.within:
+        sc = power.with_overrides(
+            power.WithinScenario(),
+            insufficient=args.insufficient,
+            p_spec=args.p_spec,
+            p_blind=args.p_blind,
+            p_role=args.p_role,
+            p_free=args.p_free,
+            sd_buyer=args.sd_buyer,
+            time_ratio=args.time_ratio,
+            frames=args.frames,
+        )
+        _out([power.simulate_within(sc, n, n, reps=args.reps, seed=args.seed) for n in args.n])
+        return 0
+    base = power.with_overrides(
+        power.Scenario(name="指定"),
+        insufficient=args.insufficient,
+        unwritten=args.unwritten,
+        p_free=args.p_free,
+        p_role=args.p_role,
+        p_generic=args.p_generic,
+        sd_buyer=args.sd_buyer,
+        time_ratio=args.time_ratio,
+        paired=args.paired or None,
+    )
+    custom = any(v is not None for v in (
+        args.insufficient, args.unwritten, args.p_free, args.p_role, args.p_generic, args.sd_buyer, args.time_ratio
+    )) or args.paired
+    rows = power.grid(
+        args.n,
+        args.delta,
+        scenarios=(base,) if custom else power.SCENARIOS,
+        procedures=tuple(args.procedure),
+        reps=args.reps,
+        seed=args.seed,
+    )
+    _out([{k: v for k, v in r.__dict__.items() if k != "assumptions"} | {"assumptions": r.assumptions} for r in rows])
+    return 0
+
+
+def cmd_analyze(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    if args.what == "exp1":
+        _out(
+            analysis.rq0_summary(
+                conn,
+                _embed(settings, offline=args.offline),
+                item_set_ids=args.item_sets,
+                corpus_key=args.corpus,
+            )
+        )
+    else:
+        if not args.corpus:
+            if not args.item_set:
+                raise SystemExit("judge には --item-set か --corpus を指定する")
+            row = conn.execute(
+                "SELECT material_id FROM item_set WHERE id = ?", (args.item_set,)
+            ).fetchone()
+            if row is None:
+                raise SystemExit(f"質問項目の集合がない: {args.item_set}")
+            args.corpus = base_corpus(row["material_id"])
+        item_ids = args.items or [
+            r["id"]
+            for r in conn.execute(
+                "SELECT i.id AS id FROM item i JOIN item_set s ON s.id = i.item_set_id "
+                "WHERE s.id = ? ORDER BY i.ord",
+                (args.item_set,),
+            )
+        ]
+        _out(analysis.rq2_summary(conn, item_ids=item_ids, corpus_key=args.corpus))
+    return 0
+
+
+def cmd_export(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    path = export.export_bundle(conn, args.out)
+    _out({"path": str(path), "bytes": path.stat().st_size})
+    return 0
+
+
+def cmd_demo(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    result = demo.setup(conn, max_span_chars=settings.max_span_chars)
+    base = f"http://{args.host}:{args.port}"
+    _out(
+        {
+            **result,
+            "参加者の画面": f"{base}/p",
+            "招待コード": {trial.METHOD_LABELS_JA[m]: c for m, c in result["codes"].items()},
+            "研究者の画面": f"{base}/research/experiments/{result['experiment_id']}",
+            "採点の画面": f"{base}/code?experiment={result['experiment_id']}",
+            "研究1（使用経験者）の画面": f"{base}/o",
+            "研究1の招待コード": result["owner_code"],
+            "使用経験者が依頼に答える画面": f"{base}/a",
+            "依頼に答える招待コード": result["answer_code"],
+            "注意": "デモの招待コードは使い回せる．終わったあとに同じコードを入れると新しいセッションになる．",
+        }
+    )
+    return 0
+
+
+def _read_json(path: str) -> Any:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def cmd_owner_create(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    experiment_id = owner.create_owner_plan(
+        conn,
+        name=args.name,
+        material_id=args.material,
+        conditions=_read_json(args.conditions) if args.conditions else {},
+        usage_questions=_read_json(args.usage_questions) if args.usage_questions else None,
+        match_on=args.match_on,
+        note=args.note,
+        target_unit=args.target_unit,
+    )
+    _out({"experiment_id": experiment_id})
+    return 0
+
+
+def cmd_owner_invites(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    codes = [
+        owner.create_owner_invite(conn, args.experiment, label=args.label, method=args.method) for _ in range(args.count)
+    ]
+    _out({"experiment_id": args.experiment, "codes": codes})
+    return 0
+
+
+def cmd_owner_h1(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    result = owner.h1_analysis(conn, args.experiment, bootstrap=args.bootstrap, seed=args.seed)
+    _out({**result, "groups": owner.group_counts(conn, args.experiment)})
+    return 0
+
+
+def cmd_judge_create(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    experiment_id = owner.create_judge_plan(
+        conn,
+        name=args.name,
+        owner_experiment_id=args.owner_experiment,
+        situations=_read_json(args.situations),
+        span_ids=args.spans or None,
+        helpful=_read_json(args.helpful) if args.helpful else None,
+        min_n=args.min_n,
+        share=args.share,
+        note=args.note,
+    )
+    _out({"experiment_id": experiment_id, "settings": owner.judge_plan(conn, experiment_id)["settings"]})
+    return 0
+
+
+def cmd_judge_invites(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    _out(owner.create_judge_invites(conn, args.experiment, blocks=args.blocks))
+    return 0
+
+
+def cmd_judge_summary(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    _out(owner.judge_summary(conn, args.experiment))
+    return 0
+
+
+def cmd_diagnose(args, settings: Settings) -> int:
+    chat = build_chat(settings)
+    embed = build_embed(settings)
+    report: dict[str, Any] = {"chat": chat.describe(), "embed": embed.describe()}
+    try:
+        vectors = embed.embed(["接続の確認"])
+        report["embed_dim"] = int(vectors.shape[1])
+    except Exception as exc:  # noqa: BLE001 - 診断なので理由をそのまま出す
+        report["embed_error"] = str(exc)
+    _out(report)
+    return 0
+
+
+def cmd_serve(args, settings: Settings) -> int:
+    import uvicorn
+
+    from .web.app import create_app
+
+    uvicorn.run(create_app(settings), host=args.host, port=args.port, log_level="info")
+    return 0
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="study", description="レビュー研究の実験システム（CLI）")
+    parser.add_argument("--db", help="SQLiteファイルの場所（既定は環境変数 STUDY_DB）")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("init", help="データベースを作る").set_defaults(func=cmd_init)
+
+    p = sub.add_parser("import", help="素材JSONを取り込む")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_import)
+
+    sub.add_parser("materials", help="素材の一覧").set_defaults(func=cmd_materials)
+
+    p = sub.add_parser("generate", help="質問項目を作る")
+    p.add_argument("material")
+    p.add_argument(
+        "--source",
+        choices=generate.SOURCES,
+        default="product_info",
+        help="モデルに渡す内容．指示文は三つとも同じ",
+    )
+    p.add_argument("--aspects", type=int, default=6)
+    p.add_argument("--items", type=int, default=3)
+    p.add_argument("--label", default="")
+    p.add_argument("--offline", action="store_true", help="モデルに接続しない（動作確認用）")
+    p.set_defaults(func=cmd_generate)
+
+    p = sub.add_parser("publish", help="質問項目を公開する")
+    p.add_argument("--item-set", required=True)
+    p.add_argument("--items", nargs="*")
+    p.add_argument("--actor", default="researcher")
+    p.set_defaults(func=cmd_publish)
+
+    p = sub.add_parser("assess", help="回答可能性を判定する")
+    p.add_argument("--item-set", required=True)
+    p.add_argument("--corpus")
+    p.add_argument("--top-k", type=int, default=12)
+    p.add_argument("--batch", type=int, default=10)
+    p.add_argument("--published-only", action="store_true")
+    p.add_argument(
+        "--full-sweep",
+        action="store_true",
+        help="必要な要素が揃っても残りの区間を確かめる（反例や条件の違いを見る）",
+    )
+    p.add_argument("--offline", action="store_true")
+    p.set_defaults(func=cmd_assess)
+
+    digest_parser = sub.add_parser("digest", help="レビューの要約と特徴（どの方式にも出す共通の土台）")
+    digest_sub = digest_parser.add_subparsers(dest="digest_command", required=True)
+    p = digest_sub.add_parser("generate", help="モデルで作る．使う前に研究者が確かめる")
+    p.add_argument("material")
+    p.add_argument("--offline", action="store_true")
+    p.set_defaults(func=cmd_digest_generate)
+    p = digest_sub.add_parser("import", help="研究者が書いたか直した要約を取り込む（JSON）")
+    p.add_argument("material")
+    p.add_argument("path")
+    p.add_argument("--note", default="", help="直した点")
+    p.set_defaults(func=cmd_digest_import)
+    p = digest_sub.add_parser("show", help="要約の一覧と，根拠の文を表示する")
+    p.add_argument("material")
+    p.set_defaults(func=cmd_digest_show)
+
+    p = sub.add_parser("mentions", help="言及（反応の対象の範囲）を取り込む（JSON）")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_mentions)
+
+    p = sub.add_parser("vocab", help="条件の語彙（どの場合について／使用経験者の使用条件）を取り込む（JSON）")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_vocab)
+
+    answer_parser = sub.add_parser("answer", help="研究2の第二段階（使用経験者が依頼に答える）")
+    answer_sub = answer_parser.add_subparsers(dest="answer_command", required=True)
+    p = answer_sub.add_parser("invites", help="使用経験者の招待コードを作る")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--slot", type=int, choices=(0, 1), required=True, help="商品の番号（計画の1件目が0）")
+    p.add_argument("--count", type=int, default=1)
+    p.add_argument("--label", default="")
+    p.set_defaults(func=cmd_answer_invites)
+
+    p = sub.add_parser("scenario", help="状況の文と指定要求を取り込む（JSON）")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_scenario)
+
+    plan_parser = sub.add_parser("plan", help="実験2の計画")
+    plan_sub = plan_parser.add_subparsers(dest="plan_command", required=True)
+    p = plan_sub.add_parser("create", help="実験2を作る．商品は2件")
+    p.add_argument("--name", required=True)
+    p.add_argument(
+        "--slot",
+        action="append",
+        required=True,
+        help="商品ID:質問項目の集合ID:状況の文のID[:要約ID]．2回指定する．要約IDを省くと最新の要約を使う",
+    )
+    p.add_argument("--methods", nargs="+", default=list(trial.DEFAULT_METHODS), choices=trial.METHODS)
+    p.add_argument(
+        "--disable",
+        nargs="*",
+        default=[],
+        choices=trial.METHODS,
+        help="作った時点で使わない設定にする方式（例：reactions）",
+    )
+    p.add_argument("--time-limit", type=int, default=8, help="1つの商品ページにかける時間の目安（分）")
+    p.add_argument("--recall-max", type=int, default=20)
+    p.add_argument("--note", default="")
+    p.add_argument(
+        "--topic-layout",
+        choices=trial.UI_OPTIONS["topic_layout"],
+        default=trial.UI_OPTIONS["topic_layout"][0],
+        help="質問項目のトピックの見せ方（予備調査で決める）",
+    )
+    p.add_argument("--no-digest", action="store_true", help="レビューの要約と特徴を出さない")
+    p.add_argument(
+        "--show-existing",
+        action="store_true",
+        help="質問項目の下に既存の記述を出す（予備調査で効果を一度だけ見るためのもの）",
+    )
+    p.add_argument("--target-unit", choices=trial.UI_OPTIONS["target_unit"], default="sentence",
+                   help="立場別の反応の対象（文か言及）．言及にするときは study mentions で取り込んでおく")
+    p.add_argument("--detail-fields", choices=trial.UI_OPTIONS["detail_fields"], default="lack_types",
+                   help="「もっと詳しく知りたい」に添えるもの．cases_forms にするときは study vocab で取り込んでおく")
+    p.add_argument("--no-confirm", action="store_true", help="推定した依頼を購入検討者に確かめてもらわない")
+    p.add_argument("--inference", choices=trial.UI_OPTIONS["inference"], default="template",
+                   help="依頼の候補を作る方式（実験の環境として報告する）")
+    p.add_argument("--design", choices=trial.DESIGNS, default="between",
+                   help="within は二群の参加者内比較（現在の研究2の本実験．D42・D46）．方式は role と free_text になる")
+    p.add_argument("--on-failure", choices=trial.UI_OPTIONS["on_failure"], default="fail",
+                   help="モデルが候補を作れなかったとき．fail は失敗として残す（本実験の既定．D49）")
+    p.add_argument("--candidates", type=int, default=trial.UI_NUMBERS["candidates"][0],
+                   help="候補の数（未確定．Q07で予備調査後に固定）")
+    p.add_argument("--attempts", type=int, default=trial.UI_NUMBERS["attempts"][0],
+                   help="生成の試行回数（未確定．Q07で予備調査後に固定）")
+    p.add_argument("--frame-per-kind", type=int, default=trial.UI_NUMBERS["frame_per_kind"][0],
+                   help="第一の群で前半・後半それぞれ質問内容の種類ごとに回答を求める数．0は全件（未確定．Q17）")
+    p.set_defaults(func=cmd_plan_create)
+
+    p = plan_sub.add_parser("show", help="計画を表示する")
+    p.add_argument("--experiment", required=True)
+    p.set_defaults(func=cmd_plan_show)
+
+    p = plan_sub.add_parser("arm", help="方式を使う・使わないを切り替える")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--method", required=True, choices=trial.METHODS)
+    p.add_argument("state", choices=("on", "off"))
+    p.set_defaults(func=cmd_plan_arm)
+
+    p = plan_sub.add_parser("invites", help="層ごとに招待のまとまりを作る")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--stratum", default="", help="層の名前（例：ECサイトの利用が週1回以上）")
+    p.add_argument("--blocks", type=int, default=1)
+    p.add_argument("--group", default="", choices=["", *trial.GROUPS],
+                   help="二群の参加者内比較の計画で，招待を作る群（g1：提案と自由記述，g2：指定箇所の入力とトピックだけの入力）")
+    p.add_argument("--seed", type=int, default=None, help="割り付けの順と回答枠の抽出の乱数の種（記録用）")
+    p.set_defaults(func=cmd_plan_invites)
+
+    score_parser = sub.add_parser("score", help="研究2（二群の参加者内比較）の採点表と主要な集計")
+    score_sub = score_parser.add_subparsers(dest="score_command", required=True)
+    p = score_sub.add_parser("table", help="採点表（question-sheet，answer-sheet）か集計表（h2，frames，phases）をCSVに書く")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--name", required=True, choices=list(scoring.TABLES))
+    p.add_argument("--out", required=True)
+    p.add_argument("--seed", type=int, default=None, help="採点表の並びの乱数の種")
+    p.set_defaults(func=cmd_score_table)
+    p = score_sub.add_parser("import", help="記入した採点表を取り込む（協議後の判定は --coder consensus）")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--unit", required=True, choices=scoring.UNITS)
+    p.add_argument("--coder", required=True)
+    p.add_argument("path")
+    p.set_defaults(func=cmd_score_import)
+    p = score_sub.add_parser("summary", help="条件ごとの記述統計と採点者間の一致")
+    p.add_argument("--experiment", required=True)
+    p.set_defaults(func=cmd_score_summary)
+
+    p = sub.add_parser("compare", help="実験2の集計（方式ごとの記述統計と参加者ごとの値）")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--all-methods", action="store_true", help="使わない設定の方式も含める")
+    p.set_defaults(func=cmd_compare)
+
+    p = sub.add_parser("power", help="研究2の本実験の検出力をシミュレーションで見積もる（データベースを使わない）")
+    p.add_argument("--n", type=int, nargs="+", default=[8, 12, 16, 20, 30], help="1方式あたりの購入検討者の数")
+    p.add_argument("--delta", type=float, nargs="+", default=[0.10, 0.15, 0.20], help="非劣性の許容幅（割合の差）")
+    p.add_argument("--procedure", nargs="+", default=list(power.PROCEDURES), choices=power.PROCEDURES)
+    p.add_argument("--reps", type=int, default=2000)
+    p.add_argument("--seed", type=int, default=7)
+    p.add_argument("--insufficient", type=int, help="一人の課題にある，書かれているが足りない指定要求の数")
+    p.add_argument("--unwritten", type=int, help="書かれていない指定要求の数")
+    p.add_argument("--p-free", type=float, help="自由記述で指定要求が満たされる確率")
+    p.add_argument("--p-role", type=float, help="提案で指定要求が満たされる確率")
+    p.add_argument("--p-generic", type=float, help="汎用の反応で，書かれているが足りない要求が満たされる確率")
+    p.add_argument("--sd-buyer", type=float, help="購入検討者の変量効果の標準偏差（ロジット）")
+    p.add_argument("--time-ratio", type=float, help="提案の課題時間の，自由記述に対する比")
+    p.add_argument("--paired", action="store_true", help="提案と自由記述を同じ購入検討者が使う（参加者内）")
+    p.add_argument("--within", action="store_true",
+                   help="現在の二群の参加者内比較で試算する（--n は各群の人数．H2・H4は両側5%・Holm．仮定は仮の値）")
+    p.add_argument("--p-spec", type=float, help="within：指定箇所をモデルに入力するときの最初の候補の一致")
+    p.add_argument("--p-blind", type=float, help="within：指定箇所をモデルに入力しないときの最初の候補の一致")
+    p.add_argument("--frames", type=int, help="within：第一の群の一つの相の回答枠の数")
+    p.set_defaults(func=cmd_power)
+
+    p = sub.add_parser("analyze", help="集計する")
+    p.add_argument(
+        "what",
+        choices=("exp1", "judge"),
+        help="exp1＝実験1（質問項目の作り方），judge＝付録Aの判定の精度",
+    )
+    p.add_argument("--item-sets", nargs="*", default=[])
+    p.add_argument("--item-set")
+    p.add_argument("--items", nargs="*")
+    p.add_argument("--corpus", help="exp1 では必須．judge では省くと質問項目の集合の商品になる")
+    p.add_argument("--offline", action="store_true")
+    p.set_defaults(func=cmd_analyze)
+
+    p = sub.add_parser("export", help="実験記録をZIPに書き出す")
+    p.add_argument("--out", default="export.zip")
+    p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("demo", help="決まった招待コードで開けるデモ一式を用意する")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.set_defaults(func=cmd_demo)
+
+    owner_parser = sub.add_parser("owner", help="研究1の第一段階（使用経験者の反応）")
+    owner_sub = owner_parser.add_subparsers(dest="owner_command", required=True)
+    p = owner_sub.add_parser("create", help="第一段階の計画を作る．見せるレビューを固定する")
+    p.add_argument("--name", required=True)
+    p.add_argument("--material", required=True, help="商品の material_id")
+    p.add_argument("--conditions", help="使用条件の選択肢（JSON：period，scene，usage の各一覧）．省くと使用条件を尋ねない（A1の主評価）")
+    p.add_argument("--usage-questions", help="使用確認の質問（JSON：key，textを持つ質問の一覧）")
+    p.add_argument("--match-on", default="scene", choices=list(owner.CONDITION_FIELDS))
+    p.add_argument("--note", default="")
+    p.add_argument("--target-unit", default="mention", choices=owner.TARGET_UNITS,
+                   help="立場別の反応の対象の単位（既定は言及．先に study mentions で取り込む）")
+    p.set_defaults(func=cmd_owner_create)
+    p = owner_sub.add_parser("invites", help="招待コードを作る")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--count", type=int, default=1)
+    p.add_argument("--label", default="")
+    p.add_argument("--method", default="role", choices=owner.OWNER_METHODS,
+                   help="第一段階の方式．本実験は role．reactions は予備調査で試す")
+    p.set_defaults(func=cmd_owner_invites)
+    p = owner_sub.add_parser("h1", help="仮説1の集計（不一致率の差と付与率の関連）")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--bootstrap", type=int, default=1000)
+    p.add_argument("--seed", type=int, default=0)
+    p.set_defaults(func=cmd_owner_h1)
+    p = owner_sub.add_parser("posted", help="A1：投稿済みレビューから抽出した言及と判定を取り込む（CSVかJSON）")
+    p.add_argument("--material", required=True)
+    p.add_argument("--coder", default="", help="採点者（行に coder がなければ使う．協議後は consensus）")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_owner_posted)
+    p = owner_sub.add_parser("a1", help="A1：直接回答と言及の集計による，除いた一人の予測誤差と対応範囲")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--min-direct", type=int, default=owner.A1_MIN_DIRECT)
+    p.add_argument("--min-posted", type=int, default=owner.A1_MIN_POSTED, help="未確定（Q16）")
+    p.add_argument("--out", help="使用経験者×記述の行をCSVに書く")
+    p.add_argument("--mentions-out", help="記述ごとの行をCSVに書く")
+    p.set_defaults(func=cmd_owner_a1)
+
+    judge_parser = sub.add_parser("judge", help="研究1の第二段階（購入検討者による当てはまりの判断）")
+    judge_sub = judge_parser.add_subparsers(dest="judge_command", required=True)
+    p = judge_sub.add_parser("create", help="第二段階の計画を作る．表示群の反応から表示する集計を固定する")
+    p.add_argument("--name", required=True)
+    p.add_argument("--owner-experiment", required=True)
+    p.add_argument("--situations", required=True, help="状況の一覧（JSON：key，text，condition）")
+    p.add_argument("--spans", nargs="*", default=[], help="判断してもらう文の id．省くと表示群の反応がある文すべて")
+    p.add_argument("--helpful", help="レビューの external_id ごとの「役に立った」の件数（JSON）．省くと D1 を使わない")
+    p.add_argument("--min-n", type=int, default=owner.REFERENCE_MIN_N)
+    p.add_argument("--share", type=float, default=owner.REFERENCE_SHARE)
+    p.add_argument("--note", default="")
+    p.set_defaults(func=cmd_judge_create)
+    p = judge_sub.add_parser("invites", help="表示条件と状況をそろえた招待のまとまりを作る")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--blocks", type=int, default=1)
+    p.set_defaults(func=cmd_judge_invites)
+    p = judge_sub.add_parser("summary", help="表示条件ごとの基準一致率など")
+    p.add_argument("--experiment", required=True)
+    p.set_defaults(func=cmd_judge_summary)
+
+    sub.add_parser("diagnose", help="モデル接続を確かめる").set_defaults(func=cmd_diagnose)
+
+    p = sub.add_parser("serve", help="画面を起動する")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8000)
+    p.set_defaults(func=cmd_serve)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    settings = load_settings()
+    if args.db:
+        settings = settings.with_db(args.db)
+    try:
+        return int(args.func(args, settings) or 0)
+    except (trial.TrialError, db.SchemaMismatch, ValueError) as exc:
+        print(f"エラー: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

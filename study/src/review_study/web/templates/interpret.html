@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}実験2の受け手{% endblock %}
+{% block area %}旧設計：受け手{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<h1>実験2の受け手</h1>
+<p class="muted">受け手：{{ receiver }}／残り {{ remaining }} 件</p>
+{% if error %}<p class="flag">{{ error }}</p>{% endif %}
+{% if not record %}
+<div class="panel"><p>すべて書きました．ありがとうございました．</p></div>
+{% else %}
+<div class="panel"><p class="muted">商品：{{ record.product }}</p><h2 style="margin-top:0">購入を検討している人の記録</h2><p>{{ record.display }}</p></div>
+<form method="post" action="/interpret" class="panel">
+  <input type="hidden" name="receiver" value="{{ receiver }}"><input type="hidden" name="experiment" value="{{ experiment }}"><input type="hidden" name="record_id" value="{{ record.record_id }}">
+  <label for="text">この人は，何を知りたいのだと受け取りましたか</label>
+  <p class="hint">回答はしないでください．受け取った内容を，自分の言葉で書いてください．複数あれば，すべて書いてください．読み取れなければ「分からない」と書いてください．</p>
+  <textarea id="text" name="text" rows="3" maxlength="{{ max_chars }}" required></textarea>
+  <p><button type="submit">保存して次へ</button></p>
+</form>
+{% endif %}
+{% endblock %}

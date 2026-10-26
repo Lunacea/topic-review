@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_research_ui.html" import stacked, cli %}
+{% block title %}研究者の画面{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+{% macro status_tag(status) %}<span class="r-status {{ 'done' if status == '完了' else ('half' if '締め切り済み' in status else 'open') }}">{% if status == '完了' %}{{ icon("check") }}{% elif '締め切り済み' in status %}{{ icon("lock") }}{% endif %}{{ status }}</span>{% endmacro %}
+<h1>実験の一覧</h1>
+
+<section class="r-section" aria-labelledby="study2-title">
+  <h2 id="study2-title">研究2　質問の作り方の比較</h2>
+  {% if experiments %}
+  <div class="r-cards">
+  {% for e in experiments %}
+    <article class="r-card r-exp">
+      <header class="r-exp-head">
+        <h3><a href="/research/experiments/{{ e.id }}">{{ e.name }}</a></h3>
+        {{ status_tag(e.status) }}
+      </header>
+      <p class="r-meta">{{ "二群の参加者内比較" if e.within else "参加者間（旧設計）" }}<span>購入検討者 {{ e.buyers.finished }}人が完了</span></p>
+      {{ stacked(progress_parts(e.buyers), "購入検討者の招待の使われ方") }}
+      <p class="r-exp-links"><a class="button secondary small" href="/research/experiments/{{ e.id }}">手順を開く</a><a class="button ghost small" href="/research/experiments/{{ e.id }}/analysis">{{ icon("chart-column") }}分析</a></p>
+    </article>
+  {% endfor %}
+  </div>
+  {% else %}
+  <div class="r-empty"><p>計画はありません．計画は端末で作成します．</p>{{ cli("study plan create --help") }}</div>
+  {% endif %}
+</section>
+
+<section class="r-section" aria-labelledby="study1-title">
+  <h2 id="study1-title">研究1　使用経験者への直接の質問と投稿済みレビューの比較（A1）</h2>
+  {% if owner_experiments %}
+  <div class="r-cards">
+  {% for e in owner_experiments %}
+    <article class="r-card r-exp">
+      <header class="r-exp-head">
+        <h3><a href="/research/owner/{{ e.id }}">{{ e.name }}</a></h3>
+        {{ status_tag(e.status) }}
+      </header>
+      <p class="r-meta">使用経験者<span>{{ e.owners.finished }}人が完了</span></p>
+      {{ stacked(progress_parts(e.owners), "使用経験者の招待の使われ方") }}
+      <p class="r-exp-links"><a class="button secondary small" href="/research/owner/{{ e.id }}">手順を開く</a>
+      {% for j in e.judges %}<a class="button ghost small" href="/research/judge/{{ j.id }}">第二段階：{{ j.name }}</a>{% endfor %}</p>
+    </article>
+  {% endfor %}
+  </div>
+  {% else %}
+  <div class="r-empty"><p>計画はありません．計画は端末で作成します．</p>{{ cli("study owner create --help") }}</div>
+  {% endif %}
+</section>
+
+<section class="r-section" aria-labelledby="material-title">
+  <h2 id="material-title">素材</h2>
+  <details class="r-fold">
+    <summary>{{ icon("chevron-down", "disclosure") }}商品<span class="r-count">{{ materials|length }}</span></summary>
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">商品</th><th scope="col">カテゴリ</th><th scope="col" class="num">レビュー</th><th scope="col">出所</th></tr></thead>
+    <tbody>{% for m in materials %}<tr><td>{{ m.name }}</td><td>{{ m.category }}</td><td class="num">{{ m.reviews }}</td><td>{{ m.source }}{% if m.edited %}（研究用に作成）{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  <details class="r-fold">
+    <summary>{{ icon("chevron-down", "disclosure") }}質問項目の集合<span class="r-count">{{ item_sets|length }}</span></summary>
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">商品</th><th scope="col">集合</th><th scope="col">作り方</th><th scope="col" class="num">項目</th><th scope="col" class="num">公開</th></tr></thead>
+    <tbody>{% for s in item_sets %}<tr><td>{{ s.material_name }}</td><td><a href="/research/items/{{ s.id }}">{{ s.label }}</a></td><td>{{ s.origin }}</td><td class="num">{{ s["items"] }}</td><td class="num">{{ s.published }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  <details class="r-fold">
+    <summary>{{ icon("chevron-down", "disclosure") }}課題文<span class="r-count">{{ scenarios|length }}</span></summary>
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">商品</th><th scope="col">課題文</th><th scope="col" class="num">質問内容</th></tr></thead>
+    <tbody>{% for s in scenarios %}<tr><td>{{ s.material_name }}</td><td>{{ s.label }}<br><span class="muted">{{ s.text }}</span></td><td class="num">{{ s.needs }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+</section>
+{% endblock %}

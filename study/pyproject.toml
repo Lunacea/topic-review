@@ -1,0 +1,36 @@
+[project]
+name = "review-study"
+version = "0.1.0"
+description = "購入検討者と使用経験者の立場別のレビューへの反応を収集・評価する研究用システム"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=1.26.0",
+    "pydantic>=2.9.0",
+    "httpx>=0.27.0",
+    "fastapi>=0.115.0",
+    "jinja2>=3.1.0",
+    "python-multipart>=0.0.9",
+    "uvicorn>=0.35.0",
+]
+
+[project.scripts]
+study = "review_study.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+markers = ["live: 実際のモデルサーバへの接続を要する", "browser: PlaywrightとChromiumを使う実ブラウザ試験"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["review_study"]
+
+[build-system]
+requires = ["uv_build>=0.11.21,<0.12.0"]
+build-backend = "uv_build"

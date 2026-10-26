@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}商品ページ{% endblock %}｜研究用ストア</title>
+<link rel="stylesheet" href="{{ asset('style.css') }}">
+<script src="{{ asset('app.js') }}" defer></script>
+</head>
+<body class="store">
+<header class="store-bar">
+  <div class="store-inner">
+    <span class="store-name">研究用ストア</span>
+    <span class="store-tag">この画面は研究のためのものです．実際には購入できません．</span>
+  </div>
+</header>
+<div id="announce" class="sr" role="status" aria-live="polite"></div>
+<main class="store-main {% block main_class %}{% endblock %}">
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

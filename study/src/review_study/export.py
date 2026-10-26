@@ -1,0 +1,184 @@
+"""実験記録の書き出し.
+
+表ごとのCSVと，読み方を記した説明を一つのZIPにまとめる．分析は別の道具で
+行うため，ここでは加工せずそのまま出す．どの列が何を指すかを添えないと，
+数か月後に自分でも読めなくなる．
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+import sqlite3
+import zipfile
+from pathlib import Path
+
+TABLES = (
+    "material",
+    "document",
+    "span",
+    "item_set",
+    "aspect",
+    "item",
+    "item_publication",
+    "corpus",
+    "assessment",
+    "reference_judgment",
+    "item_rating",
+    "llm_run",
+    "experiment",
+    "condition",
+    "snapshot",
+    "invite",
+    "session",
+    "demand_event",
+    "reaction_event",
+    "supplement",
+    "event",
+    "review_digest",
+    "scenario",
+    "scenario_need",
+    "trial_plan",
+    "arm",
+    "product_slot",
+    "trial_invite",
+    "trial_session",
+    "trial_record",
+    "trial_event",
+    "trial_rating",
+    "recall_item",
+    "trial_answer",
+    "interpretation",
+    "coding",
+    "coding_extra",
+    "interview_note",
+    "mention",
+    "mention_range",
+    "absent_topic",
+    "condition_vocab",
+    "request",
+    "answer_invite",
+    "answer_session",
+    "answer_assignment",
+    "answer",
+    "answer_event",
+    "answer_frame",
+    "score",
+    "owner_plan",
+    "owner_invite",
+    "owner_session",
+    "owner_condition",
+    "owner_reaction",
+    "owner_note",
+    "owner_event",
+    "owner_answer",
+    "posted_judgment",
+    "recruitment_close",
+    "judge_plan",
+    "judge_invite",
+    "judge_session",
+    "judgement",
+    "judge_event",
+)
+
+DICTIONARY = {
+    "assessment.status": (
+        "answerable=全部回答できる, partial=一部しか回答できない, "
+        "not_found=対象の資料のなかに回答を確認できない, undetermined=判定できない"
+    ),
+    "assessment.coverage": "確認した区間数・全区間数・段階・全区間を確認できたか",
+    "assessment.failure": "空でなければ確認を完了できていない．not_found と混ぜない",
+    "item.attribute_type": "search=探索属性, experience=経験属性（モデルによる分類）",
+    "item.flags": "unsupported_number は資料にない数値が質問文に含まれることを示す",
+    "item_rating.attribute_type": "人手による属性の評定（search/experience/unclear）",
+    "item_rating.answerable": "人手による回答可能性の見立て（yes/partial/no/unsure）",
+    "item_rating.relevance": "購買判断への有用性 1〜5",
+    "item_rating.grounded": "1 なら資料から離れた推測を含まない",
+    "demand_event.state": "pending=まだ知りたい, resolved=解決した, withdrawn=取り下げた",
+    "demand_event": "行の追加で状態を表す．最後の行が現在の状態になる",
+    "invite.code_hash": "招待コードそのものは保存していない",
+    "snapshot.payload": "参加者が見た内容の写し．checksum で改変の有無を確かめられる",
+    "llm_run.valid": "0 は形が条件を満たさず採用しなかった出力．記録だけ残している",
+    "scenario_need.in_items": "1 なら，実験で見せる質問項目の一覧にその事柄がある",
+    "scenario_need.answered": "1 なら，商品ページ（説明，要約，レビュー）で十分に答えられると人手で確かめた指定要求．主の再現率の分母から外し，対照として数える",
+    "scenario_need.cue": "状況の文のなかで，その指定要求を参加者に示した言葉",
+    "interpretation": "受け手（課題と指定要求を見ていない人）が，前半の記録を読んで何を尋ねられていると受け取ったかを書いたもの",
+    "coding_extra.extra": "解釈に含まれる要求のうち，指定要求のどれにも当たらないものの数．適合率を要求の単位で数えるために使う",
+    "arm.enabled": "0 の方式は新しい招待と集計の既定から外している．切り替えは event に残る",
+    "trial_invite.first_slot": "前半（模擬課題つき）に見る商品．0 なら商品1，1 なら商品2",
+    "trial_invite.grp": "二群の参加者内比較の群（g1：提案と自由記述，g2：指定箇所の入力とトピックだけの入力）．空なら参加者間の旧設計",
+    "trial_invite.conditions": "前半・後半の条件のJSON配列（role，role_blind，free_text）．role_blind は role と同じ画面で，生成に指定した記述の原文を入力せずトピックだけを入力する",
+    "answer_frame": "第一の群の回答枠．招待を作る時点（生成の前）に抽出した，回答を求める質問内容",
+    "score.level": "match=一致（回答なら必須情報をすべて含む），partial=一部，none=当たらない．coder=consensus は協議後",
+    "score.unit_id": "unit=question なら質問文の識別子（scoring.question_id），answer なら answer.id",
+    "posted_judgment.label": "same=同じ経験，different=異なる経験，undecidable=判断できない．coder=consensus は協議後",
+    "recruitment_close": "受付の締め切り．role（buyer，answer，owner，judge）ごとに一行．締め切り後は招待とセッションを作らない（D54）",
+    "request.inference": "template / model / fallback:理由（規則の候補に切り替えた）/ failed:理由（候補なしで残した）",
+    "trial_record": "参加者の記録．追加と取り消しを行の追加で表す．有効な記録は追加の行の id で指す",
+    "trial_record.kind": "item=質問項目の選択, free_text=自由記述, reaction=文への反応, no_match=当てはまるものがない",
+    "trial_event.name": (
+        "intro_done, task_shown, task_confirmed, recall_done, reflection_done, profile_done．"
+        "task_shown から task_confirmed までが記録にかかった時間．"
+        "feature_filter は特徴のボタン（payload の feature が空なら絞り込みを解いた），"
+        "topic_open・topic_close はトピックの開閉，existing_open は既存の記述を開いたこと"
+    ),
+    "trial_plan.ui": "画面の設定．topic_layout（accordion／expanded），show_digest，show_existing",
+    "product_slot.digest_id": "その商品ページに出した要約．要約を出さない計画では空",
+    "trial_rating.question": "expressive=表しやすかった, burden=負担だった, use=使いたい（5段階）",
+    "trial_rating.reason": "その段階を選んだ理由（任意の自由記述）",
+    "review_digest": "レビューの要約と特徴（どの方式の商品ページにも同じものを出す）．features の span_ids が根拠の文．origin は model／manual／demo",
+    "trial_answer": "質問紙の回答．stage=reflection は記録ごとの理由（question=reason），後半の記録ごとの気になった時点（origin）・大事さ（importance）・使い道（use），全体の感想．stage=profile は参加者の属性",
+    "recall_item": "後半のあとに，商品ページと記録を伏せて書き出した知りたかったこと．聞き取りの手がかり",
+    "coding.level": "match=一致, partial=一部一致, none=当たらない．受け手の解釈に対する判断．同じ採点者・解釈・知りたいことの最後の行を使う",
+}
+
+
+def _csv_bytes(conn: sqlite3.Connection, table: str) -> bytes:
+    buffer = io.StringIO()
+    rows = list(conn.execute(f"SELECT * FROM {table}"))
+    columns = [d[0] for d in conn.execute(f"SELECT * FROM {table} LIMIT 0").description]
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(columns)
+    for row in rows:
+        writer.writerow(
+            [
+                "" if row[c] is None else ("<binary>" if isinstance(row[c], bytes) else row[c])
+                for c in columns
+            ]
+        )
+    return buffer.getvalue().encode("utf-8")
+
+
+def export_bundle(conn: sqlite3.Connection, out_path: Path | str) -> Path:
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    counts: dict[str, int] = {}
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for table in TABLES:
+            data = _csv_bytes(conn, table)
+            zf.writestr(f"tables/{table}.csv", data)
+            counts[table] = max(0, len(data.decode("utf-8").splitlines()) - 1)
+        for row in conn.execute("SELECT id, payload FROM snapshot"):
+            zf.writestr(f"snapshots/{row['id']}.json", row["payload"])
+        manifest = {
+            "exported_at": conn.execute("SELECT datetime('now')").fetchone()[0],
+            "schema_version": conn.execute(
+                "SELECT value FROM schema_meta WHERE key='version'"
+            ).fetchone()[0],
+            "row_counts": counts,
+        }
+        zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        zf.writestr(
+            "data-dictionary.json", json.dumps(DICTIONARY, ensure_ascii=False, indent=2)
+        )
+        zf.writestr(
+            "README.txt",
+            "実験記録の書き出し．\n\n"
+            "tables/ に表ごとのCSV，snapshots/ に参加者が見た内容の写しが入っている．\n"
+            "列の意味は data-dictionary.json を参照．\n\n"
+            "注意．画面の表示ログは，実際に読んだことの証拠ではない．\n"
+            "自動判定の精度を出すときは，研究者が訂正した後の表示ではなく\n"
+            "assessment の元の出力を使い，失敗率を併記すること．\n",
+        )
+    return out_path

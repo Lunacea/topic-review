@@ -1,0 +1,25 @@
+{% extends "p_base.html" %}
+{% from "_ui.html" import need %}
+{% block title %}あなたについて{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+{% with now = "profile" %}{% include "_steps.html" %}{% endwith %}
+<section class="card">
+  <h1>最後に，あなたについて教えてください</h1>
+  <p class="note">参加者の傾向をまとめるためだけに使います．</p>
+  {% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+  <form method="post" action="/p/profile">
+  {% for key, (text, options) in questions.items() %}
+    <fieldset class="question">
+      <legend>{{ text }}{{ need() }}</legend>
+      <div class="choices">
+      {% for option in options %}
+        <label><input type="radio" name="{{ key }}" value="{{ option }}" required{% if values.get(key) == option %} checked{% endif %}><span>{{ option }}</span></label>
+      {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
+    <p><button type="submit" class="primary wide">回答を送って終える</button></p>
+  </form>
+</section>
+{% endblock %}

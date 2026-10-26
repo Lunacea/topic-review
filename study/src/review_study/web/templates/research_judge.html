@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_research_ui.html" import axis, stat, stacked, close_form, notice, locked %}
+{% block title %}研究1の第二段階：{{ plan.name }}{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block main_class %}r-wide-main{% endblock %}
+{% block content %}
+{% set eid = plan.experiment_id %}
+<nav class="r-crumbs" aria-label="現在地"><a href="/research">実験の一覧</a>{{ icon("chevron-right", "crumb-sep") }}<a href="/research/owner/{{ plan.owner_experiment_id }}">第一段階</a>{{ icon("chevron-right", "crumb-sep") }}<span>{{ plan.name }}</span></nav>
+<header class="r-page-head">
+  <div><h1>{{ plan.name }}</h1><p class="r-meta">研究1の第二段階<span>補助的な探索（A2）</span></p></div>
+  <div class="r-head-side"><span class="r-status {{ 'done' if closed else 'open' }}">{% if closed %}{{ icon("check") }}{% endif %}{{ status }}</span></div>
+</header>
+{{ notice(error, done) }}
+
+<section class="r-section" aria-labelledby="run-title">
+  <h2 id="run-title">実施</h2>
+  <div class="r-stats">{{ stat("完了", judges.finished ~ "人") }}{{ stat("実施中", judges.active ~ "人") }}{{ stat("招待", judges.invites ~ "件") }}</div>
+  {{ stacked(progress_parts(judges), "招待の使われ方") }}
+  <p class="r-help">招待は端末で作ります：<code>study judge invites</code></p>
+</section>
+
+<section class="r-section" id="close-judge" aria-labelledby="close-judge-title">
+  <h2 id="close-judge-title">受付を締め切る</h2>
+  {{ close_form("/research/judge/" ~ eid ~ "/close", "judge", closed, judges.active, "購入検討者") }}
+</section>
+
+<section class="r-section" aria-labelledby="result-title">
+  <h2 id="result-title">表示条件ごとの値</h2>
+  <p class="r-meta">基準を定める条件<span>{{ summary.settings.min_n }}件以上，一方が{{ pct(summary.settings.share) }}以上</span><span>基準を定めた，状況説明と文の対応 {{ summary.reference_coverage.determined }} / {{ summary.reference_coverage.pairs }}</span></p>
+  {% if not closed %}{{ locked("購入検討者") }}{% else %}
+  <figure class="r-shares"><figcaption class="r-fig-title">基準との一致率</figcaption>
+  {% for d, v in summary.by_display.items() %}<div class="r-share-row"><span class="r-share-label">{{ d }}：{{ v.label }}</span><span class="r-share-track">{% if v.agreement is not none %}<span class="r-share-fill c1" style="width: {{ (v.agreement * 100)|round(1) }}%"></span>{% endif %}</span><span class="r-share-value">{{ pct(v.agreement) }}<span class="r-share-n">{{ v.judgements }}件</span></span></div>{% endfor %}
+  {{ axis(["0%", "50%", "100%"]) }}</figure>
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">表示条件</th><th scope="col" class="num">参加者</th><th scope="col" class="num">判断</th><th scope="col" class="num">基準一致率</th><th scope="col" class="num">「判断できない」（基準あり／なし）</th><th scope="col" class="num">確信度（一致／不一致）</th></tr></thead>
+  <tbody>{% for d, v in summary.by_display.items() %}<tr><td>{{ d }}：{{ v.label }}</td><td class="num">{{ v.sessions }}</td><td class="num">{{ v.judgements }}</td><td class="num">{{ pct(v.agreement) }}</td><td class="num">{{ pct(v.unknown_rate_determined) }}／{{ pct(v.unknown_rate_undetermined) }}</td><td class="num">{{ num(v.confidence_agree, 2) }}／{{ num(v.confidence_disagree, 2) }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  <p class="r-help">{{ summary.note }}</p>
+  <p class="row"><a class="button secondary small" href="/research/judge/{{ eid }}/judgements.csv">{{ icon("download") }}判断の表</a></p>
+</section>
+{% endblock %}

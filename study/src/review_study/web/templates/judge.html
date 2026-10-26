@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}既存の記述の参照判定{% endblock %}
+{% block area %}旧設計：参照判定{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<h1>既存の記述の参照判定</h1>
+<p class="muted">判断する人：{{ judge }}／残り {{ remaining }} / {{ total }} 件</p>
+{% if error %}<p class="flag">{{ error }}</p>{% endif %}
+{% if not material %}
+<div class="panel"><p>すべて判断しました．ありがとうございました．</p></div>
+{% else %}
+<p class="hint">{{ guide }}</p>
+<form method="post" action="/judge" id="judge-item">
+  <input type="hidden" name="judge" value="{{ judge }}"><input type="hidden" name="sets" value="{{ sets }}"><input type="hidden" name="item_id" value="{{ material.item.id }}">
+  <input type="hidden" name="shown_ms" id="shown_ms"><input type="hidden" name="sent_ms" id="sent_ms">
+  <div class="panel accent"><h2 style="margin-top:0">質問項目</h2><p>{{ material.item.text }}</p></div>
+  <div class="panel stack">
+    <fieldset><legend>答えは書かれているか</legend>
+    {% for key, label in choices.items() %}<label style="font-weight:normal"><input type="radio" name="status" value="{{ key }}" required> {{ label }}</label>{% endfor %}
+    </fieldset>
+    <label for="note">メモ（任意）</label><input id="note" name="note" type="text">
+    <p><button type="submit">保存して次へ</button></p>
+  </div>
+  <h2>{{ material.material.name }}</h2>
+  <p class="hint">答えの根拠にした文に印を付けてください．</p>
+  {% for d in material.documents %}
+  <div class="panel">
+    <h3 style="margin-top:0">{{ d.label }}</h3>
+    {% for s in d.sentences %}<label style="font-weight:normal"><input type="checkbox" name="evidence" value="{{ s.id }}"> {{ s.text }}</label>{% endfor %}
+  </div>
+  {% endfor %}
+</form>
+<script>
+document.getElementById("shown_ms").value = String(Date.now());
+document.getElementById("judge-item").addEventListener("submit", function () {
+  document.getElementById("sent_ms").value = String(Date.now());
+});
+</script>
+{% endif %}
+{% endblock %}

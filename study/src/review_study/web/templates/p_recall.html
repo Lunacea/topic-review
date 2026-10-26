@@ -1,0 +1,20 @@
+{% extends "p_base.html" %}
+{% block title %}知りたかったことの書き出し{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+{% with now = "recall" %}{% include "_steps.html" %}{% endwith %}
+<section class="card">
+  <h1>知りたかったことを書き出してください</h1>
+  <p>さきほどの商品ページは閉じました．{{ product }} について，買うかどうかを決めるために知りたかったことを，思い出せるだけ書き出してください．</p>
+  <p>さきほど記録したかどうかは気にしないでください．記録しなかったこと，うまく言葉にできなかったことも書いて構いません．1件ずつ短く書いて，そのつど「追加」を押してください．</p>
+  <p class="note">書き出した内容は，このあとの聞き取りで使います．</p>
+  {% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+  <form method="post" action="/p/recall" class="row-form">
+    <label for="recall-text">知りたかったこと（1件）</label>
+    <div class="row"><input id="recall-text" name="text" type="text" maxlength="200" autocomplete="off" required><button type="submit" class="primary">追加</button></div>
+  </form>
+  <h2>書き出した内容（{{ items|length }} / {{ limit }} 件）</h2>
+  {% if items %}<ol class="written">{% for it in items %}<li><span>{{ it.text }}</span></li>{% endfor %}</ol>{% else %}<p class="hint">まだ書き出していません．</p>{% endif %}
+  <form method="post" action="/p/recall/done" onsubmit="return confirm('書き出しを終えて次へ進みますか．');"><button type="submit" class="secondary wide">これ以上思い出せないので次へ進む</button></form>
+</section>
+{% endblock %}

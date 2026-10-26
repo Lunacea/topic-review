@@ -1,0 +1,15 @@
+{% extends "p_base.html" %}
+{% block title %}実験への参加{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>{{ lead or "実験への参加" }}</h1>
+  <p>研究者から受け取った招待コードを入力してください．</p>
+  {% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+  <form method="post" action="{{ action or '/p' }}">
+    <label for="code">招待コード</label>
+    <input id="code" name="code" type="text" autocomplete="off" autocapitalize="off" required>
+    <p><button type="submit" class="primary wide">始める</button></p>
+  </form>
+</section>
+{% endblock %}
