@@ -27,7 +27,7 @@
 ```mermaid
 %%{init: {"flowchart": {"htmlLabels": true, "wrappingWidth": 420, "nodeSpacing": 28, "rankSpacing": 35, "subGraphTitleMargin": {"top": 10, "bottom": 26}}, "theme": "base", "themeVariables": {"fontSize": "16px"}, "themeCSS": ".block-title { font-size: 22px; font-weight: 700; }"}}%%
 flowchart LR
- R["<span class='block-title'>同じ原文</span><br/>トピックごとの言及ID"] --> A["<span class='block-title'>使用経験者への回答依頼</span><br/>件数を見せずに記録"]
+ R["<span class='block-title'>同じ原文</span><br/>トピックごとの言及ID"] --> A["<span class='block-title'>使用経験者に回答を求める</span><br/>件数を見せずに記録"]
  R --> M["<span class='block-title'>投稿済みレビューの言及</span><br/>別のレビューを2名で判定"]
  A --> E["<span class='block-title'>A1の比較</span><br/>同じ未使用の報告へ照合<br/>誤差と情報を得られた範囲"]
  M --> E
