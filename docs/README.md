@@ -14,7 +14,7 @@
 | 要約と図 | [要約版](research/core-logic-summary.md)，[論理構造図](research/core-logic-diagram.md) | 研究の論理と機能の情報の流れを分けて図示．原文・反応・質問・回答の参照先を明示 |
 | 平易な説明 | [課題から提案手法まで](research/core-logic.md)，[設計の根拠](research/design-rationale.md) | 研究のゴールと今回の範囲，背景と先行研究，着目する課題，診断した状態と表示・補足，ゴールと評価の対応．既存研究から継承した要素と設計判断は設計の根拠に分離 |
 | 論理と根拠 | [主張と根拠](research/claims.md)，[全体の仮説](research/hypotheses.md) | 各命題の根拠，[主張・機能・共通部分・比較の対応](research/design-rationale.md#claim-function-comparison)，未検証の部分 |
-| 提案手法 | [共通の手法](research/method.md)，[反応の根拠](research/reaction-evidence.md) | 原文への直接回答と指定情報を用いる質問生成．共通基盤と今回追加しない機能を区別する |
+| 提案手法 | [研究概要の5章](research/outline.md#section-5-1)，[研究1の手法](study1/method.md)，[研究2の手法](study2/method.md) | 全体構想，入力の定義と設計の根拠，研究1・研究2の手法，共通基盤，課題と機能の対応．研究ごとの記録の項目は各研究の手法 |
 | 共通の探索 | [規則の定義](research/identification-method.md)，[探索分析](research/identification-evaluation.md) | 関心と報告の重なりを既存の記録で整理する．主要な検証や本実験の開始条件にしない |
 | 研究1 | [概要](study1/overview.md) | 原文への直接回答と言及の集計を比較するA1が中心．A2・A3の表示と追加関心は補助的な探索 |
 | 研究2 | [概要](study2/overview.md) | H2は同じ操作・確認・モデルで指定情報の利用だけを比較する．別の群で自由記述との時間と実際の回答内容を確認する |
