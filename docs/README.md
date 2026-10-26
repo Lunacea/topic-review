@@ -11,7 +11,6 @@
 | 統合した詳細資料 | [研究概要：研究1・研究2と全体構想](research/outline.md) | 背景，既存システムと問題点，関連研究，残された課題，提案手法，実装，評価実験を論文形式で詳述する本文．長い説明は補足資料を参照する |
 | 見直しの計画 | [研究内容の見直しの計画](management/rebuild-plan.md) | 背景から一節ずつ見直すステップ（S1〜S11）と進め方，暫定の判断（D55〜D58） |
 | 疑問の予備調査 | [疑問の予備調査](research/needs-pilot.md) | 本実験の前に購入検討者の疑問を集め，答えの所在・起点・表現を分類して研究の焦点を判断する（D56） |
-| 関係者と課題 | [既存のレビューシステムの関係者と課題](research/stakeholders.md) | 購入検討者（比較・確認），レビューを書いた・書いていない使用経験者，販売者，運営者ごとの使われ方と課題，原因と本研究の対応 |
 | 要約と図 | [要約版](research/core-logic-summary.md)，[論理構造図](research/core-logic-diagram.md) | 研究の論理と機能の情報の流れを分けて図示．原文・反応・質問・回答の参照先を明示 |
 | 平易な説明 | [課題から提案手法まで](research/core-logic.md)，[設計の根拠](research/design-rationale.md) | 研究のゴールと今回の範囲，背景と先行研究，着目する課題，診断した状態と表示・補足，ゴールと評価の対応．既存研究から継承した要素と設計判断は設計の根拠に分離 |
 | 論理と根拠 | [主張と根拠](research/claims.md)，[全体の仮説](research/hypotheses.md) | 各命題の根拠，[主張・機能・共通部分・比較の対応](research/design-rationale.md#claim-function-comparison)，未検証の部分 |
