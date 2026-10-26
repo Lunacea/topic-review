@@ -8,7 +8,7 @@
 
 ## 背景
 
-　購入前に確認しにくい経験属性について他者の報告が判断材料になる（[E34](../literature/notes/E34.md)，[E40](../literature/notes/E40.md)）．社会的には，購入検討者が必要な情報を確認できることを目指す．技術的な近接手法には，投稿されたレビューからの特徴の集計や文の抽出がある（[E51](../literature/notes/E51.md)，[E50](../literature/notes/E50.md)）．
+　社会的背景は[研究概要の1.1節](../research/outline.md#section-1-1)に記載している．技術的な近接手法には，投稿されたレビューからの特徴の集計や文の抽出がある（[E51](../literature/notes/E51.md)，[E50](../literature/notes/E50.md)）．
 
 <a id="section-1-2"></a>
 
