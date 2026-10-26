@@ -145,9 +145,9 @@
 | [N17](notes/N17.md) | Baek, H., Lee, S., Oh, S. and Ahn, J.H.: Normative Social Influence and Online Review Helpfulness: Polynomial Modeling and Response Surface Analysis, Journal of Electronic Commerce Research, Vol.16, No.4, pp.290–306（2015）． |
 | [N18](notes/N18.md) | Hong, H., Xu, D., Xu, D., Wang, G.A. and Fan, W.: A Meta-Analysis on the Determinants of Online Review Helpfulness, Proc. 16th Wuhan International Conference on E-Business（WHICEB 2017），Paper 34（2017）． |
 
-<a id="n19-n31"></a>
+<a id="n19-n34"></a>
 
-## 参考文献の書誌：追加文献N19〜N31
+## 参考文献の書誌：追加文献N19〜N34
 
 　引用に使う書誌情報をまとめている．確認範囲と採用判断はリンク先の文献ノートを参照する．[文献一覧](README.md)に戻る．
 
@@ -168,3 +168,6 @@
 | [N29](notes/N29.md) | Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT, pp.242–253（2021）．DOI: 10.18653/v1/2021.naacl-main.23． |
 | [N30](notes/N30.md) | Shen, X., Asai, A., Byrne, B. and de Gispert, A.: xPQA: Cross-Lingual Product Question Answering in 12 Languages, Proc. ACL（Volume 5: Industry Track），pp.103–115（2023）．DOI: 10.18653/v1/2023.acl-industry.12． |
 | [N31](notes/N31.md) | 株式会社ラクス：【人はなぜレビューを書くのか？】消費者9割が参考にする“声”の裏にあった“不満”の正体を徹底調査，メールディーラー お知らせ（2025年7月7日）．https://www.maildealer.jp/info/days/250707.php（参照日：2026-10-26）． |
+| [N32](notes/N32.md) | Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW, pp.431–440（2010）．DOI: 10.1145/1772690.1772735． |
+| [N33](notes/N33.md) | Benkler, Y.: Coase's Penguin, or, Linux and The Nature of the Firm, The Yale Law Journal, Vol.112, No.3, pp.369–446（2002）． |
+| [N34](notes/N34.md) | Harper, F.M., Raban, D., Rafaeli, S. and Konstan, J.A.: Predictors of Answer Quality in Online Q&A Sites, Proc. CHI, pp.865–874（2008）．DOI: 10.1145/1357054.1357191． |
