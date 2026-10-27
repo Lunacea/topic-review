@@ -55,7 +55,7 @@
 | 質問の割り付け（[表1](../../supplements/study2-analysis.md#evaluation-table-1)） | 実装済み |
 | 記録の操作時間の内訳（確認の操作を含む） | 実装済み |
 | 質問と回答の出力（採点の材料，推定の環境の報告） | 実装済み |
-| 規模と検出力のシミュレーション（`study power`） | 実装済み．ただし以前の参加者間の設計の試算である．参加者内比較の試算（[分析計画の表1](../../supplements/study2-analysis.md#analysis-table-1)）は`study/scripts/power_within.py`で，二つの群の設計の第一の群の試算（[表2](../../supplements/study2-analysis.md#analysis-table-2)）は`study/scripts/power_two_groups.py`で再現でき，`study power`には統合していない（T22） |
+| 規模と検出力のシミュレーション（`study power`） | 実装済み．ただし以前の参加者間の設計の試算である．参加者内比較の試算（[分析計画の表1](study2-power-history.md#analysis-table-1)）は`study/scripts/power_within.py`で，二つの群の設計の第一の群の試算（[表2](study2-power-history.md#analysis-table-2)）は`study/scripts/power_two_groups.py`で再現でき，`study power`には統合していない（T22） |
 | 研究2の二つの群での参加者内の割り付け（第一の群は提案と自由記述，第二の群は提案と記述に結びつかない質問候補の選択を方式ごとに別の商品で使い，方式の順序と商品の組み合わせを入れ替える．[D37](../../management/decisions.md)，[D42](../../management/decisions.md)） | 未実装（現行試作は一人が一つの方式で2商品を前半と後半に閲覧する参加者間の割り付けであり，招待のまとまりを方式と商品の順2通りで作る．第一の群で回答を求める質問内容の抽出と，第二の群の質問を使用経験者に割り付けない処理も未実装．二つの群の人数は[Q18](../../management/open-questions.md#q18)．T16） |
 | 研究2の本実験で，トピックを選択する操作がある方式に同じトピックの一覧を示し，答えの有無で絞り込まない設定（[D39](../../management/decisions.md)） | 未実装（現行試作で質問項目を選択して記録できるのは提案（`role`）と`items`の方式だけであり，ほかの方式に共通の一覧を表示する設定は確認できなかった） |
 | 事前に設定した質問内容の数を分母とする必要な情報が得られた割合の集計（質問のない事前に設定した質問内容を含める） | 未実装（採点の表と課題の事前に設定した質問内容を結合して算出する） |
