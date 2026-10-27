@@ -1,6 +1,6 @@
 # 研究1原稿：題名・概要・著者
 
-更新日：2026-10-25
+更新日：2026-10-26
 
 　[原稿の入口](README.md)．引用番号は章を通じて共通とし，[参考文献](references.md)に対応する．
 
@@ -14,7 +14,7 @@
 
 ---
 
-概要：購入検討者はレビューを判断材料にしているが，個々の記述がほかの使用者にも当てはまるかは分からない．特徴ごとの言及の集計は投稿されたレビューに限られ，投稿者の自己選択の影響を受ける．本論文では，同じ商品の使用経験者にトピックごとの記述の内容が自身の使用経験と一致するかを回答してもらい，原文に対応づけて収集する方式を提案する．回答はほかの使用経験者の件数を見せる前に収集する．評価では，回答の集計が投稿されたレビューの言及の集計より別の使用経験者の報告をよく表すかを，一人を除いた残りの回答から除いた一人の回答を予測する方法で検証する．表示を使う購入検討者の見積もりは，主要な情報源の比較と分けて補助的に探索する．本実験はまだ実施していない．（結果の要約は実験後に記述する．）
+概要：購入検討者はレビューを参考にしているが，個々の記述をほかの使用経験者も同じように報告するかは分からない．特徴ごとの言及の集計は投稿されたレビューに限られ，投稿者の自己選択の影響を受けうる．本論文では，同じ商品の使用経験者にトピックごとの記述の内容が自身の使用経験と一致するかを回答してもらい，原文に対応づけて収集する方式を提案する．回答はほかの使用経験者の件数を見せる前に収集する．評価では，直接得た回答の集計と投稿済みのレビューの言及の集計のそれぞれから，一人を除いた残りで除いた一人の回答を予測し，予測の二乗誤差と，情報を得られた記述の割合で比較する予定である．回答を購入検討者に表示する方法は，実施する場合の補助的な探索とする．本実験はまだ実施していない．（結果の要約は実験後に記述する．）
 
 キーワード：オンラインレビュー，選択式リアクション，使用経験，ユーザ実験
 
@@ -26,7 +26,7 @@ Kaichi Sasaki†1　Kiwamu Sato†1
 
 †1 Graduate School of Software and Information Science, Iwate Prefectural University
 
-Abstract: Prospective buyers rely on customer reviews, but they cannot tell whether an individual statement applies to other users. Feature-level counts of mentions are limited to posted reviews and are affected by reviewers' self-selection. We propose asking product users whether topic-specific review statements are consistent with their own experience, and associating the collected responses with the original statements. Responses are collected before users see other users' counts. Our evaluation tests whether aggregated responses represent other users' reports better than mention counts from posted reviews, using leave-one-out prediction of each user's response. Buyers' use of the displayed responses is treated as a separate, supplementary exploratory analysis. The main experiment has not yet been conducted. (Results will be added after the experiment.)
+Abstract: Prospective buyers refer to customer reviews, but they cannot tell whether other users would report the same experience as an individual statement. Feature-level counts of mentions are limited to posted reviews and may be affected by reviewers' self-selection. We propose asking product users whether topic-specific review statements are consistent with their own experience, and associating the collected responses with the original statements. Responses are collected before users see other users' counts. We plan to compare directly collected responses with mention counts from posted reviews by leave-one-out prediction of each user's response, using the squared prediction error and the proportion of statements for which information is obtained. Displaying the responses to buyers is treated as an optional, supplementary exploration. The main experiment has not yet been conducted. (Results will be added after the experiment.)
 
 Keywords: online reviews, selective reactions, usage experience, user study
 
