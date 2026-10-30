@@ -17,6 +17,7 @@
 | 進行管理 | [決定記録](management/decisions.md)，[未確定事項](management/open-questions.md)，[タスクと計画](management/tasks.md)，[見直しの計画](management/rebuild-plan.md) | 決定の理由，未決の質問，作業，見直しの進み具合 |
 | 進行管理 | [素材と参加者データの利用](management/ethics.md)，[論文の発表と投稿](management/submissions.md) | 倫理・同意と，投稿先と投稿前の確認 |
 | 原稿 | [研究1の研究会原稿](manuscripts/study1-ipsj/README.md) | 章ごとの原稿．研究本文の確定した内容に基づいて改稿する |
+| 原稿 | [修士論文の要旨](manuscripts/thesis/abstract.md) | 要旨の下書き．結果と結論は実験の後に書く |
 | 記録 | [アーカイブ](archive/) | 統合して不要になった文書と過去の記録．現在の基準にはしない |
 
 　先行研究の掲載版は[IPSJ-CN26127007.pdf](prior-work/IPSJ-CN26127007.pdf)に保存している．要約と本研究への位置づけは[文献ノートE01](literature/notes/E01.md)にある．
