@@ -111,7 +111,7 @@
 | [E73](notes/E73.md) | Anderson, A., Huttenlocher, D., Kleinberg, J. and Leskovec, J.: Steering User Behavior with Badges, Proc. WWW 2013, pp.95–106 (2013). |
 | [E74](notes/E74.md) | Burtch, G., Hong, Y., Bapna, R. and Griskevicius, V.: Stimulating Online Reviews by Combining Financial Incentives and Social Norms, Management Science, Vol.64, No.5, pp.2065–2082 (2018). |
 | [E75](notes/E75.md) | Goes, P.B., Lin, M. and Au Yeung, C.: "Popularity Effect" in User-Generated Content: Evidence from Online Product Reviews, Information Systems Research, Vol.25, No.2, pp.222–238 (2014). |
-| [E76](notes/E76.md) | Hennig-Thurau, T., Gwinner, K.P., Walsh, G. and Gremler, D.D.: Electronic Word-of-Mouth via Consumer-Opinion Platforms: What Motivates Consumers to Articulate Themselves on the Internet?, Journal of Interactive Marketing, Vol.18, No.1, pp.38–52 (2004). |
+| [E76](notes/E76.md) | Hennig-Thurau, T., Gwinner, K.P., Walsh, G. and Gremler, D.D.: Electronic Word-of-Mouth via Consumer-Opinion Platforms: What Motivates Consumers to Articulate Themselves on the Internet?, Journal of Interactive Marketing, Vol.18, No.1, pp.38–52（2004）．DOI: 10.1002/dir.10073． |
 | [E77](notes/E77.md) | Kim, J. and Yoo, S.: The Helpful Review Paradox: How Review Helpfulness Discourages Word of Mouth Volume, Proc. 53rd EMAC Annual Conference (2024)．書誌は原典で確認する． |
 | [E78](notes/E78.md) | Kraut, R.E. and Resnick, P.: Building Successful Online Communities: Evidence-Based Social Design, MIT Press (2012). |
 | [E79](notes/E79.md) | Park, S., Shin, W. and Xie, J.: Disclosure in Incentivized Reviews: Does It Protect Consumers?, Management Science, Vol.69, No.11, pp.7009–7021 (2023). |
@@ -145,9 +145,9 @@
 | [N17](notes/N17.md) | Baek, H., Lee, S., Oh, S. and Ahn, J.H.: Normative Social Influence and Online Review Helpfulness: Polynomial Modeling and Response Surface Analysis, Journal of Electronic Commerce Research, Vol.16, No.4, pp.290–306（2015）． |
 | [N18](notes/N18.md) | Hong, H., Xu, D., Xu, D., Wang, G.A. and Fan, W.: A Meta-Analysis on the Determinants of Online Review Helpfulness, Proc. 16th Wuhan International Conference on E-Business（WHICEB 2017），Paper 34（2017）． |
 
-<a id="n19-n34"></a>
+<a id="n19-n42"></a>
 
-## 参考文献の書誌：追加文献N19〜N34
+## 参考文献の書誌：追加文献N19〜N42
 
 　引用に使う書誌情報をまとめている．確認範囲と採用判断はリンク先の文献ノートを参照する．[文献一覧](README.md)に戻る．
 
@@ -171,3 +171,11 @@
 | [N32](notes/N32.md) | Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW, pp.431–440（2010）．DOI: 10.1145/1772690.1772735． |
 | [N33](notes/N33.md) | Benkler, Y.: Coase's Penguin, or, Linux and The Nature of the Firm, The Yale Law Journal, Vol.112, No.3, pp.369–446（2002）． |
 | [N34](notes/N34.md) | Harper, F.M., Raban, D., Rafaeli, S. and Konstan, J.A.: Predictors of Answer Quality in Online Q&A Sites, Proc. CHI, pp.865–874（2008）．DOI: 10.1145/1357054.1357191． |
+| [N35](notes/N35.md) | Dearman, D. and Truong, K.N.: Why Users of Yahoo! Answers Do Not Answer Questions, Proc. CHI, pp.329–332（2010）．DOI: 10.1145/1753326.1753376． |
+| [N36](notes/N36.md) | Morris, M.R., Teevan, J. and Panovich, K.: What Do People Ask Their Social Networks, and Why? A Survey Study of Status Message Q&A Behavior, Proc. CHI, pp.1739–1748（2010）．DOI: 10.1145/1753326.1753587． |
+| [N37](notes/N37.md) | Burtch, G., Hong, Y., Bapna, R. and Griskevicius, V.: Stimulating Online Reviews by Combining Financial Incentives and Social Norms, Management Science, Vol.64, No.5, pp.2065–2082（2018）．DOI: 10.1287/mnsc.2016.2715． |
+| [N38](notes/N38.md) | Askalidis, G. and Malthouse, E.C.: Understanding and Overcoming Biases in Customer Reviews, arXiv:1604.00417（2016）．掲載版（Decision Support Systems，2017）は未照合． |
+| [N39](notes/N39.md) | Wang, S., Chen, T.-H. and Hassan, A.E.: Understanding the Factors for Fast Answers in Technical Q&A Websites, Empirical Software Engineering, Vol.23, No.3, pp.1552–1593（2018）．DOI: 10.1007/s10664-017-9558-5． |
+| [N40](notes/N40.md) | Rajasekar, A.A. and Garera, N.: Answer Generation for Questions With Multiple Information Sources in E-Commerce, arXiv:2111.14003（2021）． |
+| [N41](notes/N41.md) | Wang, F., Liang, S. and Wei, Z.: AI in the Pen: How Real-time AI Writing Guidance Shapes Online Reviews, arXiv:2511.09877（2025）．査読前． |
+| [N42](notes/N42.md) | Preece, J., Nonnecke, B. and Andrews, D.: The Top Five Reasons for Lurking: Improving Community Experiences for Everyone, Computers in Human Behavior, Vol.20, No.2, pp.201–223（2004）．DOI: 10.1016/j.chb.2003.10.015． |

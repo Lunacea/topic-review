@@ -138,6 +138,15 @@
 | [N30](notes/N30.md)・[PDF](papers/N30-aclindustry2023.pdf) | ACL 2023 Industry Track掲載版・13頁 | 1〜3節，5.1節，限界，付録B，表1・7．日本語の実際の質問と回答できる割合 |
 | [N32](notes/N32.md)・[PDF](papers/N32-www2010.pdf) | WWW 2010の会議公開本文・10頁 | 5節・6節（pp.438–440）．利用統計，回答の集中，Googleとの比較．構成は概要だけ |
 | [N33](notes/N33.md)・[PDF](papers/N33-ylj2002.pdf) | Yale Law Journal掲載版・78頁 | 目次，pp.378–379，391，435–436．成立条件（モジュール性，粒度，統合の費用）とAmazonの例．全文の精読ではない |
+| [E76](notes/E76.md)・[PDF](papers/E76-jim2004.pdf) | 著者所属機関が公開する掲載版・15頁 | 方法と結果（pp.44–50），表3・表5．投稿の動機と投稿の数 |
+| [N35](notes/N35.md)・[PDF](papers/N35-chi2010a.pdf) | 著者公開版・4頁 | 全体．回答しない理由の分類（表2） |
+| [N36](notes/N36.md)・[PDF](papers/N36-chi2010b.pdf) | 著者公開版・10頁 | 方法，回答の動機と回答しない理由，回答の速さ |
+| [N37](notes/N37.md)・[PDF](papers/N37-mnsc2018.pdf) | 大学公開の掲載版 | 研究1（フィールド実験）の方法と結果 |
+| [N38](notes/N38.md)・[PDF](papers/N38-arxiv2016.pdf) | arXiv版 | 2〜3節．掲載版は未照合 |
+| [N39](notes/N39.md)・[PDF](papers/N39-emse2018.pdf) | 著者公開版・44頁 | 5節の回答時間の分布 |
+| [N40](notes/N40.md)・[PDF](papers/N40-arxiv2021.pdf) | arXiv版・8頁 | 要旨，序論，評価の結果 |
+| [N41](notes/N41.md)・[PDF](papers/N41-arxiv2025.pdf) | arXiv版（査読前）・57頁 | 1節，データ，主な結果の数値 |
+| [N42](notes/N42.md)・[PDF](papers/N42-chb2004.pdf) | 著者公開の校正版・40頁 | 方法と，投稿しない理由の集計 |
 
 　2026-10-25はE68・E72を追加保存し，E01・E12・E18・E50・N01の実験範囲も再確認した．機能と比較の対応は[近接研究の比較](../supplements/related-work.md#comparison-scope)に統合している．
 
