@@ -148,7 +148,7 @@ flowchart LR
 
 ### 研究1のデータの流れ
 
-　図2は研究1の条件別の旧評価案の計画の流れであり，現在の計画（A1）では第二段階（/j）を使用しない．A1では，使用経験者の回答（owner_reaction）と投稿済みのレビューの言及の判定（`study owner posted`）から，一人を除いた予測を計算する（`study owner a1`）．
+　図2は研究1の条件別の旧評価案の計画の流れであり，現在の計画（A1）では第二段階（/j）を使用しない．A1では，使用経験者の回答（owner_reaction）と投稿済みのレビューの言及の判定（`study owner posted`）から，一人を除いた照合を計算する（`study owner a1`）．
 
 ```mermaid
 flowchart LR
