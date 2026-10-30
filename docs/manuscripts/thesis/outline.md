@@ -4,9 +4,9 @@
 
 　検証まで終えたと仮定した場合の修士論文の章と節の構成である．Word版はリポジトリ直下の修士論文.docx（以前の原稿の書式を流用）にある．本文は，[要旨](abstract.md)，英語の要旨，各章の「本章の概要」まで記述し，ほかの節は見出しだけにしている．要旨の結果と結論は実験の後に記入する．
 
-仮題：レビューを介した購入検討者と使用経験者の双方向の情報交換を支援するレビューシステムに関する研究
+題目：選択式リアクションに基づきレビュアーに不足情報を提示するオンラインカスタマーレビューシステムに関する研究（現在の原稿の題目）
 
-英題：A Study on a Review System Supporting Two-Way Information Exchange between Prospective Buyers and Experienced Users through Reviews
+英題：A Study on an Online Customer Review System for Informing Reviewers of Information Gaps Based on Multiple-Choice Reactions
 
 ## 目次
 
