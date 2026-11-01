@@ -16,7 +16,6 @@
 [10] Danescu-Niculescu-Mizil, C., Kossinets, G., Kleinberg, J. and Lee, L.: How Opinions Are Received by Online Communities: A Case Study on Amazon.com Helpfulness Votes, Proc. WWW 2009, pp.141–150（2009）．  
 [11] Amazon Japan：Amazonの生成AIを搭載した対話型ショッピングアシスタント Rufus（ルーファス），日本のすべてのお客様が利用可能に，About Amazon Japan，https://www.aboutamazon.jp/news/retail/amazon-ai-shopping-assistant-rufus（参照 2026-10-26）．  
 [12] Bazaarvoice：Answer Assistant FAQs，https://docs.bazaarvoice.com/articles/ratings-reviews/answer-assistant-faqs/（参照 2026-10-26）．  
-[13] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
-[14] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
-[15] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
-[16] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
+[13] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
+[14] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
+[15] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
