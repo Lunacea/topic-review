@@ -19,3 +19,24 @@
 [13] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
 [14] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
 [15] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
+[16] Li, X. and Hitt, L.M.: Self-Selection and Information Role of Online Product Reviews, Information Systems Research, Vol.19, No.4, pp.456–474（2008）．  
+[17] Erlebach, S., Züllig, K., Kupfer, A., Embacher, L. and Zimmermann, S.: Beyond Helpfulness Votes: Examining the Helpfulness of Content in Online Customer Review Text, Decision Support Systems, Vol.200, 114546（2026）．  
+[18] Hu, M. and Liu, B.: Mining and Summarizing Customer Reviews, Proc. KDD 2004, pp.168–177（2004）．  
+[19] Gamzu, I., Gonen, H., Kutiel, G., Levy, R. and Agichtein, E.: Identifying Helpful Sentences in Product Reviews, Proc. NAACL-HLT 2021, pp.678–691（2021）．  
+[20] 喩思綪，牛尼剛聡：商品レビュー内の特徴評価の信頼性に基づいた商品選別支援手法の提案，DEIM2020，P1-3（2020）．  
+[21] Paolillo, J.C.: The Awkward Semantics of Facebook Reactions, First Monday, Vol.28, No.8（2023）．  
+[22] 佐々木海地，佐藤究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7，pp.1–8（2026）．  
+[23] Gupta, M., Kulkarni, N., Chanda, R., Rayasam, A. and Lipton, Z.C.: AmazonQA: A Review-Based Question Answering Task, Proc. IJCAI-19, pp.4996–5002（2019）．  
+[24] Kulkarni, A., Mehta, K., Garg, S., Bansal, V., Rasiwasia, N. and Sengamedu, S.H.: ProductQnA: Answering User Questions on E-Commerce Product Pages, Companion Proc. WWW 2019, pp.354–360（2019）．  
+[25] Tanaka, Y. and Inaba, M.: User Review Writing via Interview with Dialogue Systems, Proc. SIGDIAL 2024, pp.428–439（2024）．  
+[26] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
+[27] Vedula, N., Rokhlenko, O. and Malmasi, S.: Question Suggestion for Conversational Shopping Assistants Using Product Metadata, Proc. SIGIR 2024, pp.2960–2964（2024）．  
+[28] Kuzi, S., Chen, Z. and Malmasi, S.: Shoppers Also Asked: Generating Related Questions for E-commerce Search, SIGIR Workshop on eCommerce, CEUR Workshop Proceedings, Vol.4123, paper 6（2025）．  
+[29] Kostric, I., Balog, K. and Radlinski, F.: Generating Usage-related Questions for Preference Elicitation in Conversational Recommender Systems, ACM Transactions on Recommender Systems, Vol.2, No.2, Article 12（2024）．  
+[30] Aliannejadi, M., Zamani, H., Crestani, F. and Croft, W.B.: Asking Clarifying Questions in Open-Domain Information-Seeking Conversations, Proc. SIGIR 2019, pp.475–484（2019）．  
+[31] Zamani, H., Mitra, B., Chen, E., Lueck, G., Diaz, F., Bennett, P.N., Craswell, N. and Dumais, S.T.: Analyzing and Learning from User Interactions for Search Clarification, Proc. SIGIR 2020, pp.1181–1190（2020）．  
+[32] Schnabel, T., Ramos, G. and Amershi, S.: “Who Doesn't Like Dinosaurs?” Finding and Eliciting Richer Preferences for Recommendation, Proc. RecSys 2020, pp.398–407（2020）．  
+[33] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
+[34] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
+[35] Beenen, G., Ling, K., Wang, X., Chang, K., Frankowski, D., Resnick, P. and Kraut, R.E.: Using Social Psychology to Motivate Contributions to Online Communities, Proc. CSCW 2004, pp.212–221（2004）．  
+[36] Cosley, D., Frankowski, D., Terveen, L. and Riedl, J.: SuggestBot: Using Intelligent Task Routing to Help People Find Work in Wikipedia, Proc. IUI 2007, pp.32–41（2007）．  
