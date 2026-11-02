@@ -39,5 +39,4 @@
 [33] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
 [34] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
 [35] Beenen, G., Ling, K., Wang, X., Chang, K., Frankowski, D., Resnick, P. and Kraut, R.E.: Using Social Psychology to Motivate Contributions to Online Communities, Proc. CSCW 2004, pp.212–221（2004）．  
-[36] Cosley, D., Frankowski, D., Terveen, L. and Riedl, J.: SuggestBot: Using Intelligent Task Routing to Help People Find Work in Wikipedia, Proc. IUI 2007, pp.32–41（2007）．    
-[37] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．
+[36] Cosley, D., Frankowski, D., Terveen, L. and Riedl, J.: SuggestBot: Using Intelligent Task Routing to Help People Find Work in Wikipedia, Proc. IUI 2007, pp.32–41（2007）．
