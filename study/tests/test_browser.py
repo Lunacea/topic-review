@@ -142,7 +142,7 @@ def test_role_keeps_the_used_reaction_when_the_detail_is_cleared(page, browser_s
     detail = card.locator('button[id^="detail-"]')
     detail.click()
     pw.expect(card.locator(".card-optional")).to_be_visible()  # 任意の部分は面を分けて出す
-    pw.expect(card.locator(".tag", has_text="既定")).to_be_visible()
+    pw.expect(card.locator(".tag", has_text="既定")).to_have_count(0)  # 候補に既定を設けない（D65）
     pw.expect(page.locator(".record-list .tag", has_text="未確認")).to_be_visible()
     card.locator('button[id^="detail-"]').click()
     pw.expect(card.locator(".card-optional")).to_have_count(0)

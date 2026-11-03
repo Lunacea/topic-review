@@ -187,7 +187,7 @@ def test_generation_failure_is_kept_as_a_request_without_candidates(conn, settin
     assert request["candidates"] == [] and request["inference"] == "failed:error" and request["origin"] == "pending"
     trial.confirm_task(conn, sid, 1)
     final = trial.requests_of(conn, sid, 1)[record]
-    assert final["origin"] == "unconfirmed" and final["text"] == ""  # 規則の候補に切り替えず，質問なしとして残す
+    assert final["origin"] == "pending" and final["text"] == ""  # 規則の候補に切り替えず，質問なしとして残す
     unit = next(u for u in scoring.question_units(conn, exp) if u["record_id"] == record)
     assert unit["failed"] and unit["final_qid"] == "" and unit["first_qid"] == ""
 
@@ -268,7 +268,8 @@ def _answer_all(conn, session_id: str, gate: str = "can") -> list[dict]:
 def test_frames_link_scored_questions_and_owners_get_balanced_independent_assignments(conn):
     exp = _within_plan(conn)  # frame_per_kind=0：不足・記述なしの全件が枠
     a = _start(conn, exp, "g1", ["role", "free_text"], first_slot=0)
-    trial.set_buyer_detail(conn, a, 1, _mention(conn, a, 1, "モーターのうなり"), [], cases={}, forms=[])
+    rec = trial.set_buyer_detail(conn, a, 1, _mention(conn, a, 1, "モーターのうなり"), [], cases={}, forms=[])
+    trial.confirm_request(conn, a, 1, rec, 0)  # 送る質問は本人が確認して決める（D65）
     _next_phase(conn, a)
     trial.add_free_text(conn, a, 2, "1回の充電で何分使えますか")
     _finish(conn, a)
@@ -277,7 +278,8 @@ def test_frames_link_scored_questions_and_owners_get_balanced_independent_assign
     _next_phase(conn, b)
     _finish(conn, b)
     c = _start(conn, exp, "g1", ["role", "free_text"], first_slot=1)
-    trial.set_buyer_detail(conn, c, 1, _mention(conn, c, 1, "ポンプの音"), [], cases={}, forms=[])
+    rec = trial.set_buyer_detail(conn, c, 1, _mention(conn, c, 1, "ポンプの音"), [], cases={}, forms=[])
+    trial.confirm_request(conn, c, 1, rec, 0)  # 送る質問は本人が確認して決める（D65）
     _next_phase(conn, c)
     _finish(conn, c)
     unused = trial.create_invite(conn, exp, method="role", first_slot=0, group="g1", conditions=["role", "free_text"])
@@ -355,7 +357,7 @@ def test_phase_rows_include_generation_wait_and_unconfirmed_phases(conn, setting
     _next_phase(conn, sid)
     rows = {r["phase"]: r for r in scoring.phase_rows(conn, exp)}
     assert rows[1]["confirmed"] == 1 and rows[1]["task_sec"] is not None and rows[1]["generations"] == 1
-    assert rows[1]["unconfirmed"] == 1 and rows[1]["questions"] == 1 and rows[1]["rating_burden"] == 3
+    assert rows[1]["unconfirmed"] == 1 and rows[1]["questions"] == 0 and rows[1]["rating_burden"] == 3  # 確認しない候補は質問にしない
     assert rows[2]["confirmed"] == 0 and rows[2]["task_sec"] is None  # 未確定の相も行に残す
 
 
@@ -650,7 +652,7 @@ def test_the_logic_of_each_study_is_visible_beside_the_procedure(conn, settings)
     design = research.get("/research/design").text
     for _, title in logic.COLUMNS:
         assert title in design
-    assert "docs/study2/analysis.md" in design and "docs/study1/evaluation.md" in design
+    assert "docs/supplements/study2-analysis.md" in design and "docs/supplements/study1.md" in design
     assert f"/research/experiments/{exp}" in design
     page = research.get(f"/research/experiments/{exp}").text
     assert "研究の設計" in page and "購入検討者：完了 0人" in page and "回答枠：" in page

@@ -115,7 +115,7 @@ def test_want_more_detail_on_a_mention_makes_candidates_to_confirm(conn, plan):
     assert final["origin"] == "own_text" and final["text"].startswith("寝室で寝ているとき")
 
 
-def test_the_lightest_reaction_works_and_unconfirmed_requests_use_the_first_candidate(conn, plan):
+def test_the_lightest_reaction_works_and_unconfirmed_requests_are_not_sent(conn, plan):
     session_id = _session(conn, plan, "role")
     mention = _mention(conn, session_id, "ファンがカタカタ鳴る")
     record_id = trial.set_buyer_detail(conn, session_id, 1, mention, [])
@@ -125,7 +125,7 @@ def test_the_lightest_reaction_works_and_unconfirmed_requests_use_the_first_cand
     trial.set_buyer_used(conn, session_id, 1, _mention(conn, session_id, "上の階の住人の大きな足音"), True)
     trial.confirm_task(conn, session_id, 1)
     final = trial.requests_of(conn, session_id, 1)[record_id]
-    assert final["origin"] == "unconfirmed" and final["text"] == request["candidates"][0]["text"]
+    assert final["origin"] == "pending" and final["text"] == ""  # 確認なしに先頭の候補を送らない（D65）
     assert trial.session_metrics(conn, session_id)["control_affirmed"] == 1.0
 
 
@@ -321,7 +321,7 @@ def test_the_role_page_lets_a_buyer_pick_a_topic_react_and_confirm_without_javas
         "/p/task/1/buyer-detail",
         data={"target": mention, "case_scene": "寝室（大人）", "case_usage": "", "forms": ["result"]},
     ).text
-    assert "使用経験者に伝わる質問" in page and 'title="確定すると既定の質問が使われます">未確認' in page
+    assert "使用経験者に伝わる質問" in page and 'title="選んで「これにする」を押さないと，使用経験者には送られません">未確認' in page
     record_id = next(iter(trial.requests_of(conn, session_id, 1)))
     page = client.post("/p/task/1/request", data={"record_id": record_id, "choice": "0"}).text
     assert "使用経験者に伝わる質問" in page and "未確認" not in page
@@ -389,7 +389,7 @@ def test_the_entry_for_unwritten_things_sits_above_the_reviews_in_role_and_free_
     page = client.post("/p/task/1/unwritten-topic", data={"topic": "手入れ"}).text
     assert "「手入れ」に触れたレビューは見つかりませんでした" in page and 'id="want-unwritten"' in page
     page = client.post("/p/task/1/topic-want", data={"topic": "手入れ", "on": 1}).text
-    assert "使用経験者に伝わる質問" in page and "既定" in page  # 記録したことは押した状態で，既定の候補は印で示す
+    assert "使用経験者に伝わる質問" in page and "既定" not in page  # 候補に既定を設けない（D65）
     page = client.post("/p/task/1/unwritten-topic", data={"topic": trial.OTHER_TOPIC}).text
     page = client.post("/p/task/1/free-text", data={"text": "タイマーで切れるか", "back": "unwritten"}).text
     assert "タイマーで切れるか" in page
@@ -399,3 +399,9 @@ def test_the_entry_for_unwritten_things_sits_above_the_reviews_in_role_and_free_
     free.post("/p/intro", data=trial.INTRO_CHECK_ANSWERS)
     page = free.post("/p/task/1/brief").text
     assert page.index('id="free-text"') < page.index('class="review"')
+
+
+def test_plans_cannot_skip_the_confirmation(conn):
+    """送る質問は本人が確認して決めるので，確認を省く計画は作れない（D65）."""
+    with pytest.raises(trial.TrialError, match="確認は省けない"):
+        trial.create_plan(conn, name="確認なし", slots=[], ui={"confirm": False})

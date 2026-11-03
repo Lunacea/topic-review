@@ -221,7 +221,7 @@ def cmd_plan_create(args, settings: Settings) -> int:
             "show_existing": args.show_existing,
             "target_unit": args.target_unit,
             "detail_fields": args.detail_fields,
-            "confirm": not args.no_confirm,
+            "confirm": True,
             "inference": args.inference,
             "design": args.design,
             "on_failure": args.on_failure,
@@ -669,7 +669,6 @@ def build_parser() -> argparse.ArgumentParser:
                    help="立場別の反応の対象（文か言及）．言及にするときは study mentions で取り込んでおく")
     p.add_argument("--detail-fields", choices=trial.UI_OPTIONS["detail_fields"], default="lack_types",
                    help="「もっと詳しく知りたい」に添えるもの．cases_forms にするときは study vocab で取り込んでおく")
-    p.add_argument("--no-confirm", action="store_true", help="推定した依頼を購入検討者に確かめてもらわない")
     p.add_argument("--inference", choices=trial.UI_OPTIONS["inference"], default="template",
                    help="依頼の候補を作る方式（実験の環境として報告する）")
     p.add_argument("--design", choices=trial.DESIGNS, default="between",

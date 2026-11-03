@@ -280,7 +280,8 @@ UI_OPTIONS = {
                   言及にするときは，人が確かめた言及の範囲を取り込んでおく
 - `detail_fields` 「もっと詳しく知りたい」に添えるものを，欠けている情報の種類（lack_types）に
                   するか，「どの場合について」と「どんな情報を」（cases_forms）にするか
-- `confirm`       推定した依頼の候補を購入検討者に確かめてもらうか
+- `confirm`       推定した依頼の候補を購入検討者に確かめてもらうか．新しい計画では常に確かめる（D65）．
+                  確かめない値は，以前の試作で作った計画を読むためだけに残している
 - `inference`     依頼の候補を作る方式（requests.py）．実験の環境として報告する
 - `design`        参加者間の旧設計（between）か，二群の参加者内比較（within）か
 - `on_failure`    モデルが候補を作れなかったときに，失敗として残す（fail．候補なし，本人は
@@ -823,6 +824,8 @@ def create_plan(
 ) -> str:
     """実験を作る．商品は2件，方式は主比較の二つを必ず含める."""
     ui = normalize_ui(ui)
+    if not ui["confirm"]:
+        raise TrialError("候補の確認は省けない．送る質問は本人が確認して決める（D65）")
     if len(slots) != 2:
         raise TrialError("商品は2件を指定する（前半と後半で入れ替えるため）")
     if slots[0].material_id == slots[1].material_id:
@@ -2535,8 +2538,7 @@ def record_groups(
         if request is not None and r["kind"] in ("buyer", "topic"):
             row["pending"] = row["pending"] or request["origin"] == "pending"
             row["failed"] = row["failed"] or request["inference"].startswith("failed")
-            default = request["candidates"][0]["text"] if request["origin"] == "pending" and request["candidates"] else ""
-            row["question"] = request["text"] or default or row["question"]
+            row["question"] = request["text"] or row["question"]  # 確認していない候補は質問として示さない
     return list(rows.values())
 
 
@@ -2573,25 +2575,11 @@ def counts_for_scoring(record: dict[str, Any]) -> bool:
 
 
 def confirm_task(conn: sqlite3.Connection, session_id: str, phase: int) -> None:
-    """記録を確定する．確認しないまま残った依頼は，先頭の候補を使ったものとして残す."""
+    """記録を確定する．本人が確認していない依頼は確認待ち（pending）のまま残し，質問なしとして扱う.
+
+    確認なしに先頭の候補を送らない（D65）．以前の試作が残した unconfirmed の行は読めるようにしておく.
+    """
     require_step(conn, session_id, f"task{phase}")
-    for record_id, request in requests_of(conn, session_id, phase).items():
-        if request["origin"] == "pending":
-            top = request["candidates"][0] if request["candidates"] else {"text": "", "options": []}
-            _insert_request(
-                conn,
-                {
-                    "session_id": session_id,
-                    "phase": phase,
-                    "record_id": record_id,
-                    "candidates": db.jdump(request["candidates"]),
-                    "chosen": 0,
-                    "text": top["text"],
-                    "options": db.jdump(top["options"]),
-                    "origin": "unconfirmed",
-                    "inference": request["inference"],
-                },
-            )
     records = current_records(conn, session_id, phase)
     log(
         conn,

@@ -45,6 +45,10 @@ REQUIRED_CODERS = 2
 H2_PRIMARY_KIND = "insufficient"
 
 
+
+UNCONFIRMED = ("pending", "unconfirmed")
+"""本人が確認しないまま相を確定した依頼．pending は質問なし（D65），unconfirmed は以前の試作で先頭の候補を使った行."""
+
 def question_id(session_id: str, phase: int, text: str) -> str:
     """採点する質問文の識別子．方式や記録の種類を含めない."""
     return content_id("q", session_id, phase, text.strip())
@@ -332,7 +336,7 @@ def h2_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]
                         "own_text_match": _match_state(own) if own else 0,
                         "records": len(mine),
                         "failed": sum(u["failed"] for u in mine),
-                        "unconfirmed": sum(u["origin"] == "unconfirmed" for u in mine),
+                        "unconfirmed": sum(u["origin"] in UNCONFIRMED for u in mine),
                         "own_text": sum(u["origin"] == "own_text" for u in mine),
                     }
                 )
@@ -550,7 +554,7 @@ def phase_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
                     "records": len(mine),
                     "questions": sum(bool(u["final_text"]) for u in mine),
                     "failed": sum(u["failed"] for u in mine),
-                    "unconfirmed": sum(u["origin"] == "unconfirmed" for u in mine),
+                    "unconfirmed": sum(u["origin"] in UNCONFIRMED for u in mine),
                     "confirmed_choice": sum(u["origin"] == "confirmed" for u in mine),
                     "own_text": sum(u["origin"] == "own_text" for u in mine),
                     **{f"rating_{k}": ratings.get(k, "") for k in trial.RATING_QUESTIONS},

@@ -27,7 +27,7 @@
     <p class="card-step">使用経験者に伝わる質問{{ need("opt") }}</p>
     {% if not req.candidates %}<p class="card-hint" role="status"><span class="tag warn">候補なし</span> 書かなければ質問なしになります</p>{% endif %}
     <div class="options" role="radiogroup" aria-label="使用経験者に伝わる質問">
-    {% for c in req.candidates %}<label class="option"><input type="radio" name="choice" value="{{ loop.index0 }}" id="choice-{{ rid }}-{{ loop.index0 }}"{% if req.chosen == loop.index0 %} checked{% endif %} required data-autosubmit><span class="option-text"><span>{{ c.text }}</span>{% if loop.first and req.chosen is none %}<span class="tag" title="選ばなければ，この質問が使われます">既定</span>{% endif %}</span></label>{% endfor %}
+    {% for c in req.candidates %}<label class="option"><input type="radio" name="choice" value="{{ loop.index0 }}" id="choice-{{ rid }}-{{ loop.index0 }}"{% if req.chosen == loop.index0 %} checked{% endif %} required data-autosubmit><span class="option-text"><span>{{ c.text }}</span></span></label>{% endfor %}
     <label class="option"><input type="radio" name="choice" value="-1" id="choice-{{ rid }}-own"{% if req.chosen == -1 %} checked{% endif %}><span>どれでもない（自分で短く書く）<input type="text" name="text" id="own-{{ rid }}" maxlength="200" value="{{ req.text if req.chosen == -1 else '' }}" aria-label="知りたいことを短く書く" data-compose></span></label>
     </div>
     <button type="submit" id="confirm-btn-{{ rid }}" class="pill solid small confirm-submit">{{ "これにする" if req.origin == "pending" else "選び直す" }}</button>
@@ -265,7 +265,7 @@
     {% if method == "role" and record_rows %}
     <ul class="record-list">{% for row in record_rows %}<li>
       <p class="excerpt">{{ row.excerpt }}</p>
-      <span class="record-tags">{% for t in row.tags %}<span class="tag {{ t.tone }}">{{ t.label }}</span>{% endfor %}{% if row.failed and not row.question %}<span class="tag warn">候補なし</span>{% elif row.pending %}<span class="tag warn" title="確定すると既定の質問が使われます">未確認</span>{% endif %}</span>
+      <span class="record-tags">{% for t in row.tags %}<span class="tag {{ t.tone }}">{{ t.label }}</span>{% endfor %}{% if row.failed and not row.question %}<span class="tag warn">候補なし</span>{% elif row.pending %}<span class="tag warn" title="選んで「これにする」を押さないと，使用経験者には送られません">未確認</span>{% endif %}</span>
       {% if row.question %}<p class="record-question">{{ icon("circle-help", "pill-icon") }} {{ row.question }}</p>{% endif %}
     </li>{% endfor %}</ul>
     {% elif method == "comments" and sentence_records %}
