@@ -38,5 +38,6 @@
 [32] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
 [33] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
 [34] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．  
-[35] Lakens, D.: Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses, Social Psychological and Personality Science, Vol.8, No.4, pp.355–362（2017）．  
-[36] Piaggio, G., Elbourne, D.R., Pocock, S.J., Evans, S.J. and Altman, D.G.: Reporting of Noninferiority and Equivalence Randomized Trials: Extension of the CONSORT 2010 Statement, JAMA, Vol.308, No.24, pp.2594–2604（2012）．
+[35] Saris, W.E., Revilla, M., Krosnick, J.A. and Shaeffer, E.M.: Comparing Questions with Agree/Disagree Response Options to Questions with Item-Specific Response Options, Survey Research Methods, Vol.4, No.1, pp.61–79（2010）．  
+[36] Lakens, D.: Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses, Social Psychological and Personality Science, Vol.8, No.4, pp.355–362（2017）．  
+[37] Piaggio, G., Elbourne, D.R., Pocock, S.J., Evans, S.J. and Altman, D.G.: Reporting of Noninferiority and Equivalence Randomized Trials: Extension of the CONSORT 2010 Statement, JAMA, Vol.308, No.24, pp.2594–2604（2012）．
