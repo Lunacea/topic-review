@@ -740,7 +740,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--time-ratio", type=float, help="提案の課題時間の，自由記述に対する比")
     p.add_argument("--paired", action="store_true", help="提案と自由記述を同じ購入検討者が使う（参加者内）")
     p.add_argument("--within", action="store_true",
-                   help="現在の二群の参加者内比較で試算する（--n は各群の人数．H2・H4は両側5%・Holm．仮定は仮の値）")
+                   help="現在の二群の参加者内比較で試算する（--n は各群の人数．H2・H4は両側5%%・Holm．仮定は仮の値）")
     p.add_argument("--p-spec", type=float, help="within：指定箇所をモデルに入力するときの最初の候補の一致")
     p.add_argument("--p-blind", type=float, help="within：指定箇所をモデルに入力しないときの最初の候補の一致")
     p.add_argument("--frames", type=int, help="within：第一の群の一つの相の回答枠の数")
