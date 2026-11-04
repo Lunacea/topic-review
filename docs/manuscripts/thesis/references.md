@@ -1,6 +1,6 @@
 # 修士論文の参考文献
 
-更新日：2026-11-01
+更新日：2026-11-04
 
 　修士論文.docxの参考文献と同じ内容である．番号は本文で初めて引用した順である．
 
@@ -33,11 +33,8 @@
 [27] Vedula, N., Rokhlenko, O. and Malmasi, S.: Question Suggestion for Conversational Shopping Assistants Using Product Metadata, Proc. SIGIR 2024, pp.2960–2964（2024）．  
 [28] Kuzi, S., Chen, Z. and Malmasi, S.: Shoppers Also Asked: Generating Related Questions for E-commerce Search, SIGIR Workshop on eCommerce, CEUR Workshop Proceedings, Vol.4123, paper 6（2025）．  
 [29] Kostric, I., Balog, K. and Radlinski, F.: Generating Usage-related Questions for Preference Elicitation in Conversational Recommender Systems, ACM Transactions on Recommender Systems, Vol.2, No.2, Article 12（2024）．  
-[30] Aliannejadi, M., Zamani, H., Crestani, F. and Croft, W.B.: Asking Clarifying Questions in Open-Domain Information-Seeking Conversations, Proc. SIGIR 2019, pp.475–484（2019）．  
-[31] Zamani, H., Mitra, B., Chen, E., Lueck, G., Diaz, F., Bennett, P.N., Craswell, N. and Dumais, S.T.: Analyzing and Learning from User Interactions for Search Clarification, Proc. SIGIR 2020, pp.1181–1190（2020）．  
-[32] Schnabel, T., Ramos, G. and Amershi, S.: “Who Doesn't Like Dinosaurs?” Finding and Eliciting Richer Preferences for Recommendation, Proc. RecSys 2020, pp.398–407（2020）．  
-[33] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
-[34] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
-[35] Beenen, G., Ling, K., Wang, X., Chang, K., Frankowski, D., Resnick, P. and Kraut, R.E.: Using Social Psychology to Motivate Contributions to Online Communities, Proc. CSCW 2004, pp.212–221（2004）．  
-[36] Cosley, D., Frankowski, D., Terveen, L. and Riedl, J.: SuggestBot: Using Intelligent Task Routing to Help People Find Work in Wikipedia, Proc. IUI 2007, pp.32–41（2007）．  
-[37] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．
+[30] Zamani, H., Mitra, B., Chen, E., Lueck, G., Diaz, F., Bennett, P.N., Craswell, N. and Dumais, S.T.: Analyzing and Learning from User Interactions for Search Clarification, Proc. SIGIR 2020, pp.1181–1190（2020）．  
+[31] Schnabel, T., Ramos, G. and Amershi, S.: “Who Doesn't Like Dinosaurs?” Finding and Eliciting Richer Preferences for Recommendation, Proc. RecSys 2020, pp.398–407（2020）．  
+[32] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
+[33] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
+[34] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．
