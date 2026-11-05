@@ -78,7 +78,7 @@ def test_each_method_can_go_through_the_whole_session(app, conn, plan, method):
 
     _record_something(client, conn, session_id, 1)
     assert len(trial.current_records(conn, session_id, 1)) == 1
-    assert "いま使った記録のしかた" in client.post("/p/task/1/confirm").text
+    assert "いま使った質問の作り方" in client.post("/p/task/1/confirm").text
     gated = client.post("/p/rating", data={"expressive": 4, "burden": 2, "use": 4}).text
     assert "指示を読みました" in gated and "カスタマーレビュー" not in gated  # 後半も指示を読んでから商品ページを出す
     assert "カスタマーレビュー" in client.post("/p/task/2/brief").text
@@ -290,7 +290,7 @@ def test_the_task_page_looks_like_a_product_page_and_works_without_javascript(ap
         assert value in page
     # 操作はふつうのフォームであり，data-ajax はそれを読み込みなしで送るための印にすぎない
     assert 'method="post" action="/p/task/1/unwritten-topic" data-ajax' in page
-    assert 'id="bar"' in page and "記録を確定して次へ" in page
+    assert 'id="bar"' in page and 'id="finish" class="primary">終了<' in page and 'id="time-left"' in page
 
 
 def test_the_count_in_the_bar_leaves_out_no_match(app, conn, plan):

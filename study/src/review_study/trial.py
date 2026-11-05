@@ -56,7 +56,7 @@ import secrets
 import sqlite3
 import statistics
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from . import db
@@ -180,22 +180,37 @@ NEED_REACTIONS = ("want_detail", "unclear")
 """
 
 RATING_QUESTIONS = {
-    "expressive": "知りたいことを表しやすかった",
-    "burden": "記録するのは負担だった",
-    "use": "実際のECサイトでもこの方法を使いたい",
+    "expressive": "知りたいことを質問として表しやすかった",
+    "burden": "質問を作るのは負担だった",
+    "use": "実際のECサイトでも，この方法で質問を作りたい",
 }
-"""前半のあとに尋ねる5段階の質問．先行研究［CN-02］と同じ観点（表現力，負荷，受容性）."""
+"""各課題（相）の直後に尋ねる5段階の質問（D85(3)）．先行研究［CN-02］と同じ観点（表現力，負荷，受容性）.
+
+キーは以前の文言（「知りたいことを表しやすかった」「記録するのは負担だった」「実際のECサイトでも
+この方法を使いたい」，両端「全くそう思わない」「強くそう思う」）と同じにしている．どちらの文言で
+答えたかは，回答を保存したときの rating_saved の出来事の wording（RATING_WORDING）で分かる．
+出来事のない回答は以前の文言である.
+"""
+
+RATING_WORDING = "d85"
+"""いまの質問紙の文言の版．rating_saved の出来事に残す."""
 
 RATING_REASON = "そう答えた理由があれば書いてください．"
 RATING_REASON_MAX_CHARS = 300
 
 RATING_SCALE = {
-    1: "全くそう思わない",
+    1: "まったくそう思わない",
     2: "あまりそう思わない",
     3: "どちらともいえない",
     4: "ややそう思う",
-    5: "強くそう思う",
+    5: "とてもそう思う",
 }
+
+TASK_ENDS = {"finished": "終了のボタン", "time_limit": "制限時間"}
+"""課題（相）の終わり方．task_confirmed の出来事の payload の end に残す（D89(3)）.
+
+time_limit は制限時間に達して打ち切った相（未完了）である．end のない以前の行は finished と読む.
+"""
 
 LEVELS = ("match", "partial", "none")
 LEVEL_LABELS_JA = {"match": "一致", "partial": "一部一致", "none": "当たらない"}
@@ -1287,7 +1302,9 @@ def log(
     *,
     phase: int = 0,
     payload: dict[str, Any] | None = None,
+    at: str | None = None,
 ) -> None:
+    """出来事を残す．`at` を渡すとその時刻で残す（制限時間で打ち切った相の終わりの時刻）."""
     with db.transaction(conn):
         db.insert(
             conn,
@@ -1298,7 +1315,7 @@ def log(
                 "phase": phase,
                 "name": name,
                 "payload": db.jdump(payload or {}),
-                "created_at": db.now(),
+                "created_at": at or db.now(),
             },
         )
 
@@ -1312,8 +1329,85 @@ def _event_time(conn: sqlite3.Connection, session_id: str, name: str, phase: int
     return row["created_at"] if row else None
 
 
+def _iso(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def task_deadline(conn: sqlite3.Connection, session_id: str, phase: int) -> str | None:
+    """その相の制限時間の終わりの時刻．商品ページを表示した時刻（task_shown）から数える.
+
+    商品ページをまだ表示していなければ None（指示を読む時間は制限時間に含めない）.
+    """
+    shown = _event_time(conn, session_id, "task_shown", phase)
+    if not shown:
+        return None
+    row = conn.execute(
+        "SELECT p.time_limit_minutes FROM trial_plan p JOIN trial_session s ON s.experiment_id = p.experiment_id "
+        "WHERE s.id = ?",
+        (session_id,),
+    ).fetchone()
+    if row is None:
+        return None
+    return _iso(datetime.fromisoformat(shown) + timedelta(minutes=int(row["time_limit_minutes"])))
+
+
+def remaining_seconds(conn: sqlite3.Connection, session_id: str, phase: int) -> int | None:
+    """制限時間までの残りの秒数（0以上）．画面で数えるために渡す."""
+    deadline = task_deadline(conn, session_id, phase)
+    if deadline is None:
+        return None
+    left = (datetime.fromisoformat(deadline) - datetime.fromisoformat(db.now())).total_seconds()
+    return max(0, int(left))
+
+
+def _expire_task(conn: sqlite3.Connection, session_id: str, phase: int) -> bool:
+    """制限時間を過ぎた相を，その時点の記録で終える（未完了，end = time_limit）.
+
+    画面の数え方（JavaScript）に頼らず，次の要求のときにサーバで終える．終わりの時刻は
+    気づいた時刻ではなく制限時間の終わりの時刻で残し，作成時間を制限時間で打ち切った値にする．
+    制限時間までに確定した質問はそのまま残し，確認していない候補は質問なしのまま残す（D65）.
+    """
+    deadline = task_deadline(conn, session_id, phase)
+    if deadline is None:
+        return False
+    noticed = db.now()
+    if datetime.fromisoformat(noticed) < datetime.fromisoformat(deadline):
+        return False
+    if _event_time(conn, session_id, "task_confirmed", phase):
+        return False
+    records = current_records(conn, session_id, phase)
+    log(
+        conn,
+        session_id,
+        "task_confirmed",
+        phase=phase,
+        payload={"records": [r["id"] for r in records], "end": "time_limit", "noticed_at": noticed},
+        at=deadline,
+    )
+    return True
+
+
+def task_end(conn: sqlite3.Connection, session_id: str, phase: int) -> str:
+    """相の終わり方（TASK_ENDS のキー）．まだ終えていなければ空文字."""
+    row = conn.execute(
+        "SELECT payload FROM trial_event WHERE session_id = ? AND name = 'task_confirmed' AND phase = ? "
+        "ORDER BY rowid LIMIT 1",
+        (session_id, phase),
+    ).fetchone()
+    if row is None:
+        return ""
+    return str(db.jload(row["payload"], {}).get("end") or "finished")
+
+
 def current_step(conn: sqlite3.Connection, session_id: str) -> str:
-    """いまどの画面にいるべきか．記録から導く."""
+    """いまどの画面にいるべきか．記録から導く．制限時間を過ぎた相は，ここで終える."""
+    step = _derive_step(conn, session_id)
+    if step in ("task1", "task2") and _expire_task(conn, session_id, int(step[-1])):
+        step = _derive_step(conn, session_id)
+    return step
+
+
+def _derive_step(conn: sqlite3.Connection, session_id: str) -> str:
     session = get_session(conn, session_id)
     if session["ended_at"]:
         return "done"
@@ -1348,6 +1442,16 @@ def rating_values(conn: sqlite3.Connection, session_id: str, phase: int) -> dict
         if r["question"].endswith("@2") == (phase == 2):
             out[r["question"].removesuffix("@2")] = r["value"]
     return out
+
+
+def rating_wording(conn: sqlite3.Connection, session_id: str, phase: int) -> str:
+    """その相の質問紙をどの文言で尋ねたか．rating_saved のない以前の回答は legacy."""
+    row = conn.execute(
+        "SELECT payload FROM trial_event WHERE session_id = ? AND phase = ? AND name = 'rating_saved' "
+        "ORDER BY rowid DESC LIMIT 1",
+        (session_id, phase),
+    ).fetchone()
+    return str(db.jload(row["payload"], {}).get("wording") or "legacy") if row else "legacy"
 
 
 def require_step(conn: sqlite3.Connection, session_id: str, *expected: str) -> None:
@@ -1587,24 +1691,37 @@ def set_topic_want(
     topic: str,
     on: bool,
     *,
+    cases: dict[str, str] | None = None,
+    forms: list[str] | None = None,
     caller: Any = None,
 ) -> str | None:
-    """立場別の反応：トピックについて「レビューにないことを知りたい」を付ける（on が偽なら外す）.
+    """立場別の反応：トピック（商品属性）について「レビューにないことを知りたい」を付ける（on が偽なら外す）.
 
-    付けると依頼の候補を作る．候補は，そのトピックの質問項目と，トピックを特定しただけの依頼である．
-    確認する設定なら確認待ちにする．
+    知りたい情報に対応する記述がないときの起点（修士論文5.5）．付けると，選んだトピックを起点として
+    記述を起点にした場合と同じ生成の道具で依頼の候補を作る（起点 attribute．指定した記述は空）．
+    「どの場合について」と「どんな情報を」は任意で添えられ（cases_forms の計画だけ），内容を変えると
+    新しい記録として付け直し，候補を作り直す．候補は本人が確認して決める（D65）.
     """
     session = _writable(conn, session_id, phase, "role")
     view = page(conn, session, phase)
     if topic not in topic_names(view):
         raise TrialError("この商品ページにないトピックである")
+    detail: dict[str, Any] = {"topic": topic}
+    if on and (cases or forms):
+        if view["ui"]["detail_fields"] != "cases_forms":
+            raise TrialError("この計画では，どの場合についてとどんな情報をを使わない")
+        case_values, form_values = _check_cases(view, cases, forms)
+        if case_values or form_values:
+            detail |= {"cases": case_values, "forms": form_values}
     current = next(
         (r for r in current_records(conn, session_id, phase) if r["kind"] == "topic" and r["detail"].get("topic") == topic),
         None,
     )
-    if (current is not None) == on:
+    if not on and current is None:
         return None
-    if on and _count(conn, session_id, phase) >= RECORDS_MAX:
+    if on and current is not None and current["detail"] == detail:
+        return None
+    if on and current is None and _count(conn, session_id, phase) >= RECORDS_MAX:
         raise TrialError(f"記録は{RECORDS_MAX}件までである")
     record_id = _insert_record(
         conn,
@@ -1613,30 +1730,25 @@ def set_topic_want(
             "phase": phase,
             "kind": "topic",
             "action": "add" if on else "remove",
-            "detail": db.jdump({"topic": topic}),
+            "detail": db.jdump(detail),
             "target": current["id"] if current is not None and not on else "",
         },
     )
     if not on:
         return None
-    candidates = [{"text": i["text"], "options": []} for i in view["topic_items"].get(topic, [])]
-    candidates.append({"text": f"「{topic}」について，レビューに書かれていないことを知りたい", "options": []})
-    confirm = view["ui"]["confirm"]
-    top = candidates[0]
-    _insert_request(
-        conn,
-        {
-            "session_id": session_id,
-            "phase": phase,
-            "record_id": record_id,
-            "candidates": db.jdump(candidates),
-            "chosen": None if confirm else 0,
-            "text": "" if confirm else top["text"],
-            "options": db.jdump([] if confirm else top["options"]),
-            "origin": "pending" if confirm else "inferred",
-            "inference": "items",
-        },
-    )
+    spec = {
+        "kind": "detail",
+        "start": "attribute",
+        "product": view["material"]["name"],
+        "target_id": "",
+        "target_text": "",
+        "context_text": "",
+        "topic": topic,
+        "cases": detail.get("cases", {}),
+        "forms": detail.get("forms", []),
+        "lack_types": [],
+    }
+    _make_request(conn, session, view, phase, record_id, spec, caller=caller, confirm=view["ui"]["confirm"])
     return record_id
 
 
@@ -2142,6 +2254,7 @@ def set_buyer_detail(
     # 「判断材料になった」は生成の起点にも入力にもしない．
     spec = {
         "kind": "detail",
+        "start": "passage",
         "product": view["material"]["name"],
         "target_id": view["mentions"][target]["key"] if column == "mention_id" else target,
         "target_text": view["mentions"][target]["target_text"] if column == "mention_id" else view["sentence_text"][target],
@@ -2224,7 +2337,8 @@ def _make_request(
     """反応から依頼の候補を作る．確認する設定なら確認待ち，しなければ先頭の候補を使う.
 
     生成できなかった場合（on_failure = fail）は候補なしの依頼として残す．本人は「どれでもない」で
-    書ける．生成にかかった時間は generation の出来事に残し，課題時間の内訳にする．
+    書ける．生成にかかった時間と起点（passage＝記述，attribute＝トピック）は generation の出来事に残し，
+    課題時間の内訳と起点ごとの件数に使う．
     """
     import time
 
@@ -2267,7 +2381,7 @@ def _make_request(
         "generation",
         phase=phase,
         payload={"record_id": record_id, "condition": condition, "inference": method, "wait_ms": wait_ms,
-                 "candidates": len(candidates)},
+                 "candidates": len(candidates), "start": spec.get("start", "passage")},
     )
     return request_id
 
@@ -2554,7 +2668,7 @@ def counts_for_scoring(record: dict[str, Any]) -> bool:
 
 
 def confirm_task(conn: sqlite3.Connection, session_id: str, phase: int) -> None:
-    """記録を確定する．本人が確認していない依頼は確認待ち（pending）のまま残し，質問なしとして扱う.
+    """「終了」のボタンで相を終える（end = finished）．本人が確認していない依頼は確認待ち（pending）のまま残し，質問なしとして扱う.
 
     確認なしに先頭の候補を送らない（D65）．以前の試作が残した unconfirmed の行は読めるようにしておく.
     """
@@ -2565,7 +2679,7 @@ def confirm_task(conn: sqlite3.Connection, session_id: str, phase: int) -> None:
         session_id,
         "task_confirmed",
         phase=phase,
-        payload={"records": [r["id"] for r in records]},
+        payload={"records": [r["id"] for r in records], "end": "finished"},
     )
 
 
@@ -2608,6 +2722,7 @@ def save_ratings(
                     "created_at": db.now(),
                 },
             )
+    log(conn, session_id, "rating_saved", phase=phase, payload={"wording": RATING_WORDING})
 
 
 def recall_items(conn: sqlite3.Connection, session_id: str) -> list[sqlite3.Row]:
@@ -3379,6 +3494,8 @@ def session_metrics(conn: sqlite3.Connection, session_id: str) -> dict[str, Any]
         ).fetchone()["stratum"],
         "finished": bool(session["ended_at"]),
         "confirmed_1": confirmed,
+        "end_1": task_end(conn, session_id, 1),
+        "end_2": task_end(conn, session_id, 2),
         "records_1": len(records),
         "no_match_1": sum(1 for r in all_records if r["kind"] == "no_match"),
         "used_1": sum(1 for r in all_records if r["kind"] == "buyer" and r["reaction"] == "used"),

@@ -60,7 +60,28 @@
   <div class="topic-card">
     <form method="post" action="/p/task/{{ phase }}/topic-want" data-ajax><input type="hidden" name="topic" value="{{ topic }}"><input type="hidden" name="on" value="{{ 0 if rec else 1 }}"><button type="submit" id="want-{{ idx }}" class="pill pill-detail {{ 'on' if rec else '' }}" aria-pressed="{{ 'true' if rec else 'false' }}">{{ icon("circle-help", "pill-icon") }}知りたいことがある</button></form>
     {% if rec and requests.get(rec.id) %}{{ confirm_box(requests[rec.id], "") }}{% endif %}
+    {% if rec and detail_mode == "cases_forms" %}{% set cases = rec.detail.cases if rec.detail.cases else {} %}{% set forms_on = rec.detail.forms if rec.detail.forms else [] %}
+    <details class="optional" id="opt-topic-{{ idx }}"{% if cases or forms_on %} open{% endif %}>
+      <summary>{{ icon("chevron-down", "disclosure") }}知りたいことを具体的にする{{ need("opt") }}</summary>
+      <form method="post" action="/p/task/{{ phase }}/topic-want" data-ajax class="card-section">
+        <input type="hidden" name="topic" value="{{ topic }}"><input type="hidden" name="on" value="1">
+        {{ refine_fields("topic-" ~ idx, cases, forms_on) }}
+        <div class="row"><button type="submit" id="refine-topic-{{ idx }}" class="pill solid small">候補を作り直す</button></div>
+      </form>
+    </details>
+    {% endif %}
   </div>
+{% endmacro %}
+{% macro refine_fields(key, cases, forms_on) %}
+        <p class="card-step">どの場合について知りたいか</p>
+        {% for f, label in case_fields.items() if vocab.get(f) %}
+        <div class="chip-line"><span class="chip-label">{{ label }}</span><div class="chip-set">
+          <label class="chip-toggle"><input type="radio" name="case_{{ f }}" value="" id="case-{{ key }}-{{ f }}"{% if not cases.get(f) %} checked{% endif %}><span>指定しない</span></label>
+          {% for v in vocab[f] %}<label class="chip-toggle"><input type="radio" name="case_{{ f }}" value="{{ v }}" id="case-{{ key }}-{{ f }}-{{ loop.index }}"{% if cases.get(f) == v %} checked{% endif %}><span>{{ v }}</span></label>{% endfor %}
+        </div></div>
+        {% endfor %}
+        <p class="card-step">どんな情報がほしいか（複数可）</p>
+        <div class="chip-set">{% for k, label in forms.items() %}<label class="chip-toggle"><input type="checkbox" name="forms" value="{{ k }}" id="form-{{ key }}-{{ k }}"{% if k in forms_on %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
 {% endmacro %}
 {% macro react_card(tid, quote) %}{% set used = tid in buyer_used %}{% set rec = buyer_detail.get(tid) %}
   <div class="react-card" id="m-{{ tid }}" data-card role="group" aria-label="{{ quote|truncate(30, true, '…')|quote }}への反応">
@@ -86,15 +107,7 @@
       <summary>{{ icon("chevron-down", "disclosure") }}知りたいことを具体的にする{{ need("opt") }}</summary>
       <form method="post" action="/p/task/{{ phase }}/buyer-detail" data-ajax class="card-section">
         <input type="hidden" name="target" value="{{ tid }}">
-        <p class="card-step">どの場合について知りたいか</p>
-        {% for f, label in case_fields.items() if vocab.get(f) %}
-        <div class="chip-line"><span class="chip-label">{{ label }}</span><div class="chip-set">
-          <label class="chip-toggle"><input type="radio" name="case_{{ f }}" value="" id="case-{{ tid }}-{{ f }}"{% if not cases.get(f) %} checked{% endif %}><span>指定しない</span></label>
-          {% for v in vocab[f] %}<label class="chip-toggle"><input type="radio" name="case_{{ f }}" value="{{ v }}" id="case-{{ tid }}-{{ f }}-{{ loop.index }}"{% if cases.get(f) == v %} checked{% endif %}><span>{{ v }}</span></label>{% endfor %}
-        </div></div>
-        {% endfor %}
-        <p class="card-step">どんな情報がほしいか（複数可）</p>
-        <div class="chip-set">{% for key, label in forms.items() %}<label class="chip-toggle"><input type="checkbox" name="forms" value="{{ key }}" id="form-{{ tid }}-{{ key }}"{% if key in forms_on %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+        {{ refine_fields(tid, cases, forms_on) }}
         <div class="row"><button type="submit" id="refine-{{ tid }}" class="pill solid small">候補を作り直す</button></div>
       </form>
     </details>
@@ -110,7 +123,7 @@
   <p class="brief-lead">{{ phase_instruction }}</p>
   {% if view.scenario %}{{ situation(view.scenario) }}{% endif %}
   <p>{{ common_instruction }}</p>
-  {{ how_steps(steps + [{"text": "終わったら，画面の下のボタンで確定する（時間の目安は" ~ time_limit ~ "分）", "sample": "confirm"}], "記録のしかた") }}
+  {{ how_steps(steps + [{"text": "知りたいことをすべて質問にしたら，画面の下の「終了」を押す（制限時間は" ~ time_limit ~ "分．時間になると自動で終わります）", "sample": "finish"}], "記録のしかた") }}
   {% if gated %}
   <form method="post" action="/p/task/{{ phase }}/brief" class="brief-go">
     <button type="submit" id="brief-go" class="primary">指示を読みました．商品ページを表示する</button>
@@ -317,8 +330,9 @@
     {% if view.scenario %}<details class="scenario-ref" id="scenario-ref"><summary>{{ icon("circle-user") }}<span class="wide-only">この人の</span>状況</summary><div class="scenario-panel">{{ situation(view.scenario, "") }}</div></details>{% endif %}
     <a class="bar-jump" href="#input">{{ icon("arrow-down") }}記録の欄へ</a>
     <span class="bar-count" id="bar-count">{{ {"role": "記録", "items": "選んだ質問", "free_text": "書いた質問", "comments": "書いた質問・コメント", "reactions": "付けた反応"}[method] }}：<span class="bar-num">{{ records|rejectattr("kind", "equalto", "no_match")|list|length }}</span>件</span>
-    <form method="post" action="/p/task/{{ phase }}/confirm" onsubmit="return confirm('記録を確定すると，この商品ページには戻れません．確定しますか．');">
-      <button type="submit" class="primary">記録を確定して次へ</button>
+    {% if remaining is not none %}<span class="bar-timer{{ ' low' if remaining < 60 else '' }}" id="time-left" data-remaining="{{ remaining }}">残り時間 <span class="bar-num" data-clock>{{ remaining // 60 }}分{{ '%02d' % (remaining % 60) }}秒</span></span>{% endif %}
+    <form method="post" action="/p/task/{{ phase }}/confirm" onsubmit="return confirm('{% if pending_requests %}「これにする」を押していない質問は，使用経験者に送られません．{% endif %}終了すると，この商品ページには戻れません．終了しますか．');">
+      <button type="submit" id="finish" class="primary">終了</button>
     </form>
   </div>
 </div>

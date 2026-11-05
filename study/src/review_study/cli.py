@@ -672,7 +672,7 @@ def build_parser() -> argparse.ArgumentParser:
         choices=trial.METHODS,
         help="作った時点で使わない設定にする方式（例：reactions）",
     )
-    p.add_argument("--time-limit", type=int, default=8, help="1つの商品ページにかける時間の目安（分）")
+    p.add_argument("--time-limit", type=int, default=8, help="1つの商品ページの制限時間（分）．商品ページを表示してから数え，達したら未完了として終える")
     p.add_argument("--recall-max", type=int, default=20)
     p.add_argument("--note", default="")
     p.add_argument(

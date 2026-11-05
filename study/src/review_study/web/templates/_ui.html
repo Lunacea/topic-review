@@ -13,7 +13,9 @@
   {% elif kind == "answer" %}
   <span class="sample" aria-hidden="true"><span class="chip">経験したので答えられる</span><span class="sample-arrow">{{ icon("chevron-right") }}</span><span class="excerpt">答えを書く</span></span>
   {% elif kind == "confirm" %}
-  <span class="sample" aria-hidden="true"><span class="pill primary-sample">記録を確定して次へ</span></span>
+  <span class="sample" aria-hidden="true"><span class="pill primary-sample">確定して次へ</span></span>
+  {% elif kind == "finish" %}
+  <span class="sample" aria-hidden="true"><span class="pill primary-sample">終了</span></span>
   {% endif %}
 {% endmacro %}
 

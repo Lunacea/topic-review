@@ -494,6 +494,8 @@ def phase_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
                 {
                     **{k: v for k, v in base.items() if k != "scenario_id"},
                     "confirmed": int(bool(confirmed)),
+                    # finished＝終了のボタン，time_limit＝制限時間で打ち切った（未完了．task_sec は制限時間）
+                    "end": trial.task_end(conn, s["id"], phase),
                     "task_sec": task_sec,
                     "hidden_sec": hidden,
                     "active_sec": round(task_sec - (hidden or 0.0), 1) if task_sec is not None else None,
@@ -507,6 +509,7 @@ def phase_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
                     "confirmed_choice": sum(u["origin"] == "confirmed" for u in mine),
                     "own_text": sum(u["origin"] == "own_text" for u in mine),
                     **{f"rating_{k}": ratings.get(k, "") for k in trial.RATING_QUESTIONS},
+                    "rating_wording": trial.rating_wording(conn, s["id"], phase) if ratings else "",
                 }
             )
     return out

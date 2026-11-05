@@ -153,12 +153,22 @@ DICTIONARY = {
     "trial_event.name": (
         "intro_done, task_shown, task_confirmed, recall_done, reflection_done, profile_done．"
         "task_shown から task_confirmed までが記録にかかった時間．"
+        "task_confirmed の payload の end は相の終わり方（finished＝終了のボタン，time_limit＝制限時間に達して"
+        "打ち切った未完了の相．時刻は制限時間の終わりで，noticed_at は打ち切りに気づいた時刻．end のない以前の行は finished）．"
+        "generation の payload の start は候補の生成の起点（passage＝記述，attribute＝トピック．start のない以前の行は passage）．"
+        "rating_saved の payload の wording は質問紙の文言の版（d85．出来事のない回答は以前の文言）．"
         "feature_filter は特徴のボタン（payload の feature が空なら絞り込みを解いた），"
         "topic_open・topic_close はトピックの開閉，existing_open は既存の記述を開いたこと"
     ),
     "trial_plan.ui": "画面の設定．topic_layout（accordion／expanded），show_digest，show_existing",
     "product_slot.digest_id": "その商品ページに出した要約．要約を出さない計画では空",
-    "trial_rating.question": "expressive=表しやすかった, burden=負担だった, use=使いたい（5段階）",
+    "trial_rating.question": (
+        "相ごとの5段階（1＝まったくそう思わない，5＝とてもそう思う）．expressive＝知りたいことを質問として表しやすかった，"
+        "burden＝質問を作るのは負担だった，use＝実際のECサイトでも，この方法で質問を作りたい．"
+        "後半（相2）はキーに@2を付ける．以前の文言（expressive＝知りたいことを表しやすかった，burden＝記録するのは負担だった，"
+        "use＝実際のECサイトでもこの方法を使いたい，両端は全くそう思わない／強くそう思う）の回答は，"
+        "trial_event に rating_saved（wording＝d85）がない"
+    ),
     "trial_rating.reason": "その段階を選んだ理由（任意の自由記述）",
     "review_digest": "レビューの要約と特徴（どの方式の商品ページにも同じものを出す）．features の span_ids が根拠の文．origin は model／manual／demo",
     "trial_answer": "質問紙の回答．stage=reflection は記録ごとの理由（question=reason），後半の記録ごとの気になった時点（origin）・大事さ（importance）・使い道（use），全体の感想．stage=profile は参加者の属性",

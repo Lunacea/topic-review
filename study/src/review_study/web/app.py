@@ -88,9 +88,9 @@ STEP_URLS = {
 STEP_LABELS_JA = {
     "intro": "説明",
     "task1": "前半",
-    "rating": "前半の評価",
+    "rating": "前半のアンケート",
     "task2": "後半",
-    "rating2": "後半の評価",
+    "rating2": "後半のアンケート",
     "recall": "書き出し",
     "reflection": "振り返り",
     "profile": "あなたについて",
@@ -1431,6 +1431,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "sentence_mode": method in trial.SENTENCE_METHODS,
                 "item_mode": method in trial.ITEM_METHODS,
                 "time_limit": plan["settings"]["time_limit_minutes"],
+                "remaining": trial.remaining_seconds(c, session["id"], phase),
                 "common_instruction": trial.COMMON_INSTRUCTION,
                 "method_instruction": trial.method_instruction(method, view["ui"], bool(view["digest"])),
                 "steps": trial.method_steps(method, view["ui"], bool(view["digest"])),
@@ -1601,12 +1602,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     @app.post("/p/task/{phase}/topic-want")
-    def p_topic_want(request: Request, phase: int, topic: str = Form(...), on: int = Form(...)):
+    async def p_topic_want(request: Request, phase: int):
+        form = await request.form()
+        topic = str(form.get("topic") or "")
+        on = str(form.get("on") or "0") == "1"
+        forms = [str(v) for v in form.getlist("forms")]
+        cases = {k[len("case_"):]: str(v) for k, v in form.items() if k.startswith("case_")}
         return task_action(
             request,
             phase,
             "unwritten",
-            lambda c, sid: trial.set_topic_want(c, sid, phase, topic, bool(on), caller=inference_caller(c, sid)),
+            lambda c, sid: trial.set_topic_want(
+                c, sid, phase, topic, on, cases=cases, forms=forms, caller=inference_caller(c, sid)
+            ),
         )
 
     @app.post("/p/task/{phase}/brief")
@@ -1676,6 +1684,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "method": trial.method_of(session, phase),
                 "phase": phase,
                 "within": trial.is_within(session),
+                "timed_out": trial.task_end(conn(), session["id"], phase) == "time_limit",
                 "values": {k: str(v) for k, v in (values or {}).items()},
                 "error": error,
             },

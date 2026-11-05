@@ -357,7 +357,11 @@ def test_an_owner_answers_through_the_answer_pages(settings, conn, plan):
 # --- 書かれていない事柄の入口 ---------------------------------------------------------
 
 
-def test_topics_without_review_mentions_take_a_want_reaction_with_the_items_as_candidates(conn, plan):
+def test_topics_without_review_mentions_take_a_want_reaction_with_generated_candidates(conn, plan):
+    """トピックを起点にしても，記述を起点にした場合と同じ生成の道具で候補を作る（S10.5，C2）.
+
+    デモの計画は規則による生成（template）なので，記述を指さずにトピックについて尋ねる候補になる．
+    """
     session_id = _session(conn, plan, "role")
     view = _view(conn, session_id)
     assert view["unwritten_topics"] == ["手入れ"]
@@ -365,11 +369,11 @@ def test_topics_without_review_mentions_take_a_want_reaction_with_the_items_as_c
     assert trial.active_unwritten_topic(conn, session_id, 1) == "手入れ"
     record_id = trial.set_topic_want(conn, session_id, 1, "手入れ", True)
     request = trial.requests_of(conn, session_id, 1)[record_id]
-    assert request["origin"] == "pending"
-    assert request["candidates"][0]["text"] == "本体にたまるほこりの掃除は必要か，どのくらい手間か"
-    assert request["candidates"][-1]["text"].startswith("「手入れ」について")
+    assert request["origin"] == "pending" and request["inference"] == "template"
+    texts = [c["text"] for c in request["candidates"]]
+    assert texts and all("手入れ" in t and "この記述" not in t for t in texts)
     trial.confirm_request(conn, session_id, 1, record_id, 0)
-    assert trial.requests_of(conn, session_id, 1)[record_id]["text"].startswith("本体にたまるほこり")
+    assert trial.requests_of(conn, session_id, 1)[record_id]["text"] == texts[0]
     # 言及のあるトピック（特徴）にも同じ入口がある．特徴を選ぶと，記述のないトピックの選択は閉じる
     feature = view["digest"]["features"][0]
     trial.set_feature(conn, session_id, 1, feature["key"])

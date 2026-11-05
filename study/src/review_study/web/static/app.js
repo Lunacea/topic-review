@@ -363,6 +363,42 @@
     send(document.visibilityState === "hidden" ? "page_hidden" : "page_visible", "");
   });
 
+  // 制限時間：サーバが渡した残りの秒数から画面で数える．差し替えで新しい値が来たら合わせ直す．
+  // 0になったら次の画面へ移る（サーバが相を制限時間で終えて，アンケートへ送る）．
+  // JavaScript がなくても，サーバは制限時間を過ぎた最初の要求で相を終える．
+  var deadline = null;
+  var warned = false;
+  var leaving = false;
+  function tick() {
+    var timer = document.getElementById("time-left");
+    if (!timer) {
+      return;
+    }
+    if (timer.getAttribute("data-synced") !== "1") {
+      deadline = Date.now() + Number(timer.getAttribute("data-remaining") || 0) * 1000;
+      timer.setAttribute("data-synced", "1");
+    }
+    var left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    var clock = timer.querySelector("[data-clock]");
+    if (clock) {
+      clock.textContent = Math.floor(left / 60) + "分" + String(left % 60).padStart(2, "0") + "秒";
+    }
+    timer.classList.toggle("low", left < 60);
+    if (left <= 60 && left > 0 && !warned) {
+      warned = true;
+      announce("残り時間は1分です．");
+    }
+    if (left <= 0 && !leaving) {
+      leaving = true;
+      // 端末とサーバの時計のずれを見込んで少し待つ．
+      window.setTimeout(function () { window.location.assign("/p/next"); }, 1500);
+    }
+  }
+  if (document.getElementById("time-left")) {
+    tick();
+    window.setInterval(tick, 1000);
+  }
+
   // 最初から開いているもの（JavaScript のない送信で開いたトピック）は，開いた操作として数えない．
   document.querySelectorAll(KEEP_OPEN).forEach(function (d) {
     if (d.id) {

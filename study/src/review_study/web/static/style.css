@@ -390,10 +390,13 @@ details.situation-again p { margin: var(--gap-control) 0 0; }
 .bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255, 255, 255, .96); border-top: 1px solid var(--line); z-index: 10; }
 .bar-inner { max-width: 820px; margin: 0 auto; padding: var(--gap-control) var(--gap-item); display: flex; align-items: center; justify-content: space-between; gap: var(--gap-item); flex-wrap: wrap; }
 .bar-num { font-size: 1.125rem; font-weight: 700; margin: 0 var(--gap-inside); }
+.bar-timer { font-size: .875rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bar-timer.low { color: var(--warn); }
 @media (max-width: 560px) {
   .bar-inner { flex-wrap: nowrap; gap: var(--gap-control); }
   .bar-jump { display: none; }
   .bar-count { font-size: .875rem; white-space: nowrap; }
+  .bar-timer .bar-num { font-size: 1rem; }
   .bar .primary { padding: var(--gap-control) var(--gap-item); font-size: .9375rem; }
 }
 .bar-jump { font-size: .875rem; }

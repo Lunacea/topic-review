@@ -10,7 +10,7 @@
 <header class="r-page-head">
   <div>
     <h1>{{ plan.experiment.name }}</h1>
-    <p class="r-meta">研究2<span>{{ "参加者内比較" if within else "参加者間（旧設計）" }}</span><span>時間の目安 {{ plan.settings.time_limit_minutes }}分</span><span>商品 {{ plan.slots|length }}件</span></p>
+    <p class="r-meta">研究2<span>{{ "参加者内比較" if within else "参加者間（旧設計）" }}</span><span>制限時間 {{ plan.settings.time_limit_minutes }}分</span><span>商品 {{ plan.slots|length }}件</span></p>
   </div>
   <div class="r-head-side">
     <span class="r-status {{ 'done' if status == '完了' else ('half' if '締め切り済み' in status else 'open') }}">{% if status == '完了' %}{{ icon("check") }}{% elif '締め切り済み' in status %}{{ icon("lock") }}{% endif %}{{ status }}</span>
