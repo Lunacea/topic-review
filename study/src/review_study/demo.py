@@ -19,7 +19,7 @@ from functools import cache
 from importlib import resources
 from typing import Any
 
-from . import answer, db, owner, targets, trial
+from . import answer, db, owner, participation, targets, trial
 from . import digest as digest_mod
 from .generate import publish
 from .ids import content_id
@@ -43,6 +43,10 @@ DEMO_WITHIN_ANSWER_CODE = "demo-answer-g1"
 DEMO_OWNER_A1_EXPERIMENT = "デモ（研究1・A1）"
 DEMO_OWNER_A1_CODE = "demo-owner-a1"
 """使用条件を尋ねない研究1の主評価（A1）の画面のデモ."""
+DEMO_OWNER_A1_EXPERIMENT_2 = "デモ（研究1・A1・商品2）"
+DEMO_PARTICIPATION_CODES = {"owner_first": "demo-owner-u1", "answer_first": "demo-owner-u2"}
+"""研究1と研究2の回答をまとめた1回の参加のデモ（入口は /u）．demo-owner-u1 は研究1が先，demo-owner-u2 は
+研究2が先．研究1は両商品（DEMO_OWNER_A1_EXPERIMENT と DEMO_OWNER_A1_EXPERIMENT_2），研究2は参加者内比較の計画."""
 DEMO_OWNER_EXPERIMENT = "デモ（研究1・使用経験者）"
 DEMO_OWNER_CODE = "demo-owner"
 DEMO_OWNER_CODES = {"role": DEMO_OWNER_CODE, "reactions": "demo-owner-reactions"}
@@ -226,6 +230,20 @@ def setup(conn: sqlite3.Connection, *, max_span_chars: int = 120) -> dict[str, A
             conn, name=DEMO_OWNER_A1_EXPERIMENT, material_id=slots[0].material_id, conditions={}, note=DEMO_NOTE
         )
         owner.create_owner_invite(conn, a1_id, label="デモ（使用経験者・A1）", code=DEMO_OWNER_A1_CODE, reusable=True)
+    a1_second = content_id("exp", DEMO_OWNER_A1_EXPERIMENT_2)
+    if not conn.execute("SELECT 1 FROM owner_plan WHERE experiment_id = ?", (a1_second,)).fetchone():
+        a1_second = owner.create_owner_plan(
+            conn, name=DEMO_OWNER_A1_EXPERIMENT_2, material_id=slots[1].material_id, conditions={}, note=DEMO_NOTE
+        )
+    for order, code in DEMO_PARTICIPATION_CODES.items():
+        try:
+            participation.invite_of(conn, code)
+        except trial.TrialError:
+            participation.create_invite(
+                conn, within_id, [a1_id, a1_second],
+                label=f"デモ（使用経験者・{participation.ORDER_LABELS_JA[order]}）", code=code, reusable=True,
+                study_order=order,
+            )
     owner_experiment_id = content_id("exp", DEMO_OWNER_EXPERIMENT)
     if not conn.execute(
         "SELECT 1 FROM owner_plan WHERE experiment_id = ?", (owner_experiment_id,)
@@ -258,6 +276,8 @@ def setup(conn: sqlite3.Connection, *, max_span_chars: int = 120) -> dict[str, A
         "within_answer_code": DEMO_WITHIN_ANSWER_CODE,
         "owner_a1_experiment_id": a1_id,
         "owner_a1_code": DEMO_OWNER_A1_CODE,
+        "owner_a1_second_experiment_id": a1_second,
+        "participation_codes": dict(DEMO_PARTICIPATION_CODES),
         "source": data["citation"],
         "note": DEMO_NOTE,
     }

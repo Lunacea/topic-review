@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = "15"
+SCHEMA_VERSION = "16"
 
 # 書き換えを禁じる表．実験の記録そのものであり，訂正は新しい行の追加で表す．
 FROZEN_TABLES = (
@@ -85,6 +85,8 @@ FROZEN_TABLES = (
     "recruitment_close",
     "mention_choice",
     "owner_profile",
+    "participation_invite",
+    "answer_decline",
 )
 
 REQUEST_INPUTS = ("free_text", "reactions", "items")
@@ -797,8 +799,10 @@ CREATE TABLE IF NOT EXISTS answer_session (
   slot_ord      INTEGER NOT NULL,
   conditions    TEXT,
   started_at    TEXT NOT NULL,
-  ended_at      TEXT
+  ended_at      TEXT,
+  participation_id TEXT NOT NULL DEFAULT ''
 );
+-- participation_id は，研究1と研究2の回答をまとめた1回の参加（participation）の id．空なら単独の招待（版15まで）．
 
 -- 使用経験者に割り付けた依頼と，示す順．開始時に一度だけ決め，以後は変えない．
 -- 回答済みの依頼を除いて，この順に示す．
@@ -836,6 +840,17 @@ CREATE TABLE IF NOT EXISTS answer_event (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS answer_event_session ON answer_event(session_id, name);
+
+-- 使用経験者が質問への回答を明示的に断ったもの（回答しない．D73，修士論文8.3.5）．回答できない（answer.gate =
+-- unknown）とも，割り付けたが回収されなかったもの（行がない）とも区別する．回答時間は，質問を示した時刻
+-- （answer_event の request_shown）からこの行の時刻までとする．
+CREATE TABLE IF NOT EXISTS answer_decline (
+  id         TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES answer_session(id),
+  request_id TEXT NOT NULL REFERENCES request(id),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS answer_decline_session ON answer_decline(session_id);
 
 -- 回答を求める知りたい情報の枠．招待を作る時点（生成の前）に各相の知りたい情報をすべて登録する（D84）．
 -- 質問が作られなかった枠も分母に残す．
@@ -943,7 +958,35 @@ CREATE TABLE IF NOT EXISTS owner_session (
   grp           TEXT CHECK (grp IN ('display','reference')),
   stratum       TEXT NOT NULL DEFAULT '',
   started_at    TEXT NOT NULL,
-  ended_at      TEXT
+  ended_at      TEXT,
+  participation_id TEXT NOT NULL DEFAULT ''
+);
+-- participation_id は，研究1と研究2の回答をまとめた1回の参加の id．空なら単独の招待（版15まで）．
+
+-- 使用経験者の1回の参加（B1，D84(3)(4)，D88(2)）．一つの招待コードで，参加者の記録を一度だけ回答し，
+-- 研究1の記述への回答（商品ごとの owner_session）と研究2の質問への回答（商品ごとの answer_session）を続けて行う．
+-- study_order は owner_first（研究1が先）か answer_first（研究2が先）で，招待の作成時に，同じ研究2の計画の
+-- 招待の中で半数ずつになるよう決める．parts は商品ごとの owner_experiment_id，slot_ord，owner_invite_id，
+-- answer_invite_id を持つ要素の配列（JSON）．子の招待のコードは参加者に配らない．route と relation は owner_invite と同じ．
+CREATE TABLE IF NOT EXISTS participation_invite (
+  id                   TEXT PRIMARY KEY,
+  code_hash            TEXT NOT NULL UNIQUE,
+  answer_experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  parts                TEXT NOT NULL,
+  study_order          TEXT NOT NULL CHECK (study_order IN ('owner_first','answer_first')),
+  label                TEXT NOT NULL DEFAULT '',
+  reusable             INTEGER NOT NULL DEFAULT 0 CHECK (reusable IN (0,1)),
+  route                TEXT NOT NULL DEFAULT '',
+  relation             TEXT NOT NULL DEFAULT '',
+  created_at           TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS participation (
+  id          TEXT PRIMARY KEY,
+  invite_id   TEXT NOT NULL REFERENCES participation_invite(id),
+  study_order TEXT NOT NULL CHECK (study_order IN ('owner_first','answer_first')),
+  started_at  TEXT NOT NULL,
+  ended_at    TEXT
 );
 
 -- 使用条件．span_id が空なら全体の使用条件，反応の対象の id（計画の単位により文か言及）が
@@ -1167,10 +1210,16 @@ _MIGRATIONS = {
         "ALTER TABLE owner_invite ADD COLUMN relation TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE owner_reaction ADD COLUMN choice_order TEXT NOT NULL DEFAULT ''",
     ),
+    # 版15 → 16：研究1と研究2の回答をまとめた1回の参加（participation_invite，participation）と，回答しない
+    # 選択（answer_decline）．既存のセッションの participation_id は空（単独の招待）のまま残る．
+    "15": (
+        "ALTER TABLE owner_session ADD COLUMN participation_id TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE answer_session ADD COLUMN participation_id TEXT NOT NULL DEFAULT ''",
+    ),
 }
 """前の版から次の版へ移す操作．列の追加と表の新設だけにし，既存の行は書き換えない．古い版から順に適用する."""
 
-_NEXT_VERSION = {"12": "13", "13": "14", "14": "15"}
+_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16"}
 
 
 def _column_exists(conn: sqlite3.Connection, statement: str) -> bool:

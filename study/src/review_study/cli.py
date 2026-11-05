@@ -23,6 +23,7 @@ from . import (
     export,
     generate,
     owner,
+    participation,
     power,
     scoring,
     targets,
@@ -227,6 +228,7 @@ def cmd_plan_create(args, settings: Settings) -> int:
             "on_failure": args.on_failure,
             "candidates": args.candidates,
             "attempts": args.attempts,
+            "answer_max": args.answer_max,
         },
     )
     _out(trial.plan(conn, experiment_id))
@@ -492,6 +494,15 @@ def cmd_owner_create(args, settings: Settings) -> int:
 
 def cmd_owner_invites(args, settings: Settings) -> int:
     conn = _conn(settings)
+    if args.answer_experiment:
+        # 研究1と研究2の回答をまとめた参加（入口は /u）．研究1と研究2の順は半数ずつになるよう決める．
+        created = participation.create_invites(
+            conn, args.answer_experiment, [args.experiment, *args.with_owner], args.count,
+            label=args.label, route=args.route, relation=args.relation,
+        )
+        _out({"experiment_id": args.experiment, "answer_experiment_id": args.answer_experiment,
+              "entry": "/u", "invites": created})
+        return 0
     codes = [
         owner.create_owner_invite(
             conn, args.experiment, label=args.label, method=args.method, route=args.route, relation=args.relation
@@ -690,6 +701,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="候補の数（未確定．Q07で予備調査後に固定）")
     p.add_argument("--attempts", type=int, default=trial.UI_NUMBERS["attempts"][0],
                    help="生成の試行回数（未確定．Q07で予備調査後に固定）")
+    p.add_argument("--answer-max", type=int, default=trial.UI_NUMBERS["answer_max"][0],
+                   help="使用経験者一人に割り付ける質問の上限（両商品の合計．一人あたり平均6問程度になるよう設定する）")
     p.set_defaults(func=cmd_plan_create)
 
     p = plan_sub.add_parser("show", help="計画を表示する")
@@ -796,6 +809,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--route", default="", help="募集の経路（例：大学の掲示）")
     p.add_argument("--relation", default="", choices=["", *owner.INVITE_RELATIONS],
                    help="筆者との関係の有無（yes か no）")
+    p.add_argument("--answer-experiment", default="",
+                   help="研究2の計画（参加者内比較）．指定すると，研究1と研究2の回答を一つのコードで続けて行う招待を作る（入口は /u）")
+    p.add_argument("--with", dest="with_owner", action="append", default=[],
+                   help="もう一方の商品の研究1の計画（--answer-experiment と使う．省くとこの商品だけ）")
     p.set_defaults(func=cmd_owner_invites)
     p = owner_sub.add_parser(
         "choices",

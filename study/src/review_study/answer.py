@@ -8,24 +8,31 @@
 
 - 一つの依頼に答える人数をそろえる（ANSWERS_PER_REQUEST．原則一人）．割り付け済みで未回答の
   依頼と回答済みの依頼を数え，足りない依頼から割り付ける．終えたセッションの未回答の依頼は戻す
-- 方式ごとに順に一件ずつ取り出して並べ，一人が答える依頼の数に上限を置く（ANSWER_MAX）
+- 方式ごとに順に一件ずつ取り出して並べ，一人が答える依頼の数に上限を置く（計画の設定 answer_max．既定8）
 - 同じトピックの依頼を，別の方式から同じ人に割り付けない．先に具体的な依頼を読むと，あとの
   曖昧な依頼の不足を補えてしまうためである．トピックは，言及のトピック，選んだトピック，文と重なる
   言及のトピックから求める．トピックを持たない依頼（商品への質問）は，この制約では防げないので，
   採点で指定要求との対応が分かったあとに，感度分析で確かめる
 
-画面は三つの部分からなる．依頼の内容（反応した言及か文を原文の中で示し，知りたいことを
-文で示す），答えられるかの確認（経験したので答えられる，自分の使い方は違う，経験して
-いない・分からない），回答（依頼が選択式の答えを持てば選択，任意の数値と短い記述，自分の
-使用条件の確認）である．答えられるかを先に尋ねるのは，条件が一致する人でも，その点を
-経験・観察しているとは限らないためである．回答者の使用条件は，元のレビューの条件や，
-購入検討者が知りたい場合とは別の欄に持つ．
+画面は二つの部分からなる．依頼の内容（質問の起点が記述箇所なら原文の中で強調し，商品属性なら
+その名前を示し，知りたいことを文で示す）と，回答（依頼が選択式の答えを持てば選択，任意の数値と
+短い記述）である．回答と別に「回答できない（経験していない・覚えていない）」と「回答しない」を
+選べる．以前の画面は，回答の前に答えられるか（経験したので答えられる，自分の使い方は違う，
+経験していない・分からない）を選んでもらい，使用条件を尋ねる計画では自分の使用条件の確認の欄を
+出した．回答者の使用条件は，元のレビューの条件や，購入検討者が知りたい場合とは別の欄に持つ．
 
 参加者内比較の計画（design = within）では，回答を求めるのは回答枠
 （answer_frame）に一致すると採点された最終質問だけである（scoring.linked_requests）．前半・
 後半のどちらの質問も対象にし，方式（条件）ごとに順に一件ずつ取り出して割り付ける．同じ
 質問内容に結びついた質問を，別の方式から同じ人に割り付けない．使用条件の入力は求めない
 （D47．研究1の一致・不一致で回答者を選び分けない）．
+
+研究1と研究2をまとめた1回の参加（participation.py）では，商品ごとの回答のセッションを同じ参加の
+まとまりとして扱う．割り付けは両商品の質問を合わせて一度だけ行い，上限も両商品の合計に置く．質問は
+まとまりの中で割り付けた順に示し，回答は質問の商品のセッションに記録する．
+
+質問ごとの結果は，回答した（gate = can），回答できない（gate = unknown），回答しない（answer_decline）の
+三つを区別する（D73）．回答時間は，どの結果も，質問を示した時刻から結果を保存した時刻までとする．
 
 本実験では，知りたい人の数と，条件が一致した人への呼びかけを示さない．文面が定型の方式
 ほど同じ文の依頼が増え，方式によって働きかけの強さが変わるためである．これらの効果は
@@ -49,7 +56,12 @@ GATES = {
     "differs": "自分の使い方は違う",
     "unknown": "経験していない・分からない",
 }
-ANSWER_MAX = 12
+"""答えられるかの確認の値．以前の画面は三つから選んでもらった．現在の画面は「答えて次へ」（can），
+「回答できない」（unknown），「回答しない」（answer_decline）の三つの操作にし，differs は以前の記録にだけ残る."""
+CANNOT_ANSWER_TEXT = "回答できない（経験していない・覚えていない）"
+DECLINE_TEXT = "回答しない"
+OUTCOMES = {"answered": "回答した", "cannot_answer": "回答できない", "declined": "回答しない"}
+"""質問ごとの結果．書き出しの outcome 列の値."""
 ANSWERS_PER_REQUEST = 1
 ANSWER_TEXT_MAX = 400
 ANSWER_NUMBER_MAX = 40
@@ -127,6 +139,24 @@ def get_answer_session(conn: sqlite3.Connection, session_id: str) -> sqlite3.Row
     return row
 
 
+def group(conn: sqlite3.Connection, session_id: str) -> list[sqlite3.Row]:
+    """同じ参加のまとまりの回答のセッション（商品の順）．単独の招待のセッションは，そのセッションだけ."""
+    session = get_answer_session(conn, session_id)
+    if not session["participation_id"]:
+        return [session]
+    return list(
+        conn.execute(
+            "SELECT * FROM answer_session WHERE participation_id = ? ORDER BY slot_ord, rowid",
+            (session["participation_id"],),
+        )
+    )
+
+
+def answer_limit(conn: sqlite3.Connection, experiment_id: str) -> int:
+    """一人に割り付ける質問の上限（計画の設定 answer_max．両商品の合計）."""
+    return int(trial.plan(conn, experiment_id)["ui"]["answer_max"])
+
+
 def _log(conn: sqlite3.Connection, session_id: str, name: str, payload: dict[str, Any] | None = None) -> None:
     with db.transaction(conn):
         db.insert(
@@ -196,7 +226,14 @@ def save_conditions(conn: sqlite3.Connection, session_id: str, values: dict[str,
 
 
 def _answered(conn: sqlite3.Connection, session_id: str) -> set[str]:
-    return {r["request_id"] for r in conn.execute("SELECT request_id FROM answer WHERE session_id = ?", (session_id,))}
+    """結果を保存した質問（回答した，回答できない，回答しない）."""
+    return {
+        r["request_id"]
+        for r in conn.execute(
+            "SELECT request_id FROM answer WHERE session_id = ? UNION SELECT request_id FROM answer_decline WHERE session_id = ?",
+            (session_id, session_id),
+        )
+    }
 
 
 def final_requests(conn: sqlite3.Connection, experiment_id: str, slot_ord: int) -> list[dict[str, Any]]:
@@ -265,53 +302,77 @@ def _topic_keys(view: dict[str, Any], record: dict[str, Any]) -> set[str]:
 
 
 def _load(conn: sqlite3.Connection, experiment_id: str, slot_ord: int) -> dict[str, int]:
-    """依頼ごとの，回答済みの数と，終えていないセッションで割り付け済みの未回答の数の合計."""
+    """依頼ごとの，結果を保存した数（回答しないを含む）と，終えていないセッションで割り付け済みの未回答の数の合計.
+
+    回答しないを選んだ質問は，ほかの人に割り付け直さない（一つの質問は一人に回し，辞退も結果として数える）．
+    """
     load: dict[str, int] = {}
-    for r in conn.execute(
-        "SELECT a.request_id FROM answer a JOIN answer_session s ON s.id = a.session_id "
-        "WHERE s.experiment_id = ? AND s.slot_ord = ?",
-        (experiment_id, slot_ord),
-    ):
-        load[r["request_id"]] = load.get(r["request_id"], 0) + 1
+    for table in ("answer", "answer_decline"):
+        for r in conn.execute(
+            f"SELECT a.request_id FROM {table} a JOIN answer_session s ON s.id = a.session_id "
+            "WHERE s.experiment_id = ? AND s.slot_ord = ?",
+            (experiment_id, slot_ord),
+        ):
+            load[r["request_id"]] = load.get(r["request_id"], 0) + 1
     for r in conn.execute(
         "SELECT g.request_id FROM answer_assignment g JOIN answer_session s ON s.id = g.session_id "
         "WHERE s.experiment_id = ? AND s.slot_ord = ? AND s.ended_at IS NULL "
-        "AND NOT EXISTS (SELECT 1 FROM answer a WHERE a.session_id = g.session_id AND a.request_id = g.request_id)",
+        "AND NOT EXISTS (SELECT 1 FROM answer a WHERE a.session_id = g.session_id AND a.request_id = g.request_id) "
+        "AND NOT EXISTS (SELECT 1 FROM answer_decline d WHERE d.session_id = g.session_id AND d.request_id = g.request_id)",
         (experiment_id, slot_ord),
     ):
         load[r["request_id"]] = load.get(r["request_id"], 0) + 1
     return load
 
 
-def assign(conn: sqlite3.Connection, session_id: str, *, limit: int = ANSWER_MAX) -> list[str]:
-    """この使用経験者に依頼を割り付ける．すでに割り付けてあれば，それを返す（変えない）."""
-    existing = [
+def _existing_assignment(conn: sqlite3.Connection, sessions: list[sqlite3.Row]) -> list[str]:
+    ids = [s["id"] for s in sessions]
+    marks = ", ".join("?" for _ in ids)
+    return [
         r["request_id"]
-        for r in conn.execute("SELECT request_id FROM answer_assignment WHERE session_id = ? ORDER BY ord", (session_id,))
+        for r in conn.execute(
+            f"SELECT request_id FROM answer_assignment WHERE session_id IN ({marks}) ORDER BY ord, rowid", ids
+        )
     ]
+
+
+def assign(conn: sqlite3.Connection, session_id: str, *, limit: int | None = None) -> list[str]:
+    """この使用経験者に依頼を割り付ける．すでに割り付けてあれば，それを返す（変えない）.
+
+    同じ参加のまとまりでは，両商品の質問を合わせて割り付け，上限（limit．省くと計画の answer_max）も
+    両商品の合計に置く．割り付けた質問は，その商品のセッションの行に，まとまりの中で通した順（ord）で残す．
+    """
+    sessions = group(conn, session_id)
+    existing = _existing_assignment(conn, sessions)
     if existing:
         return existing
-    session = get_answer_session(conn, session_id)
-    pool = final_requests(conn, session["experiment_id"], session["slot_ord"])
+    experiment_id = sessions[0]["experiment_id"]
+    limit = answer_limit(conn, experiment_id) if limit is None else limit
+    pool: list[dict[str, Any]] = []
+    load: dict[str, int] = {}
+    for s in sessions:
+        if s["ended_at"]:
+            continue
+        load |= _load(conn, experiment_id, s["slot_ord"])
+        pool += [{**r, "answer_session_id": s["id"]} for r in final_requests(conn, experiment_id, s["slot_ord"])]
     if not pool:
         return []
-    load = _load(conn, session["experiment_id"], session["slot_ord"])
     views: dict[str, dict[str, Any]] = {}
-    rng = random.Random(int(checksum(f"answer:{session_id}")[:12], 16))
+    rng = random.Random(int(checksum(f"answer:{sessions[0]['id']}")[:12], 16))
     by_method: dict[str, list[tuple[dict[str, Any], set[str]]]] = {}
     for r in sorted(pool, key=lambda x: x["id"]):
         if load.get(r["id"], 0) >= ANSWERS_PER_REQUEST:
             continue
         if "need_ids" in r:
-            # 参加者内比較：同じ質問内容に結びついた質問を，別の方式から同じ人に割り付けない．
+            # 参加者内比較：同じ知りたい情報に結びついた質問を，別の方式から同じ人に割り付けない．
             by_method.setdefault(r["method"], []).append((r, set(r["need_ids"])))
             continue
         if r["session_id"] not in views:
             views[r["session_id"]] = trial.page(conn, trial.get_session(conn, r["session_id"]), r["phase"])
         by_method.setdefault(r["method"], []).append((r, _topic_keys(views[r["session_id"]], r["record"])))
-    for group in by_method.values():
-        rng.shuffle(group)
-        group.sort(key=lambda pair: load.get(pair[0]["id"], 0))
+    for pairs in by_method.values():
+        rng.shuffle(pairs)
+        pairs.sort(key=lambda pair: load.get(pair[0]["id"], 0))
     methods = sorted(by_method)
     rng.shuffle(methods)
     chosen: list[tuple[dict[str, Any], set[str]]] = []
@@ -322,12 +383,12 @@ def assign(conn: sqlite3.Connection, session_id: str, *, limit: int = ANSWER_MAX
             if len(chosen) >= limit:
                 break
             others = set().union(*(keys_of[o] for o in methods if o != m))
-            group = by_method[m]
-            pick = next((i for i, (_, keys) in enumerate(group) if not keys & others), None)
+            pairs = by_method[m]
+            pick = next((i for i, (_, keys) in enumerate(pairs) if not keys & others), None)
             if pick is None:
-                group.clear()
+                pairs.clear()
                 continue
-            request, keys = group.pop(pick)
+            request, keys = pairs.pop(pick)
             chosen.append((request, keys))
             keys_of[m] |= keys
             progressed = True
@@ -339,30 +400,39 @@ def assign(conn: sqlite3.Connection, session_id: str, *, limit: int = ANSWER_MAX
                 conn,
                 "answer_assignment",
                 {
-                    "session_id": session_id,
+                    "session_id": request["answer_session_id"],
                     "ord": i,
                     "request_id": request["id"],
                     "topic_key": "|".join(sorted(keys)),
                     "created_at": db.now(),
                 },
             )
-    if chosen:
-        _log(conn, session_id, "assigned", {"requests": [r["id"] for r, _ in chosen]})
+    for s in sessions:
+        mine = [r["id"] for r, _ in chosen if r["answer_session_id"] == s["id"]]
+        if mine:
+            _log(conn, s["id"], "assigned", {"requests": mine})
     return [r["id"] for r, _ in chosen]
 
 
-def queue(conn: sqlite3.Connection, session_id: str, *, limit: int = ANSWER_MAX) -> list[dict[str, Any]]:
-    """この使用経験者がこれから答える依頼．割り付けた順から，回答済みを除く."""
-    session = get_answer_session(conn, session_id)
+def queue(conn: sqlite3.Connection, session_id: str, *, limit: int | None = None) -> list[dict[str, Any]]:
+    """この使用経験者がこれから答える依頼．割り付けた順から，結果を保存した依頼を除く.
+
+    各依頼の answer_session_id は，その依頼の結果を記録するセッション（依頼の商品のセッション）である．
+    """
+    sessions = group(conn, session_id)
     order = assign(conn, session_id, limit=limit)
-    done = _answered(conn, session_id)
-    by_id = {r["id"]: r for r in final_requests(conn, session["experiment_id"], session["slot_ord"])}
+    done: set[str] = set()
+    by_id: dict[str, dict[str, Any]] = {}
+    for s in sessions:
+        done |= _answered(conn, s["id"])
+        for r in final_requests(conn, s["experiment_id"], s["slot_ord"]):
+            by_id[r["id"]] = {**r, "answer_session_id": s["id"]}
     return [by_id[i] for i in order if i not in done and i in by_id]
 
 
 def answer_step(conn: sqlite3.Connection, session_id: str) -> str:
     session = get_answer_session(conn, session_id)
-    if session["ended_at"]:
+    if all(s["ended_at"] for s in group(conn, session_id)):
         return "done"
     if not session["conditions"] and asks_conditions(conn, session):
         return "conditions"
@@ -387,7 +457,12 @@ def _pieces(text: str, targets: list[tuple[int, int]], contexts: list[tuple[int,
 
 
 def request_view(conn: sqlite3.Connection, request: dict[str, Any], session: sqlite3.Row) -> dict[str, Any]:
-    """依頼を示す画面の内容．方式は示さない."""
+    """依頼を示す画面の内容．方式は示さない.
+
+    質問の起点（start）によって示すものを変える（D4，修士論文8.3.5）．記述箇所を起点にした質問（passage）は
+    レビューを示して対象の記述を強調し，商品属性を起点にした質問（attribute）はその商品属性の名前を示す．
+    起点のない質問（自由記述の方式の質問など．none）は質問だけを示す．
+    """
     trial_session = trial.get_session(conn, request["session_id"])
     view = trial.page(conn, trial_session, request["phase"])
     record = request["record"]
@@ -404,23 +479,50 @@ def request_view(conn: sqlite3.Connection, request: dict[str, Any], session: sql
                     review = r
                     start = r["text"].find(s["text"])
                     pieces = _pieces(r["text"], [(start, start + len(s["text"]))] if start >= 0 else [], [])
+    attribute = str((record.get("detail") or {}).get("topic") or "")
+    if attribute in (trial.OTHER_TOPIC, trial.OTHER_TOPIC_LEGACY):
+        attribute = ""
+    start_kind = "passage" if pieces else ("attribute" if attribute else "none")
     return {
         "request": request,
         "text": request["text"],
         "options": request["options"],
         "pieces": pieces,
+        "start": start_kind,
+        "attribute": attribute if start_kind == "attribute" else "",
         "rating": review["rating"] if review else None,
         "product": view["material"]["name"],
     }
 
 
+def _assigned_session(conn: sqlite3.Connection, session_id: str, request_id: str) -> str:
+    """まとまりの中で，その依頼を割り付けたセッション．見つからなければ渡されたセッション."""
+    for s in group(conn, session_id):
+        if conn.execute(
+            "SELECT 1 FROM answer_assignment WHERE session_id = ? AND request_id = ?", (s["id"], request_id)
+        ).fetchone():
+            return s["id"]
+    return session_id
+
+
 def mark_shown(conn: sqlite3.Connection, session_id: str, request_id: str) -> None:
+    """質問を初めて示した時刻を，その質問の商品のセッションに残す．回答時間の起点になる."""
+    session_id = _assigned_session(conn, session_id, request_id)
     seen = conn.execute(
         "SELECT 1 FROM answer_event WHERE session_id = ? AND name = 'request_shown' AND payload = ?",
         (session_id, db.jdump({"request_id": request_id})),
     ).fetchone()
     if not seen:
         _log(conn, session_id, "request_shown", {"request_id": request_id})
+
+
+def _target(conn: sqlite3.Connection, session_id: str, request_id: str) -> dict[str, Any]:
+    if answer_step(conn, session_id) != "task":
+        raise TrialError("いまはこの操作はできない")
+    target = next((r for r in queue(conn, session_id) if r["id"] == request_id), None)
+    if target is None:
+        raise TrialError("答える依頼が見つからない")
+    return target
 
 
 def save_answer(
@@ -434,12 +536,9 @@ def save_answer(
     text: str = "",
     conditions: dict[str, str] | None = None,
 ) -> None:
-    session = get_answer_session(conn, session_id)
-    if answer_step(conn, session_id) != "task":
-        raise TrialError("いまはこの操作はできない")
-    target = next((r for r in queue(conn, session_id) if r["id"] == request_id), None)
-    if target is None:
-        raise TrialError("答える依頼が見つからない")
+    """回答した（gate = can）か，回答できない（gate = unknown）を保存する．回答しないは decline で保存する."""
+    target = _target(conn, session_id, request_id)
+    session = get_answer_session(conn, target["answer_session_id"])
     if gate not in GATES:
         raise TrialError("答えられるかを選んでください")
     choice, number, text = choice.strip(), number.strip(), text.strip()
@@ -460,7 +559,7 @@ def save_answer(
             "answer",
             {
                 "id": random_id("ans"),
-                "session_id": session_id,
+                "session_id": session["id"],
                 "request_id": request_id,
                 "gate": gate,
                 "choice": choice if gate == "can" else "",
@@ -472,10 +571,31 @@ def save_answer(
         )
 
 
+def decline(conn: sqlite3.Connection, session_id: str, request_id: str) -> None:
+    """「回答しない」を保存する．回答できない（gate = unknown）とも，回収されなかったものとも区別する（D73）."""
+    target = _target(conn, session_id, request_id)
+    with db.transaction(conn):
+        db.insert(
+            conn,
+            "answer_decline",
+            {
+                "id": random_id("adc"),
+                "session_id": target["answer_session_id"],
+                "request_id": request_id,
+                "created_at": db.now(),
+            },
+        )
+
+
 def brief_done(conn: sqlite3.Connection, session_id: str) -> bool:
-    """作業の前の指示を読み終えたか．指示を読む時間を回答の時間に混ぜないため，出来事で残す."""
+    """作業の前の指示を読み終えたか．指示を読む時間を回答の時間に混ぜないため，出来事で残す.
+
+    同じ参加のまとまりでは，どれかのセッションで読み終えていれば，読み終えたとする．
+    """
+    ids = [s["id"] for s in group(conn, session_id)]
+    marks = ", ".join("?" for _ in ids)
     return conn.execute(
-        "SELECT 1 FROM answer_event WHERE session_id = ? AND name = 'brief_done' LIMIT 1", (session_id,)
+        f"SELECT 1 FROM answer_event WHERE session_id IN ({marks}) AND name = 'brief_done' LIMIT 1", ids
     ).fetchone() is not None
 
 
@@ -491,8 +611,18 @@ def complete_brief(conn: sqlite3.Connection, session_id: str) -> None:
         _log(conn, session_id, "brief_done")
 
 
+def skip(conn: sqlite3.Connection, session_id: str, reason: str) -> None:
+    """割り付けられる質問がないときに，回答の部分を飛ばして終える．理由を出来事で残す."""
+    for s in group(conn, session_id):
+        if not s["ended_at"]:
+            _log(conn, s["id"], "skipped", {"reason": reason})
+    finish(conn, session_id)
+
+
 def finish(conn: sqlite3.Connection, session_id: str) -> None:
-    conn.execute("UPDATE answer_session SET ended_at = ? WHERE id = ? AND ended_at IS NULL", (db.now(), session_id))
+    """セッションを終える．同じ参加のまとまりは，まとめて終える."""
+    for s in group(conn, session_id):
+        conn.execute("UPDATE answer_session SET ended_at = ? WHERE id = ? AND ended_at IS NULL", (db.now(), s["id"]))
 
 
 # --- 書き出し --------------------------------------------------------------
@@ -528,28 +658,56 @@ def request_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str,
     return out
 
 
+ANSWER_COLUMNS = [
+    "answer_id", "answer_session_id", "participation_id", "study_order", "request_id", "method", "request_text",
+    "asked_cases", "outcome", "gate", "choice", "number", "text", "owner_conditions", "seconds",
+]
+"""answer_rows の列．outcome は answered（回答した），cannot_answer（回答できない），declined（回答しない）."""
+
+
+def outcome_of(gate: str) -> str:
+    return "answered" if gate == "can" else "cannot_answer"
+
+
 def answer_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
-    """回答1件ごとの行．採点（回答が指定要求を満たすか）と，答えやすさの集計に使う."""
+    """質問の結果1件ごとの行．採点（回答が指定要求を満たすか）と，答えやすさと回答時間の集計に使う.
+
+    回答した，回答できない，回答しないを outcome で区別する．回答しないの行は answer_id を空にする（採点しない）．
+    seconds は，どの結果も，質問を示した時刻から結果を保存した時刻まで．study_order は研究1と研究2の順
+    （単独の招待では空）．
+    """
     requests = {r["request_id"]: r for r in request_rows(conn, experiment_id)}
     out = []
-    for s in conn.execute("SELECT * FROM answer_session WHERE experiment_id = ? ORDER BY started_at", (experiment_id,)):
+    for s in conn.execute(
+        "SELECT s.*, p.study_order FROM answer_session s LEFT JOIN participation p ON p.id = s.participation_id "
+        "WHERE s.experiment_id = ? ORDER BY s.started_at, s.slot_ord",
+        (experiment_id,),
+    ):
         shown = {}
         for e in conn.execute(
             "SELECT payload, created_at FROM answer_event WHERE session_id = ? AND name = 'request_shown' ORDER BY rowid",
             (s["id"],),
         ):
             shown.setdefault(db.jload(e["payload"], {}).get("request_id"), e["created_at"])
-        for a in conn.execute("SELECT * FROM answer WHERE session_id = ? ORDER BY rowid", (s["id"],)):
+        results = [dict(a) for a in conn.execute("SELECT * FROM answer WHERE session_id = ? ORDER BY rowid", (s["id"],))]
+        results += [
+            {**dict(d), "id": "", "gate": "", "choice": "", "number": "", "text": "", "conditions": "{}", "declined": True}
+            for d in conn.execute("SELECT * FROM answer_decline WHERE session_id = ? ORDER BY rowid", (s["id"],))
+        ]
+        for a in sorted(results, key=lambda r: r["created_at"]):
             req = requests.get(a["request_id"], {})
             own = db.jload(a["conditions"], {})
             out.append(
                 {
                     "answer_id": a["id"],
                     "answer_session_id": s["id"],
+                    "participation_id": s["participation_id"],
+                    "study_order": s["study_order"] or "",
                     "request_id": a["request_id"],
                     "method": req.get("method", ""),
                     "request_text": req.get("text", ""),
                     "asked_cases": req.get("cases", ""),
+                    "outcome": "declined" if a.get("declined") else outcome_of(a["gate"]),
                     "gate": a["gate"],
                     "choice": a["choice"],
                     "number": a["number"],

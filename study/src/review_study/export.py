@@ -63,8 +63,11 @@ TABLES = (
     "answer_assignment",
     "answer",
     "answer_event",
+    "answer_decline",
     "answer_frame",
     "score",
+    "participation_invite",
+    "participation",
     "owner_plan",
     "owner_invite",
     "owner_session",
@@ -128,6 +131,20 @@ DICTIONARY = {
         "使用経験者の参加者の記録（本人の回答）．posted_review=レビューの投稿経験（yes/no），"
         "usage_period（lt_1m，1m_6m，6m_1y，1y_3y，ge_3y），usage_frequency（daily，weekly_some，weekly，monthly，rarely）．"
         "セッションごとに最後の行を使う"
+    ),
+    "participation_invite": (
+        "使用経験者の1回の参加の招待．一つのコードで，研究1の記述への回答（商品ごと）と研究2の質問への回答を続けて行う．"
+        "study_order=owner_first は研究1が先，answer_first は研究2が先（同じ研究2の計画の招待の中で半数ずつ）．"
+        "parts は商品ごとの owner_experiment_id，slot_ord，owner_invite_id，answer_invite_id（子の招待のコードは配らない）"
+    ),
+    "participation": "1回の参加．owner_session と answer_session の participation_id がこの id を指す．ended_at は全部を終えた時刻",
+    "owner_session.participation_id": "研究1と研究2をまとめた参加の id．空は単独の招待（版15まで）",
+    "answer_session.participation_id": "研究1と研究2をまとめた参加の id．空は単独の招待（版15まで）．同じ参加の商品ごとのセッションに，質問を合わせて割り付ける",
+    "answer.gate": "can=回答した，unknown=回答できない（経験していない・分からない），differs=自分の使い方は違う（以前の画面だけ）",
+    "answer_decline": "使用経験者が「回答しない」を選んだ質問．回答できない（answer.gate=unknown）と，回収されなかったもの（行がない）と区別する",
+    "answer_event.name": (
+        "request_shown（質問を示した時刻．回答・回答できない・回答しないの時間の起点），assigned（割り付けた質問），"
+        "skipped（割り付けられる質問がなく，研究2の部分を飛ばした），brief_shown，brief_done"
     ),
     "recruitment_close": "受付の締め切り．role（buyer，answer，owner，judge）ごとに一行．締め切り後は招待とセッションを作らない（D54）",
     "request.inference": "template / model / fallback:理由（規則の候補に切り替えた）/ failed:理由（候補なしで残した）",

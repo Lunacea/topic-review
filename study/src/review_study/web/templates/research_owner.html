@@ -54,7 +54,10 @@
         <div><label for="owner-route">募集の経路{{ need() }}</label><input id="owner-route" name="route" type="text" maxlength="100" required placeholder="例：大学の掲示"></div>
         <div><label for="owner-relation">筆者との関係{{ need() }}</label><select id="owner-relation" name="relation" required><option value="">選んでください</option>{% for value, label in relations.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
         <div><label for="owner-label">メモ{{ need("opt") }}</label><input id="owner-label" name="label" type="text"></div>
+        <div><label for="owner-answer">研究2の計画{{ need("opt") }}</label><select id="owner-answer" name="answer_experiment">{% for p in answer_plans %}<option value="{{ p.id }}">{{ p.name }}（{% for key, label in order_labels.items() %}{{ label }} {{ p.counts[key] }}件{% if not loop.last %}，{% endif %}{% endfor %}）</option>{% endfor %}<option value="">研究1だけ（研究2の質問には答えない）</option></select></div>
+        <div><label for="owner-other">もう一方の商品の研究1の計画{{ need("opt") }}</label><select id="owner-other" name="other_owner"><option value="">この商品だけ</option>{% for p in other_owner_plans %}<option value="{{ p.id }}"{% if loop.first %} selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></div>
       </div>
+      <p class="r-help">研究2の計画を選ぶと，一つの招待コード（入口は <code>/u</code>）で，参加者の記録を一度だけ回答し，研究1の記述への回答と研究2の質問への回答を続けて行います．研究1と研究2の順は，研究2の計画ごとに半数ずつになるよう招待の作成時に決めて記録します．研究2の質問は，両商品の合計で計画の上限まで割り付けます．</p>
       <button type="submit">招待を作成する</button>
     </form>
     {% endif %}
@@ -76,8 +79,8 @@
     <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}課題時間，参加者の記録，使用確認<span class="r-count">{{ sessions|length }}件</span></summary>
       <p class="r-help">時間はレビューを初めて表示してから確定するまでで，読解を含みます．使用確認の回答は研究者が読んで確認します．<a href="/research/owner/{{ eid }}/sessions.csv">{{ icon("download") }}セッションの表</a></p>
       <div class="table-wrap"><table>
-      <thead><tr><th scope="col">セッション</th>{% if legacy %}<th scope="col">群</th>{% endif %}<th scope="col">状態</th><th scope="col" class="num">反応数</th><th scope="col" class="num">課題時間（秒）</th><th scope="col">募集の経路</th><th scope="col">筆者との関係</th><th scope="col">投稿経験</th><th scope="col">使用期間</th><th scope="col">使用頻度</th><th scope="col">使用確認の回答</th></tr></thead>
-      <tbody>{% for s in sessions %}<tr><td>{{ s.session_id }}</td>{% if legacy %}<td>{{ s.group or '未割付' }}</td>{% endif %}<td>{% if s.finished %}<span class="r-state done">{{ icon("check") }}完了</span>{% else %}<span class="r-state now">実施中</span>{% endif %}</td><td class="num">{{ s.reactions }}</td><td class="num">{{ num(s.task_sec, 1) }}</td><td>{{ s.route or "—" }}</td><td>{{ relations.get(s.relation, "—") }}</td>{% for key, (_, options) in profile_questions.items() %}<td>{{ options.get(s[key], "—") }}</td>{% endfor %}<td>{% for key, a in s.usage_answers.items() %}<p>{{ key }}：{{ a }}</p>{% endfor %}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">セッション</th><th scope="col">研究1と研究2の順</th>{% if legacy %}<th scope="col">群</th>{% endif %}<th scope="col">状態</th><th scope="col" class="num">反応数</th><th scope="col" class="num">課題時間（秒）</th><th scope="col">募集の経路</th><th scope="col">筆者との関係</th><th scope="col">投稿経験</th><th scope="col">使用期間</th><th scope="col">使用頻度</th><th scope="col">使用確認の回答</th></tr></thead>
+      <tbody>{% for s in sessions %}<tr><td>{{ s.session_id }}</td><td>{{ order_labels.get(s.study_order, "研究1だけ") }}</td>{% if legacy %}<td>{{ s.group or '未割付' }}</td>{% endif %}<td>{% if s.finished %}<span class="r-state done">{{ icon("check") }}完了</span>{% else %}<span class="r-state now">実施中</span>{% endif %}</td><td class="num">{{ s.reactions }}</td><td class="num">{{ num(s.task_sec, 1) }}</td><td>{{ s.route or "—" }}</td><td>{{ relations.get(s.relation, "—") }}</td>{% for key, (_, options) in profile_questions.items() %}<td>{{ options.get(s[key], "—") }}</td>{% endfor %}<td>{% for key, a in s.usage_answers.items() %}<p>{{ key }}：{{ a }}</p>{% endfor %}</td></tr>{% endfor %}</tbody>
       </table></div>
     </details>
   </div>

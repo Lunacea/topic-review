@@ -1298,12 +1298,13 @@ def owner_session_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dic
     """反応0件・未完了者も含むセッションごとの時間，参加者の記録，使用確認の回答.
 
     募集の経路と筆者との関係は招待から，投稿経験と使用期間・使用頻度は本人の回答から取る（D69）．
+    研究2の回答とまとめた参加（participation.py）では，参加の id と研究1・研究2の順（study_order）も持つ．
     """
     owner_plan(conn, experiment_id)
     rows = []
     for s in conn.execute(
-        "SELECT s.*, i.route, i.relation FROM owner_session s JOIN owner_invite i ON i.id = s.invite_id "
-        "WHERE s.experiment_id = ? ORDER BY s.rowid",
+        "SELECT s.*, i.route, i.relation, p.study_order FROM owner_session s JOIN owner_invite i ON i.id = s.invite_id "
+        "LEFT JOIN participation p ON p.id = s.participation_id WHERE s.experiment_id = ? ORDER BY s.rowid",
         (experiment_id,),
     ):
         profile = owner_profile(conn, s["id"]) or {}
@@ -1312,6 +1313,7 @@ def owner_session_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dic
              "finished": bool(s["ended_at"]), "task_sec": owner_time(conn, s["id"]),
              "reactions": len(answered_spans(conn, s)),
              "route": s["route"], "relation": s["relation"],
+             "participation_id": s["participation_id"], "study_order": s["study_order"] or "",
              **{key: profile.get(key, "") for key in PROFILE_QUESTIONS},
              "usage_answers": usage_answers(conn, s["id"])}
         )

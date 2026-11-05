@@ -335,19 +335,23 @@ def test_an_owner_answers_through_the_answer_pages(settings, conn, plan):
     page = client.post("/a", data={"code": "demo-answer"}).text
     assert "ふだんの使い方" in page
     page = client.post("/a/conditions", data={"scene": "寝室（大人）", "usage": "音を大きめにしている", "period": "1年以上"}).text
-    assert "この画面ですること" in page and "この質問に答えられますか" not in page  # 作業の前に指示を示す
+    assert "この画面ですること" in page and 'id="outcome-answer"' not in page  # 作業の前に指示を示す
     page = client.post("/a/brief").text
-    assert "この質問に答えられますか" in page and "残り 3 件" in page
-    for _ in range(3):
-        session_id = client.cookies.get("asid")
+    assert 'id="outcome-answer"' in page and "残り 3 件" in page
+    assert "回答できない" in page and "回答しない" in page  # 回答と別に，回答できない・回答しないを選べる
+    session_id = client.cookies.get("asid")
+    outcomes = ["answer", "cannot", "decline"]
+    for outcome in outcomes:
         current = answer.queue(conn, session_id)[0]
-        data = {"request_id": current["id"], "gate": "can"}
-        data |= {"choice": current["options"][0]} if current["options"] else {"text": "分かりません"}
+        data = {"request_id": current["id"], "outcome": outcome}
+        if outcome == "answer":
+            data |= {"choice": current["options"][0]} if current["options"] else {"text": "分かりません"}
         page = client.post("/a/answer", data=data).text
     assert "質問は以上です" in page
     assert "入力は以上です" in client.post("/a/finish").text
     csv_text = TestClient(create_app(settings)).get(f"/research/experiments/{plan['experiment']['id']}/answers.csv").text
     assert "gate" in csv_text and "role" in csv_text
+    assert {"answered", "cannot_answer", "declined"} <= set(csv_text.replace("\n", ",").split(","))
 
 
 # --- 書かれていない事柄の入口 ---------------------------------------------------------

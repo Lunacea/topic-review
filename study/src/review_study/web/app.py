@@ -15,7 +15,9 @@
 関心），事後の書き出し，振り返り，属性の順に進む．保存する操作は，いまの段階と方式に
 合っているかをサーバ側で確かめる．
 
-`/o` は研究1の使用経験者，`/j` は第二段階の購入検討者が使う．
+`/u` は使用経験者の1回の参加（研究1の記述への回答と研究2の質問への回答をまとめたもの）の入口である．
+参加者の記録を一度だけ尋ね，研究1は `/o`，研究2は `/a` の画面を，商品ごとのセッションで続けて使う．
+`/o` と `/a` は以前の単独の招待でも使う．`/j` は研究1の第二段階の購入検討者が使う．
 
 研究者・評価者・採点者の区画は合言葉で閉じる．既定の合言葉（config.DEFAULT_RESEARCH_TOKEN）は
 公開された文書に書かれているので，参加者と同じサーバで動かすなら `STUDY_RESEARCH_TOKEN` で変える．
@@ -51,6 +53,7 @@ from .. import (
     export,
     generate,
     owner,
+    participation,
     reference,
     requests,
     scoring,
@@ -469,6 +472,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "partial": ("情報の一部だけを含む回答", "s-part"),
         "answer_none": ("必要な情報を含まない回答", "s-fail"),
         "unable": ("回答不能", "s-fail"),
+        "declined": ("回答の辞退", "s-fail"),
         "no_question": ("質問なし", "s-fail"),
         "answer_unscored": ("回答の採点待ち", "s-wait"),
         "question_unscored": ("質問の採点待ち", "s-wait"),
@@ -551,6 +555,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "on_failure": "生成できなかったとき",
                 "candidates": "候補の数",
                 "attempts": "生成の試行回数",
+                "answer_max": "使用経験者一人あたりの質問の上限",
             },
             "undecided": {"candidates": "Q07", "attempts": "Q07"},
             "sentiment_labels": trial.SENTIMENT_LABELS_JA,
@@ -1924,7 +1929,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return render(request, "a_task.html", {"gated": True, "item": None, "error": error})
         items = answer.queue(c, session["id"])
         if not items:
-            return render(request, "a_task.html", {"item": None, "error": error})
+            return render(request, "a_task.html", {"item": None, "error": error, "more": bool(session["participation_id"])})
         current = items[0]
         answer.mark_shown(c, session["id"], current["id"])
         # 使用条件を尋ねない計画（参加者内比較）では，条件の欄を出さない．
@@ -1939,7 +1944,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {
                 "item": answer.request_view(c, current, session),
                 "remaining": len(items),
-                "gates": answer.GATES,
+                "show_product": len(answer.group(c, session["id"])) > 1,
+                "cannot_text": answer.CANNOT_ANSWER_TEXT,
+                "decline_text": answer.DECLINE_TEXT,
                 "fields": form["fields"],
                 "options": form["options"],
                 "current": form["current"],
@@ -1959,17 +1966,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         c = conn()
         session = answer_session(request, c)
         form = await request.form()
+        request_id, outcome = str(form.get("request_id", "")), str(form.get("outcome", "answer"))
         try:
-            answer.save_answer(
-                c,
-                session["id"],
-                str(form.get("request_id", "")),
-                gate=str(form.get("gate", "")),
-                choice=str(form.get("choice", "")),
-                number=str(form.get("number", "")),
-                text=str(form.get("text", "")),
-                conditions={k: str(form.get(k, "")) for k in targets.OWNER_FIELDS},
-            )
+            if outcome == "decline":
+                answer.decline(c, session["id"], request_id)
+            else:
+                answer.save_answer(
+                    c,
+                    session["id"],
+                    request_id,
+                    gate="unknown" if outcome == "cannot" else "can",
+                    choice=str(form.get("choice", "")) if outcome != "cannot" else "",
+                    number=str(form.get("number", "")) if outcome != "cannot" else "",
+                    text=str(form.get("text", "")) if outcome != "cannot" else "",
+                    conditions={k: str(form.get(k, "")) for k in targets.OWNER_FIELDS},
+                )
         except trial.TrialError as exc:
             return fail("/a/task", exc)
         return redirect("/a/task")
@@ -1983,6 +1994,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/a/done", response_class=HTMLResponse)
     def a_done(request: Request):
+        c = conn()
+        session_id = request.cookies.get("asid")
+        row = c.execute("SELECT participation_id FROM answer_session WHERE id = ?", (session_id or "",)).fetchone()
+        if row is not None and row["participation_id"]:
+            return redirect("/u/next")  # まとめた参加では，次の部分へ進む
         return render(request, "p_done.html", {})
 
     @app.get("/research/experiments/{experiment_id}/requests.csv")
@@ -2022,11 +2038,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/research/experiments/{experiment_id}/answers.csv")
     def research_answers_csv(request: Request, experiment_id: str):
         guard(request)
-        columns = [
-            "answer_id", "answer_session_id", "request_id", "method", "request_text", "asked_cases",
-            "gate", "choice", "number", "text", "owner_conditions", "seconds",
-        ]
-        return csv_response(columns, answer.answer_rows(conn(), experiment_id), "answers.csv")
+        return csv_response(answer.ANSWER_COLUMNS, answer.answer_rows(conn(), experiment_id), "answers.csv")
 
     # --- 研究1：使用経験者（第一段階） ------------------------------------------------
 
@@ -2255,6 +2267,81 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/o/done", response_class=HTMLResponse)
     def o_done(request: Request):
+        c = conn()
+        session_id = request.cookies.get("osid")
+        row = c.execute("SELECT participation_id FROM owner_session WHERE id = ?", (session_id or "",)).fetchone()
+        if row is not None and row["participation_id"]:
+            return redirect("/u/next")  # まとめた参加では，次の商品か次の部分へ進む
+        return render(request, "p_done.html", {})
+
+    # --- 使用経験者の1回の参加（研究1と研究2の回答をまとめたもの） ------------------------------
+
+    def participation_of(request: Request, c: sqlite3.Connection) -> sqlite3.Row:
+        participation_id = request.cookies.get("usid")
+        if not participation_id:
+            raise HTTPException(403, "招待コードで始めてください")
+        try:
+            return participation.get(c, participation_id)
+        except trial.TrialError as exc:
+            raise HTTPException(403, str(exc)) from exc
+
+    @app.get("/u", response_class=HTMLResponse)
+    def u_start(request: Request, error: str = ""):
+        return render(request, "p_start.html", {"error": error, "action": "/u", "lead": "使用経験についての調査"})
+
+    @app.post("/u")
+    def u_start_post(code: str = Form(...)):
+        c = conn()
+        try:
+            started = participation.start(c, code)
+        except trial.TrialError as exc:
+            return fail("/u", exc)
+        response = redirect("/u/next")
+        response.set_cookie("usid", started["id"], httponly=True, samesite="lax")
+        return response
+
+    @app.get("/u/next")
+    def u_next(request: Request):
+        """いまの段階の画面へ送る．研究1と研究2の画面は，商品ごとのセッションを Cookie に入れて使う."""
+        c = conn()
+        current = participation.step(c, participation_of(request, c)["id"])
+        if current["step"] == "profile":
+            return redirect("/u/profile")
+        if current["step"] == "owner":
+            response = owner_goto(c, current["session_id"])
+            response.set_cookie("osid", current["session_id"], httponly=True, samesite="lax")
+            return response
+        if current["step"] == "answer":
+            response = answer_goto(c, current["session_id"])
+            response.set_cookie("asid", current["session_id"], httponly=True, samesite="lax")
+            return response
+        return redirect("/u/done")
+
+    def u_profile_page(request: Request, c: sqlite3.Connection, pid: str, values: dict[str, str], error: str = "") -> HTMLResponse:
+        form = participation.profile_form(c, pid)
+        return render(request, "u_profile.html", {**form, "values": values, "error": error})
+
+    @app.get("/u/profile", response_class=HTMLResponse)
+    def u_profile(request: Request, error: str = ""):
+        c = conn()
+        pid = participation_of(request, c)["id"]
+        if participation.step(c, pid)["step"] != "profile":
+            return redirect("/u/next")
+        return u_profile_page(request, c, pid, {}, error)
+
+    @app.post("/u/profile")
+    async def u_profile_post(request: Request):
+        c = conn()
+        pid = participation_of(request, c)["id"]
+        values = {k: str(v) for k, v in (await request.form()).items()}
+        try:
+            participation.save_profile(c, pid, values)
+        except trial.TrialError as exc:
+            return u_profile_page(request, c, pid, values, str(exc))
+        return redirect("/u/next")
+
+    @app.get("/u/done", response_class=HTMLResponse)
+    def u_done(request: Request):
         return render(request, "p_done.html", {})
 
     # --- 研究1：購入検討者による当てはまりの判断（第二段階） ------------------------------------
@@ -2406,16 +2493,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "criteria": owner.CRITERIA,
                 "relations": owner.INVITE_RELATIONS,
                 "profile_questions": owner.PROFILE_QUESTIONS,
+                **combined_options(c, plan),
                 "judges": [j for j in owner.judge_experiments(c) if j["owner_experiment_id"] == experiment_id],
                 "error": error,
                 "done": done,
             },
         )
 
+    def combined_options(c: sqlite3.Connection, plan: dict[str, Any]) -> dict[str, Any]:
+        """研究1と研究2をまとめた招待で選べる，研究2の計画（参加者内比較でこの商品を含む）と，もう一方の商品の研究1の計画."""
+        answer_plans = []
+        for e in trial.trial_experiments(c):
+            p = trial.plan(c, e["id"])
+            if p["ui"]["design"] == "within" and plan["material_id"] in {s["material_id"] for s in p["slots"]}:
+                answer_plans.append({"id": e["id"], "name": e["name"], "counts": participation.invite_counts(c, e["id"])})
+        other_plans = [
+            {"id": e["id"], "name": e["name"]}
+            for e in owner.owner_experiments(c)
+            if e["material_id"] != plan["material_id"] and not owner.owner_plan(c, e["id"])["conditions"]
+        ]
+        return {"answer_plans": answer_plans, "other_owner_plans": other_plans, "order_labels": participation.ORDER_LABELS_JA}
+
     @app.post("/research/owner/{experiment_id}/invites", response_class=HTMLResponse)
     def research_owner_invites(
         request: Request, experiment_id: str, count: str = Form(default="1"), label: str = Form(default=""),
         route: str = Form(default=""), relation: str = Form(default=""),
+        answer_experiment: str = Form(default=""), other_owner: str = Form(default=""),
     ):
         guard(request)
         c = conn()
@@ -2423,20 +2526,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             n = _count(count)
             if not route.strip() or relation not in owner.INVITE_RELATIONS:
                 raise trial.TrialError("募集の経路と，筆者との関係の有無を記入してください")
-            codes = [
-                owner.create_owner_invite(c, experiment_id, label=label.strip(), route=route, relation=relation)
-                for _ in range(n)
-            ]
+            if answer_experiment:
+                # 研究1と研究2の回答をまとめた参加（B1）．研究1と研究2の順は半数ずつになるよう決める．
+                created = participation.create_invites(
+                    c, answer_experiment, [experiment_id, other_owner], n,
+                    label=label.strip(), route=route, relation=relation,
+                )
+            else:
+                created = [
+                    {"code": owner.create_owner_invite(c, experiment_id, label=label.strip(), route=route, relation=relation),
+                     "study_order": ""}
+                    for _ in range(n)
+                ]
         except trial.TrialError as exc:
             return back(f"/research/owner/{experiment_id}", error=str(exc), anchor="invite")
         plan = owner.owner_plan(c, experiment_id)
-        rows = [{"番号": f"{k}", "招待コード": code, "募集の経路": route.strip(),
+        rows = [{"番号": f"{k}", "招待コード": item["code"],
+                 "入口": "/u" if answer_experiment else "/o",
+                 "順": participation.ORDER_LABELS_JA.get(item["study_order"], "研究1だけ"),
+                 "募集の経路": route.strip(),
                  "筆者との関係": owner.INVITE_RELATIONS[relation], "メモ": label.strip() or "—"}
-                for k, code in enumerate(codes, 1)]
+                for k, item in enumerate(created, 1)]
         return render(request, "research_invites.html",
                       {"title": "使用経験者の招待", "back": f"/research/owner/{experiment_id}#invite",
                        "name": plan["name"], "rows": rows,
-                       "lead": "商品の使用経験者に配布してください．"})
+                       "lead": "商品の使用経験者に配布してください．入口が /u の招待では，参加者の記録を一度だけ回答し，"
+                               "研究1の記述への回答と研究2の質問への回答を，表の順で続けて行います．"
+                       if answer_experiment else "商品の使用経験者に配布してください．"})
 
     @app.post("/research/owner/{experiment_id}/close")
     def research_owner_close(
@@ -2469,8 +2585,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = [{**r, "usage_answers": db.jdump(r["usage_answers"])}
                 for r in owner.owner_session_rows(conn(), experiment_id)]
         return csv_response(
-            ["session_id", "method", "group", "stratum", "finished", "task_sec", "reactions",
-             "route", "relation", *owner.PROFILE_QUESTIONS, "usage_answers"],
+            ["session_id", "participation_id", "study_order", "method", "group", "stratum", "finished", "task_sec",
+             "reactions", "route", "relation", *owner.PROFILE_QUESTIONS, "usage_answers"],
             rows, "owner-sessions.csv",
         )
 

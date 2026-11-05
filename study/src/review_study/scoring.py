@@ -293,6 +293,7 @@ FRAME_STATUS_JA = {
     "partial": "不成功：一部だけの回答",
     "answer_none": "不成功：必須情報を含まない回答",
     "unable": "不成功：回答不能（経験していない・使い方が違う）",
+    "declined": "不成功：回答の辞退（「回答しない」を選んだ）",
     "no_question": "不成功：一致する質問なし（生成失敗・無関係の質問を含む）",
     "not_assigned": "欠測：回答者への割り付け漏れ",
     "not_collected": "欠測：回収漏れ（割り付け後に未回答で終了）",
@@ -302,7 +303,7 @@ FRAME_STATUS_JA = {
     "incomplete": "対象外：購入検討者がその相を確定していない",
     "not_started": "対象外：招待が使われていない",
 }
-FRAME_SUCCESS = {"success": 1, "partial": 0, "answer_none": 0, "unable": 0, "no_question": 0}
+FRAME_SUCCESS = {"success": 1, "partial": 0, "answer_none": 0, "unable": 0, "declined": 0, "no_question": 0}
 FRAME_MISSING = ("not_assigned", "not_collected")
 
 
@@ -425,6 +426,9 @@ def frame_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
             answered = conn.execute(
                 "SELECT * FROM answer WHERE request_id = ? ORDER BY rowid LIMIT 1", (link["request_id"],)
             ).fetchone()
+            declined = conn.execute(
+                "SELECT * FROM answer_decline WHERE request_id = ? ORDER BY rowid LIMIT 1", (link["request_id"],)
+            ).fetchone()
             if answered is not None:
                 row |= {
                     "owner_session_id": answered["session_id"],
@@ -440,6 +444,9 @@ def frame_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
                     level = (answers.get((answered["id"], need["id"])) or {}).get("level")
                     row["answer_level"] = level or ""
                     status = {"match": "success", "partial": "partial", "none": "answer_none"}.get(level or "", "answer_unscored")
+            elif declined is not None:
+                status = "declined"
+                row["owner_session_id"] = declined["session_id"]
             elif not assigned:
                 status = "not_assigned"
             elif all(a["ended_at"] for a in assigned):
