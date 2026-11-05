@@ -10,7 +10,7 @@
 <header class="r-page-head">
   <div>
     <h1>{{ plan.experiment.name }}</h1>
-    <p class="r-meta">研究2<span>{{ "二群の参加者内比較" if within else "参加者間（旧設計）" }}</span><span>時間の目安 {{ plan.settings.time_limit_minutes }}分</span><span>商品 {{ plan.slots|length }}件</span></p>
+    <p class="r-meta">研究2<span>{{ "参加者内比較" if within else "参加者間（旧設計）" }}</span><span>時間の目安 {{ plan.settings.time_limit_minutes }}分</span><span>商品 {{ plan.slots|length }}件</span></p>
   </div>
   <div class="r-head-side">
     <span class="r-status {{ 'done' if status == '完了' else ('half' if '締め切り済み' in status else 'open') }}">{% if status == '完了' %}{{ icon("check") }}{% elif '締め切り済み' in status %}{{ icon("lock") }}{% endif %}{{ status }}</span>
@@ -81,11 +81,9 @@
     {% if closed.buyer %}<p class="r-closed">{{ icon("lock") }}受付を締め切ったため，招待は作成できません．</p>{% else %}
     <form method="post" action="/research/experiments/{{ eid }}/invites" class="r-form">
       <div class="r-fields">
-        {% if within %}<div><label for="group">群{{ need() }}</label>
-        <select id="group" name="group" required>{% for key, label in group_labels.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></div>{% endif %}
         <div><label for="blocks">まとまりの数{{ need() }}</label>
         <input id="blocks" name="blocks" type="number" min="1" max="200" value="1" required class="r-num-input">
-        <p class="r-help">1まとまり = {{ "4件（条件の順2通り × 商品の順2通り）" if within else (plan.arms|selectattr("enabled")|list|length * 2)|string + "件（方式 × 商品の順2通り）" }}</p></div>
+        <p class="r-help">1まとまり = {{ "4件（方式の順2通り × 商品の順2通り）" if within else (plan.arms|selectattr("enabled")|list|length * 2)|string + "件（方式 × 商品の順2通り）" }}</p></div>
         <div><label for="stratum">層{{ need("opt") }}</label>
         <input id="stratum" name="stratum" type="text" placeholder="例：ECサイトの利用が週1回以上"></div>
       </div>
@@ -96,7 +94,7 @@
     <details class="r-fold">
       <summary>{{ icon("chevron-down", "disclosure") }}作成した招待<span class="r-count">{{ invites|length }}件</span></summary>
       <div class="table-wrap"><table>
-      <thead><tr><th scope="col">番号</th>{% if within %}<th scope="col">条件の順</th>{% else %}<th scope="col">方式</th>{% endif %}<th scope="col">前半の商品</th><th scope="col">状態</th></tr></thead>
+      <thead><tr><th scope="col">番号</th>{% if within %}<th scope="col">方式の順</th>{% else %}<th scope="col">方式</th>{% endif %}<th scope="col">前半の商品</th><th scope="col">状態</th></tr></thead>
       <tbody>{% for i in invites %}
       <tr><td>{{ i.label }}</td><td>{% if i.conditions %}{{ i.conditions|fromjson|map("condition_label")|join(" → ") }}{% else %}{{ method_label(i.method) }}{% endif %}</td><td>商品{{ i.first_slot + 1 }}</td>
         <td><span class="r-state {{ {'finished': 'done', 'active': 'now', 'unused': 'todo'}[i.state] }}">{{ {"finished": "完了", "active": "実施中", "unused": "未使用"}[i.state] }}</span></td></tr>
@@ -115,14 +113,14 @@
     <div class="r-grid-2">
     {% for key, t in by_group.items() %}
       <div class="r-card">
-        <h3>{{ group_labels[key] if within else method_label(key) }}</h3>
+        <h3>{{ "提案の方式と自由記述" if within else method_label(key) }}</h3>
         <div class="r-stats">{{ stat("完了", t.finished ~ "人") }}{{ stat("実施中", t.active ~ "人") }}{{ stat("招待", t.invites ~ "件") }}</div>
         {{ stacked(progress_parts(t), "招待の使われ方") }}
         {% if within %}
         <table class="r-orders">
           <caption>順序の均衡（完了 / 招待）</caption>
-          <thead><tr><th scope="col">条件の順</th><th scope="col">商品1が先</th><th scope="col">商品2が先</th></tr></thead>
-          <tbody>{% for row in orders[key]|batch(2) %}<tr><th scope="row">{{ row[0].conditions }}</th>{% for cell in row %}<td class="num"><b>{{ cell.finished }}</b> / {{ cell.invites }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+          <thead><tr><th scope="col">方式の順</th><th scope="col">商品1が先</th><th scope="col">商品2が先</th></tr></thead>
+          <tbody>{% for row in orders|batch(2) %}<tr><th scope="row">{{ row[0].conditions }}</th>{% for cell in row %}<td class="num"><b>{{ cell.finished }}</b> / {{ cell.invites }}</td>{% endfor %}</tr>{% endfor %}</tbody>
         </table>
         {% endif %}
       </div>
@@ -132,9 +130,9 @@
     <details class="r-fold">
       <summary>{{ icon("chevron-down", "disclosure") }}セッション<span class="r-count">{{ sessions|length }}件</span></summary>
       <div class="table-wrap"><table>
-      <thead><tr><th scope="col">招待</th><th scope="col">{{ "群" if within else "方式" }}</th><th scope="col">いまの段階</th><th scope="col">開始（UTC）</th><th scope="col"><span class="sr">シート</span></th></tr></thead>
+      <thead><tr><th scope="col">招待</th><th scope="col">{{ "方式の順" if within else "方式" }}</th><th scope="col">いまの段階</th><th scope="col">開始（UTC）</th><th scope="col"><span class="sr">シート</span></th></tr></thead>
       <tbody>{% for s in sessions %}
-      <tr><td>{{ s.label }}</td><td>{{ group_labels.get(s.grp, s.grp) if within else method_label(s.method) }}</td><td>{% if s.ended_at %}<span class="r-state done">{{ icon("check") }}完了</span>{% else %}{{ step_label(s.step) }}{% endif %}</td><td>{{ when(s.started_at) }}</td><td><a href="/research/sessions/{{ s.id }}">聞き取りのシート</a></td></tr>
+      <tr><td>{{ s.label }}</td><td>{% if within and s.conditions %}{{ s.conditions|fromjson|map("condition_label")|join(" → ") }}{% else %}{{ method_label(s.method) }}{% endif %}</td><td>{% if s.ended_at %}<span class="r-state done">{{ icon("check") }}完了</span>{% else %}{{ step_label(s.step) }}{% endif %}</td><td>{{ when(s.started_at) }}</td><td><a href="/research/sessions/{{ s.id }}">聞き取りのシート</a></td></tr>
       {% endfor %}</tbody>
       </table></div>
     </details>
@@ -186,9 +184,9 @@
       <div class="r-card"><h3>商品{{ s.ord + 1 }}：{{ s.material_name }}</h3>{{ stacked(progress_parts(t), "使用経験者の招待の使われ方") }}</div>
     {% endfor %}
     </div>
-    <h3>回答枠の状態（第一の群）</h3>
+    <h3>回答枠の状態</h3>
     {{ stacked(frame_parts, "回答枠の状態") }}
-    <p class="r-help">分母は，招待を作成した時点で抽出した回答枠です．招待が未使用か，相が未確定の{{ frames_outside }}件は分母に含めません．</p>
+    <p class="r-help">分母は，招待を作成した時点で登録した回答枠（各相の課題の知りたい情報のすべて）です．招待が未使用か，相が未確定の{{ frames_outside }}件は分母に含めません．</p>
   </div>
 </section>
 
@@ -228,7 +226,7 @@
   {{ step_head(steps, "analyze") }}
   <div class="r-step-body">
     <p class="row"><a class="button small" href="/research/experiments/{{ eid }}/analysis">{{ icon("chart-column") }}分析を開く</a>
-    {% if within %}{% for name, label in [("h2", "H2の表"), ("frames", "H3の表"), ("phases", "H4の表")] %}<a class="button secondary small" href="/research/experiments/{{ eid }}/{{ name }}.csv">{{ icon("download") }}{{ label }}</a>{% endfor %}{% endif %}</p>
+    {% if within %}{% for name, label in [("frames", "H3の表"), ("phases", "H4の表")] %}<a class="button secondary small" href="/research/experiments/{{ eid }}/{{ name }}.csv">{{ icon("download") }}{{ label }}</a>{% endfor %}{% endif %}</p>
   </div>
 </section>
 

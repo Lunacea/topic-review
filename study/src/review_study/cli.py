@@ -227,7 +227,6 @@ def cmd_plan_create(args, settings: Settings) -> int:
             "on_failure": args.on_failure,
             "candidates": args.candidates,
             "attempts": args.attempts,
-            "frame_per_kind": args.frame_per_kind,
         },
     )
     _out(trial.plan(conn, experiment_id))
@@ -274,9 +273,7 @@ def cmd_plan_arm(args, settings: Settings) -> int:
 
 def cmd_plan_invites(args, settings: Settings) -> int:
     conn = _conn(settings)
-    created = trial.create_invites(
-        conn, args.experiment, stratum=args.stratum, blocks=args.blocks, group=args.group, seed=args.seed
-    )
+    created = trial.create_invites(conn, args.experiment, stratum=args.stratum, blocks=args.blocks, seed=args.seed)
     _out(
         {
             "invites": created,
@@ -341,14 +338,10 @@ def cmd_owner_posted(args, settings: Settings) -> int:
 
 def cmd_owner_a1(args, settings: Settings) -> int:
     conn = _conn(settings)
-    result = owner.a1_analysis(conn, args.experiment, min_direct=args.min_direct, min_posted=args.min_posted)
-    if args.out:
-        columns = ["mention_id", "mention_key", "topic", "session_id", "observed", "direct_n", "direct_pred",
-                   "posted_n", "posted_pred", "direct_error", "posted_error"]
-        _write_csv(args.out, columns, result["rows"])
+    result = owner.a1_analysis(conn, args.experiment, min_posted=args.min_posted)
     if args.mentions_out:
         _write_csv(args.mentions_out, list(result["mentions"][0]) if result["mentions"] else [], result["mentions"])
-    _out({k: v for k, v in result.items() if k not in ("rows",) and (k != "mentions" or not args.mentions_out)})
+    _out({k: v for k, v in result.items() if k != "mentions" or not args.mentions_out})
     return 0
 
 
@@ -672,15 +665,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--inference", choices=trial.UI_OPTIONS["inference"], default="template",
                    help="依頼の候補を作る方式（実験の環境として報告する）")
     p.add_argument("--design", choices=trial.DESIGNS, default="between",
-                   help="within は二群の参加者内比較（現在の研究2の本実験．D42・D46）．方式は role と free_text になる")
+                   help="within は提案の方式と自由記述の参加者内比較（現在の研究2の本実験．D76）．方式は role と free_text になる")
     p.add_argument("--on-failure", choices=trial.UI_OPTIONS["on_failure"], default="fail",
                    help="モデルが候補を作れなかったとき．fail は失敗として残す（本実験の既定．D49）")
     p.add_argument("--candidates", type=int, default=trial.UI_NUMBERS["candidates"][0],
                    help="候補の数（未確定．Q07で予備調査後に固定）")
     p.add_argument("--attempts", type=int, default=trial.UI_NUMBERS["attempts"][0],
                    help="生成の試行回数（未確定．Q07で予備調査後に固定）")
-    p.add_argument("--frame-per-kind", type=int, default=trial.UI_NUMBERS["frame_per_kind"][0],
-                   help="第一の群で前半・後半それぞれ質問内容の種類ごとに回答を求める数．0は全件（未確定．Q17）")
     p.set_defaults(func=cmd_plan_create)
 
     p = plan_sub.add_parser("show", help="計画を表示する")
@@ -697,14 +688,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--experiment", required=True)
     p.add_argument("--stratum", default="", help="層の名前（例：ECサイトの利用が週1回以上）")
     p.add_argument("--blocks", type=int, default=1)
-    p.add_argument("--group", default="", choices=["", *trial.GROUPS],
-                   help="二群の参加者内比較の計画で，招待を作る群（g1：提案と自由記述，g2：指定箇所の入力とトピックだけの入力）")
-    p.add_argument("--seed", type=int, default=None, help="割り付けの順と回答枠の抽出の乱数の種（記録用）")
+    p.add_argument("--seed", type=int, default=None, help="割り付けの順の乱数の種（記録用）")
     p.set_defaults(func=cmd_plan_invites)
 
-    score_parser = sub.add_parser("score", help="研究2（二群の参加者内比較）の採点表と主要な集計")
+    score_parser = sub.add_parser("score", help="研究2（参加者内比較）の採点表と主要な集計")
     score_sub = score_parser.add_subparsers(dest="score_command", required=True)
-    p = score_sub.add_parser("table", help="採点表（question-sheet，answer-sheet）か集計表（h2，frames，phases）をCSVに書く")
+    p = score_sub.add_parser("table", help="採点表（question-sheet，answer-sheet）か集計表（frames，phases）をCSVに書く")
     p.add_argument("--experiment", required=True)
     p.add_argument("--name", required=True, choices=list(scoring.TABLES))
     p.add_argument("--out", required=True)
@@ -716,7 +705,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--coder", required=True)
     p.add_argument("path")
     p.set_defaults(func=cmd_score_import)
-    p = score_sub.add_parser("summary", help="条件ごとの記述統計と採点者間の一致")
+    p = score_sub.add_parser("summary", help="方式ごとの記述統計と採点者間の一致")
     p.add_argument("--experiment", required=True)
     p.set_defaults(func=cmd_score_summary)
 
@@ -797,11 +786,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--coder", default="", help="採点者（行に coder がなければ使う．協議後は consensus）")
     p.add_argument("path")
     p.set_defaults(func=cmd_owner_posted)
-    p = owner_sub.add_parser("a1", help="A1：直接回答と言及の集計による，除いた一人の予測誤差と対応範囲")
+    p = owner_sub.add_parser("a1", help="A1：記述ごとの直接の回答と言及の判定の件数，情報が得られた記述の数")
     p.add_argument("--experiment", required=True)
-    p.add_argument("--min-direct", type=int, default=owner.A1_MIN_DIRECT)
     p.add_argument("--min-posted", type=int, default=owner.A1_MIN_POSTED, help="未確定（Q16）")
-    p.add_argument("--out", help="使用経験者×記述の行をCSVに書く")
     p.add_argument("--mentions-out", help="記述ごとの行をCSVに書く")
     p.set_defaults(func=cmd_owner_a1)
 

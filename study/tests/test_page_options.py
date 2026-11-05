@@ -163,9 +163,11 @@ def test_the_default_screen_uses_the_accordion_and_hides_existing_statements(dem
     assert trial.normalize_ui({}) == {
         "topic_layout": "accordion", "show_digest": True, "show_existing": False,
         "target_unit": "sentence", "detail_fields": "lack_types", "confirm": True, "inference": "template",
-        "design": "between", "on_failure": "fail", "candidates": 3, "attempts": 1, "frame_per_kind": 0,
+        "design": "between", "on_failure": "fail", "candidates": 3, "attempts": 1,
     }
     assert demo_plan["ui"] == trial.normalize_ui(demo.DEMO_UI)
+    # 回答枠の抽出数は使わない設定：以前の計画に残る値は読むときに捨てる（D84）
+    assert trial.normalize_ui({"frame_per_kind": 2}) == trial.normalize_ui({})
     with pytest.raises(trial.TrialError):
         trial.normalize_ui({"topic_layout": "tabs"})
     with pytest.raises(trial.TrialError):

@@ -1498,8 +1498,6 @@ def judge_summary(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any
 POSTED_LABELS = {"same": "同じ経験", "different": "異なる経験", "undecidable": "判断できない"}
 POSTED_CONSENSUS = "consensus"
 POSTED_CODERS = 2
-A1_MIN_DIRECT = 2
-"""直接回答で予測に使える回答（除いた一人以外の一致・異なる）の最小数．これ未満は照合不能（評価計画で固定）."""
 A1_MIN_POSTED = 1
 """言及の集計で割合を計算するのに要る判定（同じ・異なる）の最小数．未確定（Q16．予備調査後に固定する）."""
 
@@ -1605,24 +1603,21 @@ def a1_analysis(
     conn: sqlite3.Connection,
     experiment_id: str,
     *,
-    min_direct: int = A1_MIN_DIRECT,
     min_posted: int = A1_MIN_POSTED,
 ) -> dict[str, Any]:
-    """A1：除いた一人の使用経験者の一致（1）・異なる（0）を，二つの情報源で予測した誤差を比べる.
+    """A1：記述ごとの，使用経験者の直接の回答と，投稿済みレビューの言及の判定の件数.
 
-    直接回答の予測値は，同じ記述に答えたほかの使用経験者の一致の割合（一人を除く方法）である．
-    言及の集計の予測値は，対象の言及を含むレビュー以外から抽出し，2名の判定がそろった（か協議
-    した）同じ経験の割合である．誤差は差の二乗で，記述ごとに平均する．差は両方の情報源で予測
-    できた共通の記述で比べ，情報源ごとに予測できた記述の数を，計画で固定した全記述の数を分母に
-    して併記する．経験していない・覚えていない回答は分母から外して数を示す．照合を独立した
-    標本数として扱わないため，区間の計算法は予備調査後に固定する（ここでは点推定と行を返す）．
+    直接の回答は一致・異なる・経験していない（覚えていない）の件数を数える．経験していない回答は
+    分母から外して数を示す．言及の集計は，対象の言及を含むレビュー以外から抽出し，2名の判定が
+    そろった（か協議した）同じ経験の割合である．情報源ごとに情報が得られた記述の数を，計画で固定した
+    全記述の数を分母にして示す．一人を除いた照合（予測の誤差）は求めない（D77，D79）．
     """
     plan = owner_plan(conn, experiment_id)
     page = _page_from_snapshot(conn, plan["snapshot_id"])
     if page["target_unit"] != "mention":
         raise TrialError("A1は言及を対象にした計画で行う")
     posted = posted_consolidated(conn, plan["material_id"])
-    reports: dict[str, dict[str, int]] = {m: {} for m in page["mentions"]}
+    reports: dict[str, list[int]] = {m: [] for m in page["mentions"]}
     not_experienced: Counter[str] = Counter()
     sessions = 0
     for s in conn.execute(
@@ -1636,82 +1631,44 @@ def a1_analysis(
             if r["consistency"] == "not_experienced":
                 not_experienced[mention_id] += 1
             else:
-                reports[mention_id][s["id"]] = int(r["consistency"] == "consistent")
-    rows, mention_rows = [], []
+                reports[mention_id].append(int(r["consistency"] == "consistent"))
+    mention_rows = []
     for mention_id, m in page["mentions"].items():
         labels = [p for (mid, _), p in posted.items() if mid == mention_id]
         same = sum(p["label"] == "same" for p in labels)
         different = sum(p["label"] == "different" for p in labels)
         posted_n = same + different
-        posted_share = same / posted_n if posted_n >= min_posted and posted_n else None
         observed = reports[mention_id]
-        errors_direct, errors_posted, errors_common = [], [], []
-        for session_id, y in observed.items():
-            others = [v for sid, v in observed.items() if sid != session_id]
-            direct = sum(others) / len(others) if len(others) >= min_direct else None
-            row = {
-                "mention_id": mention_id,
-                "mention_key": m["key"],
-                "topic": m["topic"],
-                "session_id": session_id,
-                "observed": y,
-                "direct_n": len(others),
-                "direct_pred": direct,
-                "posted_n": posted_n,
-                "posted_pred": posted_share,
-                "direct_error": (y - direct) ** 2 if direct is not None else None,
-                "posted_error": (y - posted_share) ** 2 if posted_share is not None else None,
-            }
-            rows.append(row)
-            if row["direct_error"] is not None:
-                errors_direct.append(row["direct_error"])
-            if row["posted_error"] is not None:
-                errors_posted.append(row["posted_error"])
-            if row["direct_error"] is not None and row["posted_error"] is not None:
-                errors_common.append((row["direct_error"], row["posted_error"]))
         mention_rows.append(
             {
                 "mention_id": mention_id,
                 "mention_key": m["key"],
                 "topic": m["topic"],
                 "reports": len(observed),
+                "consistent": sum(observed),
+                "inconsistent": len(observed) - sum(observed),
                 "not_experienced": not_experienced[mention_id],
-                "direct_available": bool(errors_direct),
+                "direct_available": bool(observed),
                 "posted_same": same,
                 "posted_different": different,
                 "posted_undecidable": sum(p["label"] == "undecidable" for p in labels),
                 "posted_pending": sum(p["label"] is None for p in labels),
-                "posted_share": posted_share,
-                "posted_available": posted_share is not None,
-                "direct_error": statistics.mean(errors_direct) if errors_direct else None,
-                "posted_error": statistics.mean(errors_posted) if errors_posted else None,
-                "common_pairs": len(errors_common),
-                "common_direct_error": statistics.mean(d for d, _ in errors_common) if errors_common else None,
-                "common_posted_error": statistics.mean(p for _, p in errors_common) if errors_common else None,
+                "posted_share": same / posted_n if posted_n >= min_posted and posted_n else None,
+                "posted_available": bool(posted_n) and posted_n >= min_posted,
             }
         )
-    common = [r for r in mention_rows if r["common_pairs"]]
-    diffs = [r["common_posted_error"] - r["common_direct_error"] for r in common]
-    total = len(mention_rows)
     return {
         "experiment_id": experiment_id,
         "material_id": plan["material_id"],
-        "settings": {"min_direct": min_direct, "min_posted": min_posted},
+        "settings": {"min_posted": min_posted},
         "owners": sessions,
-        "mentions_total": total,
+        "mentions_total": len(mention_rows),
         "coverage": {
             "direct": sum(r["direct_available"] for r in mention_rows),
             "posted": sum(r["posted_available"] for r in mention_rows),
-            "both": len(common),
+            "both": sum(r["direct_available"] and r["posted_available"] for r in mention_rows),
             "posted_no_mention": sum(r["posted_same"] + r["posted_different"] + r["posted_undecidable"] == 0 for r in mention_rows),
-        },
-        "error": {
-            "common_mentions": len(common),
-            "direct_mean": statistics.mean(r["common_direct_error"] for r in common) if common else None,
-            "posted_mean": statistics.mean(r["common_posted_error"] for r in common) if common else None,
-            "posted_minus_direct": statistics.mean(diffs) if diffs else None,
         },
         "posted_agreement": posted_agreement(conn, plan["material_id"]),
         "mentions": mention_rows,
-        "rows": rows,
     }

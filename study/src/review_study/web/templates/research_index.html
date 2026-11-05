@@ -16,7 +16,7 @@
         <h3><a href="/research/experiments/{{ e.id }}">{{ e.name }}</a></h3>
         {{ status_tag(e.status) }}
       </header>
-      <p class="r-meta">{{ "二群の参加者内比較" if e.within else "参加者間（旧設計）" }}<span>購入検討者 {{ e.buyers.finished }}人が完了</span></p>
+      <p class="r-meta">{{ "参加者内比較" if e.within else "参加者間（旧設計）" }}<span>購入検討者 {{ e.buyers.finished }}人が完了</span></p>
       {{ stacked(progress_parts(e.buyers), "購入検討者の招待の使われ方") }}
       <p class="r-exp-links"><a class="button secondary small" href="/research/experiments/{{ e.id }}">手順を開く</a><a class="button ghost small" href="/research/experiments/{{ e.id }}/analysis">{{ icon("chart-column") }}分析</a></p>
     </article>

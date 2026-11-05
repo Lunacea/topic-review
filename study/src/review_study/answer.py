@@ -21,7 +21,7 @@
 経験・観察しているとは限らないためである．回答者の使用条件は，元のレビューの条件や，
 購入検討者が知りたい場合とは別の欄に持つ．
 
-二群の参加者内比較の計画（design = within）では，回答を求めるのは第一の群の回答枠
+参加者内比較の計画（design = within）では，回答を求めるのは回答枠
 （answer_frame）に一致すると採点された最終質問だけである（scoring.linked_requests）．前半・
 後半のどちらの質問も対象にし，方式（条件）ごとに順に一件ずつ取り出して割り付ける．同じ
 質問内容に結びついた質問を，別の方式から同じ人に割り付けない．使用条件の入力は求めない
@@ -161,7 +161,7 @@ def _vocab(conn: sqlite3.Connection, session: sqlite3.Row) -> dict[str, list[str
 
 
 def asks_conditions(conn: sqlite3.Connection, session: sqlite3.Row) -> bool:
-    """最初に使用条件を尋ねるか．二群の参加者内比較の計画では尋ねない."""
+    """最初に使用条件を尋ねるか．参加者内比較の計画では尋ねない."""
     return trial.plan(conn, session["experiment_id"])["ui"]["design"] != "within"
 
 
@@ -202,7 +202,7 @@ def _answered(conn: sqlite3.Connection, session_id: str) -> set[str]:
 def final_requests(conn: sqlite3.Connection, experiment_id: str, slot_ord: int) -> list[dict[str, Any]]:
     """その商品を前半に見た購入検討者の，確定した記録の依頼（前半だけ）.
 
-    二群の参加者内比較の計画では，その商品の回答枠に結びついた依頼（前半・後半とも）である．
+    参加者内比較の計画では，その商品の回答枠に結びついた依頼（前半・後半とも）である．
     """
     if trial.plan(conn, experiment_id)["ui"]["design"] == "within":
         return _frame_requests(conn, experiment_id, slot_ord)
@@ -303,7 +303,7 @@ def assign(conn: sqlite3.Connection, session_id: str, *, limit: int = ANSWER_MAX
         if load.get(r["id"], 0) >= ANSWERS_PER_REQUEST:
             continue
         if "need_ids" in r:
-            # 二群の参加者内比較：同じ質問内容に結びついた質問を，別の方式から同じ人に割り付けない．
+            # 参加者内比較：同じ質問内容に結びついた質問を，別の方式から同じ人に割り付けない．
             by_method.setdefault(r["method"], []).append((r, set(r["need_ids"])))
             continue
         if r["session_id"] not in views:

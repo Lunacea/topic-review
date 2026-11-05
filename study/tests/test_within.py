@@ -1,8 +1,8 @@
-"""研究2の二群の参加者内比較（design = within）と，研究1の A1.
+"""研究2の参加者内比較（design = within．提案の方式と自由記述）と，研究1の A1.
 
-比較条件（指定情報だけを変える生成），割り付け（四通りの均衡化，回答枠の事前抽出，方式と独立な
-回答者への割り付け），失敗と欠測の扱い（生成失敗，質問なし，回答不能，割り付け漏れ・回収漏れ）を
-確かめる．
+割り付け（四通りの均衡化，回答枠の事前の登録（全件），方式と独立な回答者への割り付け），生成の入力，
+失敗と欠測の扱い（生成失敗，質問なし，回答不能，割り付け漏れ・回収漏れ），以前の第二の群（g2）の
+記録を読み込めることを確かめる．
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ GOOD = json.dumps(
 )
 
 
-def _within_plan(conn, name: str = "二群", **ui) -> str:
+def _within_plan(conn, name: str = "参加者内", **ui) -> str:
     base = trial.plan(conn, demo.setup(conn)["experiment_id"])
     slots = [trial.SlotSpec(s["material_id"], s["item_set_id"], s["scenario_id"], s["digest_id"]) for s in base["slots"]]
     return trial.create_plan(
@@ -38,8 +38,8 @@ def _within_plan(conn, name: str = "二群", **ui) -> str:
     )
 
 
-def _start(conn, exp: str, group: str, conditions, first_slot: int = 0) -> str:
-    code = trial.create_invite(conn, exp, method="role", first_slot=first_slot, group=group, conditions=conditions)
+def _start(conn, exp: str, conditions, first_slot: int = 0) -> str:
+    code = trial.create_invite(conn, exp, method="role", first_slot=first_slot, conditions=conditions)
     session_id = trial.start_session(conn, code)["id"]
     trial.complete_intro(conn, session_id)
     return session_id
@@ -77,38 +77,40 @@ def test_within_plan_accepts_only_the_primary_methods_and_the_mention_unit(conn)
         trial.normalize_ui({"candidates": 9})
 
 
-def test_invites_balance_the_four_orders_within_each_group_and_draw_frames_only_for_group_one(conn):
-    exp = _within_plan(conn, frame_per_kind=1)
-    g1 = trial.create_invites(conn, exp, group="g1", blocks=2, seed=1)
-    g2 = trial.create_invites(conn, exp, group="g2", blocks=2, seed=1)
-    for created, pair in ((g1, trial.GROUPS["g1"]), (g2, trial.GROUPS["g2"])):
-        cells = Counter((row["conditions"], row["first_slot"]) for row in created)
-        assert set(cells) == {("→".join(o), f) for o in (pair, pair[::-1]) for f in (0, 1)}
-        assert set(cells.values()) == {2}
-        for block in (created[:4], created[4:]):  # どこで打ち切っても偏りは1まとまり分まで
-            assert len({(r["conditions"], r["first_slot"]) for r in block}) == 4
-    frames = list(conn.execute(
-        "SELECT f.*, i.grp FROM answer_frame f JOIN trial_invite i ON i.id = f.invite_id WHERE f.experiment_id = ?", (exp,)
-    ))
-    assert {f["grp"] for f in frames} == {"g1"}
-    per_invite = Counter((f["invite_id"], f["phase"]) for f in frames)
-    assert set(per_invite.values()) == {2}  # 前半・後半それぞれ，不足1件と記述なし1件
+def test_invites_balance_the_four_orders_and_register_every_need_as_a_frame(conn):
+    exp = _within_plan(conn)
+    created = trial.create_invites(conn, exp, blocks=2, seed=1)
+    pair = trial.WITHIN_PAIR
+    cells = Counter((row["conditions"], row["first_slot"]) for row in created)
+    assert set(cells) == {("→".join(o), f) for o in (pair, pair[::-1]) for f in (0, 1)}
+    assert set(cells.values()) == {2}
+    for block in (created[:4], created[4:]):  # どこで打ち切っても偏りは1まとまり分まで
+        assert len({(r["conditions"], r["first_slot"]) for r in block}) == 4
+    assert {r["grp"] for r in conn.execute("SELECT grp FROM trial_invite WHERE experiment_id = ?", (exp,))} == {trial.WITHIN_GROUP}
+    # 回答枠は抽出せず，各相の知りたい情報（不足・記述なし）をすべて登録する（D84）
+    per_slot = {
+        s["ord"]: Counter(n["kind"] for n in s["scenario"]["needs"] if n["kind"] in trial.FRAME_KINDS)
+        for s in trial.plan(conn, exp)["slots"]
+    }
     kinds = Counter(
-        conn.execute("SELECT kind FROM scenario_need WHERE id = ?", (f["need_id"],)).fetchone()["kind"] for f in frames
+        conn.execute("SELECT kind FROM scenario_need WHERE id = ?", (f["need_id"],)).fetchone()["kind"]
+        for f in conn.execute("SELECT need_id FROM answer_frame WHERE experiment_id = ?", (exp,))
     )
-    assert kinds == {"insufficient": 16, "unwritten": 16}  # 8招待 × 2相 × 1件
-    with pytest.raises(trial.TrialError, match="群"):
-        trial.create_invites(conn, exp)
+    assert kinds == Counter({k: 8 * (per_slot[0][k] + per_slot[1][k]) for k in trial.FRAME_KINDS})  # 8招待 × 両商品
     with pytest.raises(trial.TrialError, match="条件"):
-        trial.create_invite(conn, exp, method="role", first_slot=0, group="g1", conditions=["role", "role_blind"])
+        trial.create_invite(conn, exp, method="role", first_slot=0, conditions=["role", "role_blind"])
+    with pytest.raises(trial.TrialError, match="条件"):
+        trial.create_invite(conn, exp, method="role", first_slot=0)
+    with pytest.raises(trial.TrialError, match="使わなくなった"):
+        _within_plan(conn, name="抽出", frame_per_kind=1)
     between = demo.setup(conn)["experiment_id"]
-    with pytest.raises(trial.TrialError, match="群"):
-        trial.create_invites(conn, between, group="g1")
+    with pytest.raises(trial.TrialError, match="条件"):
+        trial.create_invite(conn, between, method="role", first_slot=0, conditions=["role", "free_text"])
 
 
 def test_each_phase_uses_its_own_condition_and_both_phases_show_the_task(conn):
     exp = _within_plan(conn)
-    sid = _start(conn, exp, "g1", ["free_text", "role"], first_slot=1)
+    sid = _start(conn, exp, ["free_text", "role"], first_slot=1)
     session = trial.get_session(conn, sid)
     assert [trial.method_of(session, p) for p in (1, 2)] == ["free_text", "role"]
     assert trial.page(conn, session, 1)["scenario"] and trial.page(conn, session, 2)["scenario"]
@@ -130,12 +132,13 @@ def test_each_phase_uses_its_own_condition_and_both_phases_show_the_task(conn):
     assert trial.rating_values(conn, sid, 2) == {q: 4 for q in trial.RATING_QUESTIONS}
 
 
-# --- 生成：指定情報だけを変える ---------------------------------------------------
+# --- 生成の入力 ----------------------------------------------------------------
 
 
-def test_the_control_differs_from_the_specified_condition_only_in_the_quoted_passage(conn):
+def test_the_input_without_the_passage_differs_only_in_the_quoted_passage(conn):
+    # 指定情報を加えない入力は，補助分析（D76）と以前の第二の群の記録で使う
     exp = _within_plan(conn)
-    sid = _start(conn, exp, "g2", ["role", "role_blind"])
+    sid = _start(conn, exp, ["role", "free_text"])
     session = trial.get_session(conn, sid)
     view = trial.page(conn, session, 1)
     mention = _mention(conn, sid, 1, "モーターのうなり")
@@ -146,7 +149,7 @@ def test_the_control_differs_from_the_specified_condition_only_in_the_quoted_pas
     blind = prompts.request_user(spec=trial.generation_input(view, spec, "role_blind"), forms=requests.FORMS)
     differ = [(a, b) for a, b in zip(given.splitlines(), blind.splitlines(), strict=True) if a != b]
     assert differ == [(f"指定した記述: {view['mentions'][mention]['key']}：{view['mentions'][mention]['target_text']}", "指定した記述: 指定なし")]
-    # 対照も指定した記述のトピックは入力する（D57）
+    # 指定情報を加えない入力でも，指定した記述のトピックは入力する（D57）
     assert "指定したトピック: モーターの音" in given and "指定したトピック: モーターの音" in blind
     # 共通入力：全レビュー・全言及・トピック一覧．本人の入力（どの場合について）は両条件で渡す
     assert all(f"[{r['external_id']}]" in blind for r in view["reviews"])
@@ -157,28 +160,21 @@ def test_the_control_differs_from_the_specified_condition_only_in_the_quoted_pas
     assert "判断材料になった" not in given  # 閲覧の記録は生成の入力にしない
 
 
-def test_generation_does_not_reuse_saved_outputs_and_records_the_wait(conn, settings):
+def test_generation_records_the_wait_for_each_call(conn, settings):
     exp = _within_plan(conn, inference="model")
-    sid = _start(conn, exp, "g2", ["role_blind", "role"])
+    sid = _start(conn, exp, ["role", "free_text"])
     chat = ScriptedChat(lambda system, user: GOOD)
     caller = StructuredCaller(conn, settings, chat)
-    first = _mention(conn, sid, 1, "モーターのうなり")
-    second = _mention(conn, sid, 1, "カタカタ")
-    trial.set_buyer_detail(conn, sid, 1, first, [], cases={}, forms=[], caller=caller)
-    trial.set_buyer_detail(conn, sid, 1, second, [], cases={}, forms=[], caller=caller)
-    # role_blind では二つの入力が同じになるが，保存済みの出力を使い回さずに毎回モデルを呼ぶ
-    assert len(chat.calls) == 2 and chat.calls[0][1] == chat.calls[1][1]
-    assert "指定した記述: 指定なし" in chat.calls[0][1]
+    trial.set_buyer_detail(conn, sid, 1, _mention(conn, sid, 1, "モーターのうなり"), [], cases={}, forms=[], caller=caller)
+    trial.set_buyer_detail(conn, sid, 1, _mention(conn, sid, 1, "カタカタ"), [], cases={}, forms=[], caller=caller)
+    assert len(chat.calls) == 2 and "指定した記述: p1m" in chat.calls[0][1]
     events = [db.jload(r["payload"]) for r in conn.execute("SELECT payload FROM trial_event WHERE session_id = ? AND name = 'generation'", (sid,))]
-    assert len(events) == 2 and all(e["condition"] == "role_blind" and e["wait_ms"] >= 0 for e in events)
-    _next_phase(conn, sid)
-    trial.set_buyer_detail(conn, sid, 2, _mention(conn, sid, 2, "ポンプの音"), [], cases={}, forms=[], caller=caller)
-    assert "指定した記述: p2m7：" in chat.calls[-1][1]
+    assert len(events) == 2 and all(e["condition"] == "role" and e["wait_ms"] >= 0 for e in events)
 
 
 def test_generation_failure_is_kept_as_a_request_without_candidates(conn, settings):
     exp = _within_plan(conn, inference="model", attempts=2)
-    sid = _start(conn, exp, "g2", ["role", "role_blind"])
+    sid = _start(conn, exp, ["role", "free_text"])
     chat = ScriptedChat([])  # 応答がない＝接続の失敗
     caller = StructuredCaller(conn, settings, chat)
     record = trial.set_buyer_detail(conn, sid, 1, _mention(conn, sid, 1, "モーターのうなり"), [], cases={}, forms=[], caller=caller)
@@ -200,7 +196,7 @@ def test_template_fallback_is_still_available_as_an_explicit_setting(conn, setti
     assert all("この記述" not in c["text"] for c in candidates)  # 指定情報のない入力では記述を指さない
 
 
-# --- 採点と H2 ----------------------------------------------------------------
+# --- 採点 ----------------------------------------------------------------------
 
 
 def _score_all(conn, exp: str, rule, coders=("A", "B")) -> None:
@@ -212,16 +208,16 @@ def _score_all(conn, exp: str, rule, coders=("A", "B")) -> None:
 
 def test_question_sheet_is_blind_and_scores_are_consolidated(conn):
     exp = _within_plan(conn)
-    sid = _start(conn, exp, "g2", ["role", "role_blind"])
-    trial.set_buyer_detail(conn, sid, 1, _mention(conn, sid, 1, "モーターのうなり"), [], cases={}, forms=[])
+    sid = _start(conn, exp, ["role", "free_text"])
+    record = trial.set_buyer_detail(conn, sid, 1, _mention(conn, sid, 1, "モーターのうなり"), [], cases={}, forms=[])
+    trial.confirm_request(conn, sid, 1, record, 0)
     _next_phase(conn, sid)
-    record = trial.set_buyer_detail(conn, sid, 2, _mention(conn, sid, 2, "ポンプの音"), [], cases={}, forms=[])
-    trial.confirm_request(conn, sid, 2, record, -1, "起動したときのポンプの音は何dBくらいか")
+    trial.add_free_text(conn, sid, 2, "起動したときのポンプの音は何dBくらいか")
     _finish(conn, sid)
     sheet = scoring.question_sheet(conn, exp, seed=0)
     assert set(sheet[0]) == {"question_id", "product", "question", "need_id", "need", "key_points", "condition_value", "level"}
     joined = json.dumps(sheet, ensure_ascii=False)
-    assert "role_blind" not in joined and "own_text" not in joined and "unconfirmed" not in joined
+    assert "free_text" not in joined and "own_text" not in joined and "unconfirmed" not in joined
     with pytest.raises(trial.TrialError, match="level"):
         scoring.import_scores(conn, exp, coder="A", unit="question", rows=[{**sheet[0], "level": "yes"}])
     with pytest.raises(trial.TrialError, match="採点対象"):
@@ -237,20 +233,15 @@ def test_question_sheet_is_blind_and_scores_are_consolidated(conn):
     _score_all(conn, exp, rule)
     pending = [c for c in scoring.consolidated(conn, exp, "question").values() if c["status"] == "disagree"]
     assert len(pending) == 1
-    rows = {(r["phase"], r["need_key"]): r for r in scoring.h2_rows(conn, exp)}
-    assert rows[(2, "n2")]["final_match"] is None  # 協議待ちは未確定（成功にも失敗にも数えない）
-    assert rows[(2, "n2")]["first_match"] == 0  # 指定情報のない最初の候補は一致しない
-    qid = next(u["final_qid"] for u in scoring.question_units(conn, exp) if u["origin"] == "own_text")
-    need = rows[(2, "n2")]["need_id"]
+    frames = {(f["phase"], f["need_key"]): f for f in scoring.frame_rows(conn, exp)}
+    assert frames[(1, "n2")]["status"] == "not_assigned"  # 一致した質問があり，回答者はまだいない
+    assert frames[(2, "n2")]["status"] == "question_unscored"  # 協議待ちは未確定（成功にも失敗にも数えない）
+    assert frames[(1, "n3")]["status"] == "no_question"  # 質問のない知りたい情報も分母に残る
+    qid = next(u["final_qid"] for u in scoring.question_units(conn, exp) if u["phase"] == 2)
     scoring.import_scores(conn, exp, coder=scoring.CONSENSUS, unit="question",
-                          rows=[{"question_id": qid, "need_id": need, "level": "match"}])
-    rows = {(r["phase"], r["need_key"]): r for r in scoring.h2_rows(conn, exp)}
-    assert rows[(2, "n2")]["final_match"] == 1 and rows[(2, "n2")]["own_text_match"] == 1
-    assert rows[(1, "n2")]["first_match"] == 1 and rows[(1, "n2")]["condition"] == "role"
-    assert rows[(1, "n3")]["first_match"] == 0  # 質問のない質問内容も分母に残る
-    assert {r["primary"] for r in rows.values() if r["need_kind"] == "insufficient"} == {1}
-    summary = scoring.summary(conn, exp)
-    assert summary["h2"]["role"]["first"]["share"] == 0.5 and summary["h2"]["role_blind"]["first"]["share"] == 0.0
+                          rows=[{"question_id": qid, "need_id": frames[(2, "n2")]["need_id"], "level": "match"}])
+    frames = {(f["phase"], f["need_key"]): f for f in scoring.frame_rows(conn, exp)}
+    assert frames[(2, "n2")]["status"] == "not_assigned" and frames[(2, "n2")]["condition"] == "free_text"
     assert scoring.agreement(conn, exp, "question")["pending"] == 0
 
 
@@ -266,23 +257,23 @@ def _answer_all(conn, session_id: str, gate: str = "can") -> list[dict]:
 
 
 def test_frames_link_scored_questions_and_owners_get_balanced_independent_assignments(conn):
-    exp = _within_plan(conn)  # frame_per_kind=0：不足・記述なしの全件が枠
-    a = _start(conn, exp, "g1", ["role", "free_text"], first_slot=0)
+    exp = _within_plan(conn)  # 不足・記述なしの全件が枠
+    a = _start(conn, exp, ["role", "free_text"], first_slot=0)
     rec = trial.set_buyer_detail(conn, a, 1, _mention(conn, a, 1, "モーターのうなり"), [], cases={}, forms=[])
     trial.confirm_request(conn, a, 1, rec, 0)  # 送る質問は本人が確認して決める（D65）
     _next_phase(conn, a)
     trial.add_free_text(conn, a, 2, "1回の充電で何分使えますか")
     _finish(conn, a)
-    b = _start(conn, exp, "g1", ["free_text", "role"], first_slot=1)
+    b = _start(conn, exp, ["free_text", "role"], first_slot=1)
     trial.add_free_text(conn, b, 1, "起動したときの音はどのくらいの大きさですか")
     _next_phase(conn, b)
     _finish(conn, b)
-    c = _start(conn, exp, "g1", ["role", "free_text"], first_slot=1)
+    c = _start(conn, exp, ["role", "free_text"], first_slot=1)
     rec = trial.set_buyer_detail(conn, c, 1, _mention(conn, c, 1, "ポンプの音"), [], cases={}, forms=[])
     trial.confirm_request(conn, c, 1, rec, 0)  # 送る質問は本人が確認して決める（D65）
     _next_phase(conn, c)
     _finish(conn, c)
-    unused = trial.create_invite(conn, exp, method="role", first_slot=0, group="g1", conditions=["role", "free_text"])
+    unused = trial.create_invite(conn, exp, method="role", first_slot=0, conditions=["role", "free_text"])
     assert unused
 
     def rule(coder, row):
@@ -336,7 +327,7 @@ def test_frames_link_scored_questions_and_owners_get_balanced_independent_assign
 
 def test_an_owner_session_that_ends_without_answering_is_counted_as_not_collected(conn):
     exp = _within_plan(conn)
-    a = _start(conn, exp, "g1", ["free_text", "role"], first_slot=0)
+    a = _start(conn, exp, ["free_text", "role"], first_slot=0)
     trial.add_free_text(conn, a, 1, "タイマーで自動で止められますか")
     _next_phase(conn, a)
     _finish(conn, a)
@@ -350,7 +341,7 @@ def test_an_owner_session_that_ends_without_answering_is_counted_as_not_collecte
 
 def test_phase_rows_include_generation_wait_and_unconfirmed_phases(conn, settings):
     exp = _within_plan(conn, inference="model")
-    sid = _start(conn, exp, "g1", ["role", "free_text"])
+    sid = _start(conn, exp, ["role", "free_text"])
     caller = StructuredCaller(conn, settings, ScriptedChat(lambda s, u: GOOD))
     trial.mark_shown(conn, sid, 1)
     trial.set_buyer_detail(conn, sid, 1, _mention(conn, sid, 1, "モーターのうなり"), [], cases={}, forms=[], caller=caller)
@@ -375,7 +366,7 @@ def _owner(conn, exp: str, answers: dict[str, str]) -> str:
     return sid
 
 
-def test_a1_compares_leave_one_out_errors_on_common_mentions_with_fixed_denominators(conn):
+def test_a1_counts_reports_and_judgments_per_mention_with_fixed_denominators(conn):
     material_id = trial.plan(conn, demo.setup(conn)["experiment_id"])["slots"][0]["material_id"]
     exp = owner.create_owner_plan(conn, name="A1試験", material_id=material_id, conditions={})
     page = owner._page_from_snapshot(conn, owner.owner_plan(conn, exp)["snapshot_id"])
@@ -403,14 +394,14 @@ def test_a1_compares_leave_one_out_errors_on_common_mentions_with_fixed_denomina
     result = owner.a1_analysis(conn, exp)
     row = next(m for m in result["mentions"] if m["mention_key"] == "p1m4")
     assert row["reports"] == 3 and row["not_experienced"] == 1  # 経験していない回答は分母から外す
+    assert row["consistent"] == 2 and row["inconsistent"] == 1
     assert row["posted_share"] == 0.5
-    assert row["common_direct_error"] == pytest.approx((0.25 + 0.25 + 1.0) / 3)
-    assert row["common_posted_error"] == pytest.approx(0.25)
+    # 一人を除いた照合（予測の誤差）は出さない（D77，D79）
+    assert "rows" not in result and "error" not in result and not any("error" in k for k in row)
     assert result["mentions_total"] == len(page["mentions"])  # 事前に固定した全記述を分母にする
     assert result["coverage"] == {"direct": 1, "posted": 1, "both": 1, "posted_no_mention": len(page["mentions"]) - 1}
-    assert result["error"]["posted_minus_direct"] == pytest.approx(0.25 - 0.5)
-    strict = owner.a1_analysis(conn, exp, min_direct=3)
-    assert strict["coverage"]["direct"] == 0  # 比較可能な回答が足りなければ照合不能
+    strict = owner.a1_analysis(conn, exp, min_posted=3)
+    assert strict["coverage"]["posted"] == 0 and strict["coverage"]["both"] == 0  # 判定が足りなければ得られないとする
 
 
 # --- 版12からの移行 -------------------------------------------------------------
@@ -442,10 +433,11 @@ def test_a_version_12_database_is_migrated_by_adding_columns_without_rewriting_r
 # --- 画面の経路 ----------------------------------------------------------------
 
 
-def test_demo_within_codes_walk_through_both_conditions_and_the_research_tables(settings, conn):
+def test_demo_within_codes_walk_through_both_orders_and_the_research_tables(settings, conn):
     result = demo.setup(conn)
     app = create_app(settings)
-    for group, code in result["within_codes"].items():
+    assert set(result["within_codes"]) == set(trial.WITHIN_PAIR)  # 前半の方式ごとに一つ
+    for first, code in result["within_codes"].items():
         client = TestClient(app)
         client.post("/p", data={"code": code})
         intro = client.get("/p/intro").text
@@ -454,14 +446,17 @@ def test_demo_within_codes_walk_through_both_conditions_and_the_research_tables(
         page = client.post("/p/task/1/brief").text
         assert "この人の状況と気にしていること" in page
         sid = client.cookies.get("tsid")
-        mention = _mention(conn, sid, 1, "モーターのうなり")
-        client.post("/p/task/1/buyer-detail", data={"target": mention})
+        if first == "role":
+            client.post("/p/task/1/buyer-detail", data={"target": _mention(conn, sid, 1, "モーターのうなり")})
+        else:
+            assert "この商品について質問する" in page
+            client.post("/p/task/1/free-text", data={"text": "音はどのくらいの大きさですか"})
         client.post("/p/task/1/confirm")
         assert "最後の質問" not in client.get("/p/rating").text
         client.post("/p/rating", data={q: 3 for q in trial.RATING_QUESTIONS})
         page2 = client.post("/p/task/2/brief").text
         assert "この人の状況と気にしていること" in page2
-        if group == "g1":
+        if first == "role":
             assert "この商品について質問する" in page2
             client.post("/p/task/2/free-text", data={"text": "充電は何分もちますか"})
         else:
@@ -480,7 +475,7 @@ def test_demo_within_codes_walk_through_both_conditions_and_the_research_tables(
     for name in scoring.TABLES:
         response = research.get(f"/research/experiments/{exp}/{name}.csv")
         assert response.status_code == 200 and response.text.lstrip("﻿").startswith(scoring.TABLES[name][1][0])
-    assert research.get(f"/research/experiments/{result['experiment_id']}/h2.csv").status_code == 404
+    assert research.get(f"/research/experiments/{exp}/h2.csv").status_code == 404  # 以前のH2の表はない
     owner_client = TestClient(app)
     landing = owner_client.post("/o", data={"code": result["owner_a1_code"]}, follow_redirects=True)
     assert "使い方" not in landing.text.split("この画面ですること")[0] or "/o/task" in str(landing.url)
@@ -498,9 +493,9 @@ def test_every_demo_review_has_a_topic_and_plans_refuse_reviews_without_mentions
     result = demo.setup(conn)
     for slot in trial.plan(conn, result["experiment_id"])["slots"]:
         assert targets.reviews_without_mentions(conn, slot["material_id"]) == []  # どのレビューにも反応できる
-    session = trial.get_session(conn, _start(conn, result["within_experiment_id"], "g2", ["role", "role_blind"]))
-    for phase in (1, 2):  # 両方の商品で，どのレビューにもトピックのボタンがある
-        view = trial.page(conn, session, phase)
+    for first_slot in (0, 1):  # 両方の商品で，どのレビューにもトピックのボタンがある
+        session = trial.get_session(conn, _start(conn, result["within_experiment_id"], ["role", "free_text"], first_slot))
+        view = trial.page(conn, session, 1)
         assert all(trial.review_topics(view).get(r["id"]) for r in view["reviews"])
     # 言及のないレビューを含む商品では，言及を対象にする計画を作らない
     from review_study.ingest import import_material
@@ -541,8 +536,8 @@ def test_the_task_text_lists_one_concern_per_line_and_stays_reachable_from_the_b
 
 def test_closing_buyers_stops_new_invites_and_sessions_but_lets_started_sessions_finish(conn, settings):
     exp = _within_plan(conn)
-    started = _start(conn, exp, "g2", ["role", "role_blind"])
-    unused = trial.create_invite(conn, exp, method="role", first_slot=0, group="g2", conditions=["role", "role_blind"])
+    started = _start(conn, exp, ["role", "free_text"])
+    unused = trial.create_invite(conn, exp, method="role", first_slot=0, conditions=["role", "free_text"])
     research = TestClient(create_app(settings), follow_redirects=False)
     refused = research.post(f"/research/experiments/{exp}/close", data={"role": "buyer"})
     assert "error=" in refused.headers["location"] and trial.closed_at(conn, exp, "buyer") is None  # 確認の印が要る
@@ -551,7 +546,7 @@ def test_closing_buyers_stops_new_invites_and_sessions_but_lets_started_sessions
     with pytest.raises(trial.TrialError, match="締め切りました"):
         trial.start_session(conn, unused)
     with pytest.raises(trial.TrialError, match="締め切りました"):
-        trial.create_invites(conn, exp, group="g2")
+        trial.create_invites(conn, exp)
     with pytest.raises(trial.TrialError, match="すでに"):
         trial.close_recruitment(conn, exp, "buyer")
     with pytest.raises(sqlite3.DatabaseError):
@@ -561,39 +556,41 @@ def test_closing_buyers_stops_new_invites_and_sessions_but_lets_started_sessions
     assert trial.current_step(conn, started) == "done"
     page = research.get(f"/research/experiments/{exp}").text
     assert "購入検討者の受付は" in page and 'action="/research/experiments/' + exp + '/invites"' not in page
-    assert research.post(f"/research/experiments/{exp}/invites", data={"group": "g2"}).status_code == 303
+    assert research.post(f"/research/experiments/{exp}/invites", data={"blocks": "1"}).status_code == 303
     client = TestClient(create_app(settings))
     assert "締め切りました" in client.post("/p", data={"code": unused}).text
 
 
-def test_the_analysis_shows_the_comparison_only_after_closing(conn, settings):
+def test_the_analysis_shows_the_comparison_only_after_closing(conn, settings, monkeypatch):
     exp = _within_plan(conn)
-    sid = _start(conn, exp, "g2", ["role", "role_blind"])
+    from datetime import UTC, datetime, timedelta
+
+    clock = iter(range(10**6))  # 課題時間が0秒にならないよう，記録の時刻を1回ごとに1秒進める
+    start = datetime(2026, 11, 5, tzinfo=UTC)
+    monkeypatch.setattr(db, "now", lambda: (start + timedelta(seconds=next(clock))).isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+    sid = _start(conn, exp, ["role", "free_text"])
+    trial.mark_shown(conn, sid, 1)
     trial.set_buyer_detail(conn, sid, 1, _mention(conn, sid, 1, "モーターのうなり"), [], cases={}, forms=[])
     _next_phase(conn, sid)
-    trial.set_buyer_detail(conn, sid, 2, _mention(conn, sid, 2, "ポンプの音"), [], cases={}, forms=[])
+    trial.mark_shown(conn, sid, 2)
+    trial.add_free_text(conn, sid, 2, "1回の充電で何分使えますか")
     _finish(conn, sid)
-    def rule(coder, row):
-        if "モーター" in row["question"] or "この記述" in row["question"]:
-            return "match" if "うなり" in row["need"] else "none"
-        return "none"
-
-    _score_all(conn, exp, rule)
     research = TestClient(create_app(settings))
     before = research.get(f"/research/experiments/{exp}/analysis").text
-    assert "締め切ると，条件の比較を表示します" in before and "最初の候補の一致（主要）" not in before
-    assert "分析の手順" in before and "h2.csv" in before
+    assert "締め切ると，条件の比較を表示します" in before and "課題時間の中央値" not in before
+    assert "分析の手順" in before and "phases.csv" in before
+    assert "h2.csv" not in before and "トピックだけ" not in before  # 以前の第二の群の比較は出さない
     trial.close_recruitment(conn, exp, "buyer")
     after = research.get(f"/research/experiments/{exp}/analysis").text
-    assert "最初の候補の一致（主要）" in after and "購入検討者ごとの差" in after
+    assert "課題時間の中央値" in after and "購入検討者ごとの時間の比" in after
     assert after.count("締め切ると，条件の比較を表示します") == 1  # H3 は使用経験者を締め切るまで隠す
     paired = scoring.paired(conn, exp)
-    assert paired["h2"]["n"] == 1 and paired["h2"]["buyers"][0]["diff"] == pytest.approx(0.5)
+    assert set(paired) == {"h4"} and paired["h4"]["n"] == 1
 
 
 def test_scores_and_answer_invites_can_be_handled_from_the_screen(conn, settings):
     exp = _within_plan(conn)
-    a = _start(conn, exp, "g1", ["role", "free_text"], first_slot=0)
+    a = _start(conn, exp, ["role", "free_text"], first_slot=0)
     trial.set_buyer_detail(conn, a, 1, _mention(conn, a, 1, "モーターのうなり"), [], cases={}, forms=[])
     _next_phase(conn, a)
     trial.add_free_text(conn, a, 2, "1回の充電で何分使えますか")
@@ -641,7 +638,7 @@ def test_owner_invites_closing_and_posted_judgments_from_the_screen(conn, settin
     research.post(f"/research/owner/{exp}/close", data={"confirm": "1"})
     with pytest.raises(trial.TrialError, match="締め切りました"):
         owner.start_owner_session(conn, code)
-    assert "予測できた記述" in research.get(f"/research/owner/{exp}").text
+    assert "情報が得られた記述" in research.get(f"/research/owner/{exp}").text
 
 
 def test_the_logic_of_each_study_is_visible_beside_the_procedure(conn, settings):
@@ -657,3 +654,48 @@ def test_the_logic_of_each_study_is_visible_beside_the_procedure(conn, settings)
     page = research.get(f"/research/experiments/{exp}").text
     assert "研究の設計" in page and "購入検討者：完了 0人" in page and "回答枠：" in page
     assert "購入検討者を締め切ると表示する" in page
+
+
+# --- 以前の第二の群（g2）の記録 --------------------------------------------------
+
+
+def test_legacy_second_group_records_still_open_but_are_left_out_of_the_analysis(conn, settings, tmp_path):
+    from review_study import export
+
+    exp = _within_plan(conn, inference="model")
+    arm = conn.execute("SELECT id FROM arm WHERE experiment_id = ? AND method = 'role'", (exp,)).fetchone()["id"]
+    with db.transaction(conn):
+        db.insert(conn, "trial_invite", {
+            "id": "tiv_legacy", "code_hash": trial._code_hash("legacy-g2"), "experiment_id": exp, "arm_id": arm,
+            "first_slot": 0, "stratum": "g2", "seq": 1, "label": "g2-001", "reusable": 0, "created_at": db.now(),
+            "grp": "g2", "conditions": db.jdump(["role_blind", "role"]),
+        })
+    legacy = trial.start_session(conn, "legacy-g2")["id"]
+    trial.complete_intro(conn, legacy)
+    chat = ScriptedChat(lambda system, user: GOOD)
+    caller = StructuredCaller(conn, settings, chat)
+    trial.set_buyer_detail(conn, legacy, 1, _mention(conn, legacy, 1, "モーターのうなり"), [], cases={}, forms=[], caller=caller)
+    trial.set_buyer_detail(conn, legacy, 1, _mention(conn, legacy, 1, "カタカタ"), [], cases={}, forms=[], caller=caller)
+    # 始めていた以前の相は，指定情報を加えない入力のまま続けられ，保存済みの出力を使い回さない
+    assert len(chat.calls) == 2 and chat.calls[0][1] == chat.calls[1][1] and "指定した記述: 指定なし" in chat.calls[0][1]
+    _next_phase(conn, legacy)
+    _finish(conn, legacy)
+    current = _start(conn, exp, ["role", "free_text"])
+    _next_phase(conn, current)
+    _finish(conn, current)
+
+    assert {r["id"] for r in scoring.within_sessions(conn, exp)} == {current}
+    assert {r["session_id"] for r in scoring.phase_rows(conn, exp)} == {current}
+    assert all(u["session_id"] == current for u in scoring.question_units(conn, exp))
+    assert not conn.execute("SELECT 1 FROM answer_frame WHERE invite_id = 'tiv_legacy'").fetchone()
+    research = TestClient(create_app(settings))
+    page = research.get(f"/research/experiments/{exp}")
+    assert page.status_code == 200 and "指定箇所を入力しない（以前の第二の群）" in page.text
+    assert research.get(f"/research/sessions/{legacy}").status_code == 200
+    trial.close_recruitment(conn, exp, "buyer")
+    trial.close_recruitment(conn, exp, "answer")
+    assert research.get(f"/research/experiments/{exp}/analysis").status_code == 200
+    for name in scoring.TABLES:
+        assert research.get(f"/research/experiments/{exp}/{name}.csv").status_code == 200
+    bundle = export.export_bundle(conn, tmp_path / "bundle.zip")
+    assert bundle.exists()

@@ -24,21 +24,20 @@
 
 ## 現在の設計での本実験の流れ
 
-### 研究2：二群の参加者内比較（`design = within`）
+### 研究2：参加者内比較（`design = within`）
 
-　第一の群は提案（`role`）と自由記述（`free_text`），第二の群は同じ提案の画面で，生成へ指定した記述の原文を渡す条件（`role`）と，その記述のトピックだけを渡す条件（`role_blind`，D57）を，一人が別々の商品で使います．前半・後半とも課題（状況の文）を示し，相ごとに負担の評価を尋ねて属性で終わります．後半の自由な関心・書き出し・振り返りはありません．
+　一人の購入検討者が，提案の方式（`role`）と自由記述（`free_text`）を別々の商品で一つずつ使います（D76）．方式の順と商品の順の組み合わせ4通りを招待のまとまりで均衡化します．以前の第二の群（`g2`．生成へ指定した記述の原文を入力しない条件 `role_blind`，D57）は新しい招待では作りません．作成済みの記録は読み込めますが，採点表と集計には含めません．前半・後半とも課題（状況の文）を示し，相ごとに負担の評価を尋ねて属性で終わります．後半の自由な関心・書き出し・振り返りはありません．
 
-　生成の入力は，商品情報・全レビュー・言及IDと原文・トピック一覧（共通入力）と本人が添えた「どの場合について」「どんな情報を」です．指定した記述のトピックは両条件でモデルに入力し，`role_blind` では指定した言及IDと原文の範囲だけを「指定なし」にします．指示文は同じです．保存済みの出力は再利用しません．生成できなければ規則の候補に切り替えず，候補なしの失敗として残します（本人は「どれでもない」で書けます．確認は必須で，確認しなかった候補は送られません．D65）．生成ごとの待ち時間は `trial_event`（`generation`）に残ります．
+　生成の入力は，商品情報・全レビュー・言及IDと原文・トピック一覧（共通入力）と本人が添えた「どの場合について」「どんな情報を」です．指定した記述のトピックもモデルに入力します．指定情報を加えない入力（`role_blind`．以前の第二の群の記録と補助分析で使う）では，指定した言及IDと原文の範囲だけを「指定なし」にします．保存済みの出力は再利用しません．生成できなければ規則の候補に切り替えず，候補なしの失敗として残します（本人は「どれでもない」で書けます．確認は必須で，確認しなかった候補は送られません．D65）．生成ごとの待ち時間は `trial_event`（`generation`）に残ります．
 
 ```shell
-# 計画（言及を対象にし，条件の語彙を使う．値は未確定：候補数・試行回数はQ07，回答枠の数はQ17）
+# 計画（言及を対象にし，条件の語彙を使う．値は未確定：候補数・試行回数はQ07）
 study plan create --name 本実験 --design within --slot ... --slot ... \
   --target-unit mention --detail-fields cases_forms --inference model \
-  --candidates 3 --attempts 1 --on-failure fail --frame-per-kind 0
+  --candidates 3 --attempts 1 --on-failure fail
 
-# 群ごとに招待のまとまり（1まとまり＝条件の順2通り×商品の順2通りの4件）．第一の群は回答枠もここで抽出する
-study plan invites --experiment <exp> --group g1 --blocks 5 --seed 1
-study plan invites --experiment <exp> --group g2 --blocks 5 --seed 2
+# 招待のまとまり（1まとまり＝方式の順2通り×商品の順2通りの4件）．回答枠（各相の知りたい情報のすべて）もここで登録する（D84）
+study plan invites --experiment <exp> --blocks 3 --seed 1
 
 # 採点表（方式・条件を伏せる）を書き出し，採点者ごとに level（match，partial，none）を記入して取り込む
 study score table --experiment <exp> --name question-sheet --out q.csv
@@ -46,19 +45,19 @@ study score import --experiment <exp> --unit question --coder A q-A.csv
 study score import --experiment <exp> --unit question --coder B q-B.csv
 study score import --experiment <exp> --unit question --coder consensus q-agreed.csv   # 食い違いの協議後
 
-# 第一の群：枠に一致した最終質問だけを使用経験者に割り付ける（使用条件は尋ねない．現在の試作の動作で，採用した設計ではトピックの単位で対応づける．S10.4）
+# 枠に一致した最終質問だけを使用経験者に割り付ける（使用条件は尋ねない．現在の試作の動作で，採用した設計ではトピックの単位で対応づける．S10.4）
 study answer invites --experiment <exp> --slot 0 --count 10
 study score table --experiment <exp> --name answer-sheet --out a.csv     # 回答の採点表
 
-# 主要な表：h2（第二の群．first_match が主要指標），frames（第一の群の回答枠．status と success），phases（相ごとの時間）
-study score table --experiment <exp> --name h2 --out h2.csv
+# 主要な表：frames（回答枠．status と success），phases（相ごとの時間）
+study score table --experiment <exp> --name frames --out frames.csv
 study score summary --experiment <exp>
 
 # 人数の試算（仮定はすべて予備調査前の仮の値．--n は各群の人数）
 study power --within --n 12 20 32 --p-spec 0.55 --p-blind 0.35 --insufficient 2 --frames 4
 ```
 
-　研究者の画面（`/research/experiments/<exp>`）からも，群を選んだ招待の作成と，同じ表のCSV（`question-sheet.csv`，`answer-sheet.csv`，`h2.csv`，`frames.csv`，`phases.csv`）の書き出しができます．検定は書き出した表で行います．
+　研究者の画面（`/research/experiments/<exp>`）からも，招待の作成と，同じ表のCSV（`question-sheet.csv`，`answer-sheet.csv`，`frames.csv`，`phases.csv`）の書き出しができます．検定は書き出した表で行います．
 
 ### 研究1：A1（直接依頼した回答と言及の集計）
 
@@ -72,8 +71,9 @@ study owner posted --material <material_id> --coder A posted-A.csv
 study owner posted --material <material_id> --coder B posted-B.csv
 study owner posted --material <material_id> --coder consensus posted-agreed.csv
 
-# 一人を除く予測誤差，共通の記述，全記述を分母にした対応範囲（--min-posted は未確定．Q16）
-study owner a1 --experiment <owner_exp> --min-direct 2 --min-posted 1 --out a1-rows.csv --mentions-out a1-mentions.csv
+# 記述ごとの直接の回答と判定の件数，全記述を分母にした情報が得られた記述の数（--min-posted は未確定．Q16）．
+# 一人を除いた照合（予測の誤差）は出さない（D77，D79）
+study owner a1 --experiment <owner_exp> --min-posted 1 --mentions-out a1-mentions.csv
 ```
 
 ## 比べる方式（研究2・参加者間の旧設計）
@@ -324,10 +324,10 @@ study serve
 | 自由記述 | `demo-free` |
 | 汎用の反応（先行研究の方式） | `demo-reactions` |
 | 自由記述と文へのコメント（予備調査だけ） | `demo-comments` |
-| 現在の研究2・第一の群（前半が提案，後半が自由記述） | `demo-g1` |
-| 現在の研究2・第二の群（前半が原文を渡す，後半がトピックだけを渡す） | `demo-g2` |
+| 現在の研究2（前半が提案の方式，後半が自由記述） | `demo-g1` |
+| 現在の研究2（前半が自由記述，後半が提案の方式） | `demo-g1-free` |
 
-　現在の研究2の二つのコードは，どちらも1件目の商品から始まります．第一の群の使用経験者の画面は `demo-answer-g1`（1件目の商品）ですが，質問の採点を取り込むまでは回答する質問がありません．研究1のA1（使用条件を尋ねない）の画面は `/o` で `demo-owner-a1` を使います．
+　現在の研究2の二つのコードは，どちらも1件目の商品から始まります．`demo-g1-free` は，このコードを加える前に作成したデモのデータベースにはありません（`study demo` を新しいデータベースで実行してください）．現在の研究2の使用経験者の画面は `demo-answer-g1`（1件目の商品）ですが，質問の採点を取り込むまでは回答する質問がありません．研究1のA1（使用条件を尋ねない）の画面は `/o` で `demo-owner-a1` を使います．
 
 デモの研究2は，言及を反応の対象にし，「どの場合について」と「どんな情報を」を使用し，質問を確認してもらう設定です．`demo-role` で記録して前半を確定したあと，<http://127.0.0.1:8000/a> で `demo-answer` を使用すると，使用経験者として質問に回答できます（1件目の商品）．
 

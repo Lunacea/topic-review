@@ -38,13 +38,15 @@
 指定要求は対照とし，記録された割合を別に出す．記録0件で確定した参加者の
 再現率は0である（欠測にしない）．
 
-以上は参加者間の旧設計（design = between）である．現在の研究2（D45〜D49）は design = within
-とし，参加者を二つの群に分け，一人が同じ群の二つの条件を別々の商品で使う．第一の群は提案
-（`role`）と自由記述（`free_text`），第二の群は同じ画面で記述を指定し，生成へ指定情報を渡す
-条件（`role`）と，原文を渡さずその記述のトピックだけを渡す条件（`role_blind`，D57）である．条件の順と商品の順を組み合わせた四通りを
-招待のまとまりで均衡化する．前半・後半とも指定した課題を示し，後半の自由な関心・書き出し・
-振り返りは行わない．第一の群で回答を求める質問内容は，招待を作る時点で無作為に抽出する
-（answer_frame）．採点と集計は scoring.py にある．
+以上は参加者間の旧設計（design = between）である．現在の研究2（D76，D84）は design = within
+とし，一人の購入検討者が提案の方式（`role`）と自由記述（`free_text`）を別々の商品で一つずつ使う
+参加者内比較である．方式の順と商品の順を組み合わせた四通りを招待のまとまりで均衡化する．前半・
+後半とも指定した課題を示し，後半の自由な関心・書き出し・振り返りは行わない．回答を求める枠
+（answer_frame）は，招待を作る時点で各相の課題の知りたい情報をすべて登録し，抽出しない（D84(4)）．
+採点と集計は scoring.py にある．
+
+以前の第二の群（`g2`．指定情報を渡す条件と，原文を渡さずその記述のトピックだけを渡す条件
+`role_blind` の比較，D57）は D76 でなくした．新しい招待では作らないが，作成済みの記録は読み込める．
 """
 
 from __future__ import annotations
@@ -85,23 +87,28 @@ H1_CONTRAST = ("role", "reactions")
 """仮説2（回答の充足）で比べる二つの方式．汎用の反応を外した計画では求めない."""
 
 DESIGNS = ("between", "within")
-"""計画の設計．between は一人が一つの方式を使う旧設計，within は二群の参加者内比較（D42・D46）."""
+"""計画の設計．between は一人が一つの方式を使う旧設計，within は提案の方式と自由記述の参加者内比較（D76）."""
 
-CONDITIONS = ("role", "role_blind", "free_text")
+CONDITIONS = ("role", "free_text")
+"""参加者内比較の条件（方式）．一人が二つを別々の商品で一つずつ使う."""
 CONDITION_METHOD = {"role": "role", "role_blind": "role", "free_text": "free_text"}
-"""参加者内比較の条件と，画面の方式．role_blind は role と同じ画面・操作で，指定箇所（購入検討者が指定した記述の言及IDと原文の範囲）をモデルに入力せず，その記述のトピックだけを入力する（D57）."""
+"""条件と画面の方式．role_blind は以前の第二の群の対照（D57．D76でなくした）で，作成済みの記録を読むためだけに残す."""
 
 CONDITION_LABELS_JA = {
-    "role": "指定箇所をモデルに入力する（提案）",
-    "role_blind": "トピックだけをモデルに入力する（対照）",
+    "role": "提案の方式",
     "free_text": "自由記述",
+    "role_blind": "指定箇所を入力しない（以前の第二の群）",
 }
 
-GROUPS = {"g1": ("role", "free_text"), "g2": ("role", "role_blind")}
-GROUP_LABELS_JA = {"g1": "第一の群（提案と自由記述）", "g2": "第二の群（指定箇所の入力とトピックだけの入力）"}
+WITHIN_GROUP = "g1"
+"""参加者内比較の招待とセッションが持つ群の値．群は一つだけで，空なら参加者間の旧設計である.
+
+以前の第二の群（g2）の記録は読み込めるが，新しく作らず，集計にも含めない（D76）.
+"""
+WITHIN_PAIR = ("role", "free_text")
 
 FRAME_KINDS = ("insufficient", "unwritten")
-"""第一の群で回答を求める枠に入れる質問内容の種類．答えが書かれている対照（answered）は入れない."""
+"""回答を求める枠に入れる知りたい情報の種類．答えが書かれている対照（answered）は入れない."""
 
 ITEM_METHODS = ("role", "items")
 """質問項目を選べる方式."""
@@ -283,25 +290,28 @@ UI_OPTIONS = {
 - `confirm`       推定した依頼の候補を購入検討者に確かめてもらうか．新しい計画では常に確かめる（D65）．
                   確かめない値は，以前の試作で作った計画を読むためだけに残している
 - `inference`     依頼の候補を作る方式（requests.py）．実験の環境として報告する
-- `design`        参加者間の旧設計（between）か，二群の参加者内比較（within）か
+- `design`        参加者間の旧設計（between）か，提案の方式と自由記述の参加者内比較（within）か
 - `on_failure`    モデルが候補を作れなかったときに，失敗として残す（fail．候補なし，本人は
                   「どれでもない」で書ける）か，規則による候補に切り替える（template）か．
                   切り替えると条件によって生成器が混ざるので，本実験の既定は fail（D49）
 
-整数の設定は UI_NUMBERS にある．値は予備調査後に固定する未確定値（Q07・Q17）である.
+整数の設定は UI_NUMBERS にある．値は予備調査後に固定する未確定値（Q07）である.
 """
 
 UI_NUMBERS = {
     "candidates": (3, 1, 3),
     "attempts": (1, 1, 3),
-    "frame_per_kind": (0, 0, 20),
 }
 """整数の設定（既定値，最小，最大）．
 
 - `candidates`      生成する候補の数（Q07．未確定）
 - `attempts`        失敗したときに同じ入力で呼び直す回数を含む，生成の試行回数（Q07．未確定）
-- `frame_per_kind`  第一の群で，前半・後半それぞれ質問内容の種類ごとに回答を求める数．
-                    0 なら全件（Q17．未確定）
+"""
+
+RETIRED_UI = ("frame_per_kind",)
+"""使わなくなった画面の設定．以前の計画と固定したページに残る値は読むときに捨て，新しい計画では受け付けない.
+
+- `frame_per_kind`  回答枠の抽出数．回答枠は全件とし，抽出しない（D84(4)）
 """
 
 UI_LABELS_JA = {
@@ -312,7 +322,7 @@ UI_LABELS_JA = {
     "detail_fields": {"lack_types": "欠けている情報の種類", "cases_forms": "どの場合について・どんな情報を"},
     "confirm": {True: "確かめてもらう", False: "確かめない"},
     "inference": {"template": "規則による", "model": "言語モデルによる"},
-    "design": {"between": "参加者間（旧設計）", "within": "二群の参加者内比較"},
+    "design": {"between": "参加者間（旧設計）", "within": "参加者内比較（提案の方式と自由記述）"},
     "on_failure": {"fail": "失敗として残す", "template": "規則による候補に切り替える"},
 }
 
@@ -424,10 +434,12 @@ class TrialError(ValueError):
 
 
 def normalize_ui(ui: dict[str, Any] | None) -> dict[str, Any]:
-    """画面の設定を既定値で埋め，値を確かめる."""
+    """画面の設定を既定値で埋め，値を確かめる．使わなくなった設定（RETIRED_UI）は捨てる."""
     out: dict[str, Any] = {key: options[0] for key, options in UI_OPTIONS.items()}
     out |= {key: spec[0] for key, spec in UI_NUMBERS.items()}
     for key, value in (ui or {}).items():
+        if key in RETIRED_UI:
+            continue
         if key in UI_NUMBERS:
             _, low, high = UI_NUMBERS[key]
             if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
@@ -823,6 +835,9 @@ def create_plan(
     ui: dict[str, Any] | None = None,
 ) -> str:
     """実験を作る．商品は2件，方式は主比較の二つを必ず含める."""
+    retired = [key for key in (ui or {}) if key in RETIRED_UI]
+    if retired:
+        raise TrialError(f"使わなくなった設定は指定しない: {', '.join(retired)}（回答枠は全件とし，抽出しない．D84）")
     ui = normalize_ui(ui)
     if not ui["confirm"]:
         raise TrialError("候補の確認は省けない．送る質問は本人が確認して決める（D65）")
@@ -838,9 +853,9 @@ def create_plan(
         raise TrialError("立場別の反応と自由記述は必ず含める（主比較）")
     if ui["design"] == "within":
         if set(methods) != set(PRIMARY_CONTRAST) or disabled:
-            raise TrialError("二群の参加者内比較（within）では，方式は立場別の反応と自由記述だけにする")
+            raise TrialError("参加者内比較（within）では，方式は立場別の反応と自由記述だけにする")
         if ui["target_unit"] != "mention":
-            raise TrialError("二群の参加者内比較では，言及を反応の対象にする（指定情報は言及IDと原文の範囲）")
+            raise TrialError("参加者内比較では，言及を反応の対象にする（指定情報は言及IDと原文の範囲）")
     for slot in slots:
         scenario = load_scenario(conn, slot.scenario_id)
         if scenario["material_id"] != slot.material_id:
@@ -1018,7 +1033,7 @@ def condition_of(session: sqlite3.Row | dict[str, Any], phase: int) -> str:
 
 
 def method_of(session: sqlite3.Row | dict[str, Any], phase: int) -> str:
-    """その相の画面の方式．role_blind は role と同じ画面を使う."""
+    """その相の画面の方式．以前の第二の群の role_blind は role と同じ画面を使う."""
     condition = condition_of(session, phase)
     return CONDITION_METHOD.get(condition, condition)
 
@@ -1027,25 +1042,18 @@ def is_within(session: sqlite3.Row | dict[str, Any]) -> bool:
     return bool(session["grp"]) if "grp" in session.keys() else False
 
 
-def _check_order(group: str, conditions: list[str] | tuple[str, ...]) -> list[str]:
-    if group not in GROUPS:
-        raise TrialError(f"群は {', '.join(GROUPS)} のいずれか")
+def _check_order(conditions: list[str] | tuple[str, ...]) -> list[str]:
     pair = list(conditions)
-    if sorted(pair) != sorted(GROUPS[group]) or len(pair) != 2:
-        raise TrialError(f"{group} の条件は {'と'.join(GROUPS[group])} を一つずつ前半・後半に割り付ける")
+    if sorted(pair) != sorted(WITHIN_PAIR) or len(pair) != 2:
+        raise TrialError(f"条件は {'と'.join(WITHIN_PAIR)} を一つずつ前半・後半に割り付ける")
     return pair
 
 
-def _draw_frame(
-    conn: sqlite3.Connection, experiment_id: str, invite_id: str, first_slot: int, rng: random.Random
-) -> None:
-    """第一の群の招待に，回答を求める質問内容の枠を抽出する．生成の前に決めるので，作られた質問から選ばない.
+def _add_frames(conn: sqlite3.Connection, experiment_id: str, invite_id: str, first_slot: int) -> None:
+    """招待に，回答を求める知りたい情報の枠を登録する．生成の前に決めるので，作られた質問から選ばない.
 
-    前半・後半のそれぞれで，FRAME_KINDS の種類ごとに frame_per_kind 件（0 なら全件）を無作為に選ぶ．
-    どの招待でも同じ数を選び，四通りの順で方式と商品の釣り合いをとる．
+    前半・後半のそれぞれで，課題の知りたい情報（FRAME_KINDS の種類）をすべて枠にする．抽出はしない（D84(4)）．
     """
-    ui = plan(conn, experiment_id)["ui"]
-    k = ui["frame_per_kind"]
     rows = []
     for phase in (1, 2):
         ord_ = first_slot if phase == 1 else 1 - first_slot
@@ -1053,20 +1061,18 @@ def _draw_frame(
             "SELECT scenario_id FROM product_slot WHERE experiment_id = ? AND ord = ?", (experiment_id, ord_)
         ).fetchone()
         needs = load_scenario(conn, slot["scenario_id"])["needs"]
-        for kind in FRAME_KINDS:
-            pool = sorted((n for n in needs if n["kind"] == kind), key=lambda n: n["ord"])
-            chosen = pool if not k or k >= len(pool) else rng.sample(pool, k)
-            rows += [
-                {
-                    "id": random_id("afr"),
-                    "experiment_id": experiment_id,
-                    "invite_id": invite_id,
-                    "phase": phase,
-                    "need_id": n["id"],
-                    "created_at": db.now(),
-                }
-                for n in chosen
-            ]
+        rows += [
+            {
+                "id": random_id("afr"),
+                "experiment_id": experiment_id,
+                "invite_id": invite_id,
+                "phase": phase,
+                "need_id": n["id"],
+                "created_at": db.now(),
+            }
+            for kind in FRAME_KINDS
+            for n in sorted((n for n in needs if n["kind"] == kind), key=lambda n: n["ord"])
+        ]
     with db.transaction(conn):
         db.insert_many(conn, "answer_frame", rows)
 
@@ -1082,23 +1088,19 @@ def create_invite(
     label: str = "",
     code: str | None = None,
     reusable: bool = False,
-    group: str = "",
     conditions: list[str] | tuple[str, ...] = (),
-    rng: random.Random | None = None,
 ) -> str:
     """招待を1件作る．戻り値は招待コード．コードそのものは保存しない.
 
     `code` と `reusable` はデモ用の決まった入口を作るときだけ使う．
-    二群の参加者内比較の計画では `group` と前半・後半の `conditions` を指定する．`method` は
-    前半の画面の方式に置き換える．第一の群なら回答を求める枠もここで抽出する．
+    参加者内比較の計画では前半・後半の `conditions` を指定する．`method` は前半の画面の方式に
+    置き換える．回答を求める枠もここで登録する．
     """
     within = plan(conn, experiment_id)["ui"]["design"] == "within"
     require_open(conn, experiment_id, "buyer")
-    if within != bool(group):
-        raise TrialError(
-            "二群の参加者内比較の計画では群と条件の順を指定し，ほかの計画では指定しない"
-        )
-    pair = _check_order(group, conditions) if within else []
+    if within != bool(conditions):
+        raise TrialError("参加者内比較の計画では条件の順を指定し，ほかの計画では指定しない")
+    pair = _check_order(conditions) if within else []
     if within:
         method = CONDITION_METHOD[pair[0]]
     arm = conn.execute(
@@ -1127,12 +1129,12 @@ def create_invite(
                 "label": label,
                 "reusable": int(reusable),
                 "created_at": db.now(),
-                "grp": group,
+                "grp": WITHIN_GROUP if within else "",
                 "conditions": db.jdump(pair) if pair else "",
             },
         )
-    if group == "g1":
-        _draw_frame(conn, experiment_id, invite_id, first_slot, rng or random.SystemRandom())
+    if within:
+        _add_frames(conn, experiment_id, invite_id, first_slot)
     return code
 
 
@@ -1143,7 +1145,6 @@ def create_invites(
     stratum: str = "",
     blocks: int = 1,
     seed: int | None = None,
-    group: str = "",
 ) -> list[dict[str, Any]]:
     """層ごとに，方式と商品の順をそろえた招待のまとまりを作る.
 
@@ -1151,69 +1152,41 @@ def create_invites(
     なかの順番は無作為に入れ替える．同じ層の参加者には上から順に渡せば，
     どの時点で打ち切っても，方式と商品の順の偏りが1まとまり分を超えない．
 
-    二群の参加者内比較の計画では `group` を指定し，1まとまりを「条件の順2通り × 商品の順
-    2通り」の4件にする．層と通し番号は群ごとに数える．
+    参加者内比較の計画では，1まとまりを「方式の順2通り × 商品の順2通り」の4件にする．
     """
     methods = enabled_methods(conn, experiment_id)
     require_open(conn, experiment_id, "buyer")
     if blocks < 1:
         raise TrialError("まとまりの数は1以上")
     rng = random.Random(seed) if seed is not None else random.SystemRandom()
-    if plan(conn, experiment_id)["ui"]["design"] == "within":
-        pair = GROUPS.get(group)
-        if pair is None:
-            raise TrialError(f"群は {', '.join(GROUPS)} のいずれかを指定する")
-        stratum = f"{group}:{stratum}" if stratum else group
-        start = conn.execute(
-            "SELECT COALESCE(MAX(seq), 0) AS n FROM trial_invite WHERE experiment_id = ? AND stratum = ?",
-            (experiment_id, stratum),
-        ).fetchone()["n"]
-        out: list[dict[str, Any]] = []
-        for _ in range(blocks):
-            block = [(order, f) for order in (list(pair), list(reversed(pair))) for f in (0, 1)]
-            rng.shuffle(block)
-            for order, first_slot in block:
-                start += 1
-                code = create_invite(
-                    conn, experiment_id, method=CONDITION_METHOD[order[0]], first_slot=first_slot,
-                    stratum=stratum, seq=start, label=f"{stratum}-{start:03d}",
-                    group=group, conditions=order, rng=rng,
-                )
-                out.append(
-                    {"seq": start, "stratum": stratum, "code": code, "group": group,
-                     "conditions": "→".join(order), "method": order[0], "first_slot": first_slot}
-                )
-        return out
-    if group:
-        raise TrialError("群を指定できるのは二群の参加者内比較の計画だけである")
+    within = plan(conn, experiment_id)["ui"]["design"] == "within"
     start = conn.execute(
         "SELECT COALESCE(MAX(seq), 0) AS n FROM trial_invite WHERE experiment_id = ? AND stratum = ?",
         (experiment_id, stratum),
     ).fetchone()["n"]
-    out = []
+    out: list[dict[str, Any]] = []
     for _ in range(blocks):
-        block = [(m, f) for m in methods for f in (0, 1)]
+        if within:
+            block = [(order, f) for order in (list(WITHIN_PAIR), list(reversed(WITHIN_PAIR))) for f in (0, 1)]
+        else:
+            block = [([m], f) for m in methods for f in (0, 1)]
         rng.shuffle(block)
-        for method, first_slot in block:
+        for order, first_slot in block:
             start += 1
             code = create_invite(
                 conn,
                 experiment_id,
-                method=method,
+                method=CONDITION_METHOD.get(order[0], order[0]),
                 first_slot=first_slot,
                 stratum=stratum,
                 seq=start,
                 label=f"{stratum or '層なし'}-{start:03d}",
+                conditions=order if within else (),
             )
-            out.append(
-                {
-                    "seq": start,
-                    "stratum": stratum,
-                    "code": code,
-                    "method": method,
-                    "first_slot": first_slot,
-                }
-            )
+            row = {"seq": start, "stratum": stratum, "code": code, "method": order[0], "first_slot": first_slot}
+            if within:
+                row["conditions"] = "→".join(order)
+            out.append(row)
     return out
 
 
@@ -1350,7 +1323,7 @@ def current_step(conn: sqlite3.Connection, session_id: str) -> str:
     if not _event_time(conn, session_id, "task_confirmed", 2):
         return "task2"
     if is_within(session):
-        # 二群の参加者内比較：後半も指定した課題であり，同じ負担の評価を尋ねて属性へ進む．
+        # 参加者内比較：後半も指定した課題であり，同じ負担の評価を尋ねて属性へ進む．
         return "rating2" if not _rated(conn, session_id, 2) else "profile"
     if not _event_time(conn, session_id, "recall_done"):
         return "recall"
@@ -2161,9 +2134,9 @@ def set_buyer_detail(
     )
     if remove:
         return None
-    # 本人の入力（cases，forms，lack_types）と，指定した記述のトピックは両条件で渡す．指定した記述の
-    # 原文（target_*，context_text）は role_blind の条件では空にする（D57）．「判断材料になった」は
-    # 生成の起点にも入力にもしない．
+    # 本人の入力（cases，forms，lack_types）と，指定した記述のトピックを渡す．指定した記述の原文
+    # （target_*，context_text）は，以前の第二の群の role_blind の相でだけ空にする（D57）．
+    # 「判断材料になった」は生成の起点にも入力にもしない．
     spec = {
         "kind": "detail",
         "product": view["material"]["name"],
@@ -2180,7 +2153,10 @@ def set_buyer_detail(
 
 
 SPEC_FIELDS = ("target_id", "target_text", "context_text")
-"""指定した記述の原文の情報．role_blind の条件では生成へ渡さない．トピックは両条件で渡す（D57）."""
+"""指定した記述の原文の情報．指定情報を加えない入力（role_blind）では渡さず，トピックは渡す（D57）.
+
+以前の第二の群の記録を読むためと，指定情報を加えない入力で生成し直す補助分析（D76）のために残す.
+"""
 
 
 def generation_context(view: dict[str, Any]) -> dict[str, Any]:
@@ -2602,7 +2578,7 @@ def save_ratings(
 
     理由は，選んだ段階が何を指しているか（例えば「負担だった」の中身が時間か，
     言葉にすることか）を知るために尋ねる．答える負担を増やしすぎないよう任意にする．
-    二群の参加者内比較では後半のあとにも尋ね（phase = 2），質問のキーに「@2」を付ける．
+    参加者内比較では後半のあとにも尋ね（phase = 2），質問のキーに「@2」を付ける．
     """
     require_step(conn, session_id, "rating" if phase == 1 else "rating2")
     suffix = "@2" if phase == 2 else ""

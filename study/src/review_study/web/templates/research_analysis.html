@@ -7,7 +7,7 @@
 {% set eid = plan.experiment.id %}
 <nav class="r-crumbs" aria-label="現在地"><a href="/research">実験の一覧</a>{{ icon("chevron-right", "crumb-sep") }}<a href="/research/experiments/{{ eid }}">{{ plan.experiment.name }}</a>{{ icon("chevron-right", "crumb-sep") }}<span>分析</span></nav>
 <header class="r-page-head">
-  <div><h1>分析</h1><p class="r-meta">{{ plan.experiment.name }}<span>{{ "二群の参加者内比較" if within else "参加者間（旧設計）" }}</span></p></div>
+  <div><h1>分析</h1><p class="r-meta">{{ plan.experiment.name }}<span>{{ "参加者内比較" if within else "参加者間（旧設計）" }}</span></p></div>
   <div class="r-head-side"><span class="r-status {{ 'done' if status == '完了' else ('half' if '締め切り済み' in status else 'open') }}">{{ status }}</span></div>
 </header>
 
@@ -18,19 +18,14 @@
   <div class="table-wrap"><table class="r-plan">
   <thead><tr><th scope="col">仮説</th><th scope="col">比較する内容</th><th scope="col">分母と欠測</th><th scope="col">方法</th><th scope="col">表</th></tr></thead>
   <tbody>
-  <tr><th scope="row">H2<span class="r-role">主検証</span></th>
-    <td>第二の群で，最初の候補が事前の質問内容（不足）に一致した割合．指定箇所を入力する − 入力しない</td>
-    <td>事前に固定した質問内容のすべて．質問なしと生成失敗は不一致．採点の協議待ちは未確定</td>
-    <td>混合効果ロジスティック回帰（方式・順序・課題を固定効果，購入検討者を変量効果）．両側5%，H4とHolm法で調整</td>
-    <td><a href="/research/experiments/{{ eid }}/h2.csv">{{ icon("download") }}h2.csv</a></td></tr>
-  <tr><th scope="row">H4<span class="r-role">補助比較</span></th>
-    <td>第一の群の課題時間（生成待ちを含む）．提案 / 自由記述</td>
+  <tr><th scope="row">H4<span class="r-role">主検証</span></th>
+    <td>課題時間（生成待ちを含む）．提案 / 自由記述</td>
     <td>確定した相．画面を離れた時間と極端に短い記録の扱いは予備調査後に固定</td>
-    <td>対数時間の混合モデル（方式・商品・順序，購入検討者の反復）．両側5%，H2とHolm法で調整</td>
+    <td>対数時間の混合モデル（方式・商品・順序を固定効果，購入検討者を変量効果）．両側5%</td>
     <td><a href="/research/experiments/{{ eid }}/phases.csv">{{ icon("download") }}phases.csv</a></td></tr>
   <tr><th scope="row">H3<span class="r-role">推定</span></th>
-    <td>第一の群の回答枠で，必要な情報を含む回答が得られた割合．提案 − 自由記述</td>
-    <td>招待を作成した時点で抽出した回答枠．割り付け漏れ・回収漏れは欠測として件数を示す</td>
+    <td>回答枠で，必要な情報を含む回答が得られた割合．提案 − 自由記述</td>
+    <td>招待を作成した時点で登録した回答枠（各相の知りたい情報のすべて）．割り付け漏れ・回収漏れは欠測として件数を示す</td>
     <td>差と95%区間（購入検討者・回答者・課題の反復を考慮）．一部の回答を成功とする，欠測を不成功とする感度分析を併記</td>
     <td><a href="/research/experiments/{{ eid }}/frames.csv">{{ icon("download") }}frames.csv</a></td></tr>
   </tbody>
@@ -52,34 +47,13 @@
   </div>
 </section>
 
-<section class="r-section r-panel" aria-labelledby="h2-title">
-  <h2 id="h2-title">H2　指定箇所をモデルに入力すると，トピックだけを入力する場合より，最初の候補が事前に設定した質問内容に一致する割合は高くなるか</h2>
-  {% if not closed.buyer %}{{ locked("購入検討者") }}{% else %}
-  {% set h2 = summary.h2 %}
-  <div class="r-grid-2">
-    {{ share_bars([
-      {"label": "指定箇所を入力する（提案）", "share": h2.role.first.share, "known": h2.role.first.known, "n": h2.role.first.n, "tone": "c1"},
-      {"label": "トピックだけを入力する（対照）", "share": h2.role_blind.first.share, "known": h2.role_blind.first.known, "n": h2.role_blind.first.n, "tone": "c2"},
-    ], "最初の候補の一致（主要）") }}
-    {{ interval(paired.h2, paired.h2.buyers|map(attribute="diff")|list, -1, 1, 0, signed_pt,
-       "購入検討者ごとの差（提案 − 対照）と95%区間", "対照が高い", "提案が高い") }}
-  </div>
-  <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}最終質問の一致（補助）</summary>
-    {{ share_bars([
-      {"label": "指定箇所を入力する（提案）", "share": h2.role.final.share, "known": h2.role.final.known, "n": h2.role.final.n, "tone": "c1"},
-      {"label": "トピックだけを入力する（対照）", "share": h2.role_blind.final.share, "known": h2.role_blind.final.known, "n": h2.role_blind.final.n, "tone": "c2"},
-    ]) }}
-  </details>
-  {% endif %}
-</section>
-
 <section class="r-section r-panel" aria-labelledby="h4-title">
   <h2 id="h4-title">H4　提案の課題時間は自由記述より短いか</h2>
   {% if not closed.buyer %}{{ locked("購入検討者") }}{% else %}
   {% set h4 = summary.h4 %}
   <div class="r-grid-2">
     <div>
-      <p class="r-fig-title">課題時間の中央値（第一の群）</p>
+      <p class="r-fig-title">課題時間の中央値</p>
       <div class="r-stats">{{ stat("提案", num(h4.role.median_sec, 0) ~ "秒", h4.role.n ~ "相") }}{{ stat("自由記述", num(h4.free_text.median_sec, 0) ~ "秒", h4.free_text.n ~ "相") }}{{ stat("未確定の相", (h4.role.unconfirmed_phases + h4.free_text.unconfirmed_phases) ~ "件") }}</div>
     </div>
     {{ interval(paired.h4.log, paired.h4.buyers|map(attribute="log_ratio")|list, -1.0986, 1.0986, 0, times,

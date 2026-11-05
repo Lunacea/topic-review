@@ -328,7 +328,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             facts["dataset"].append(f"商品{slot['ord'] + 1}：レビュー {reviews}件，質問内容 {sum(kinds.values())}件（{parts}）")
         if frames is not None:
             facts["dataset"].append(f"回答枠：{sum(f['status'] not in ('not_started', 'incomplete') for f in frames)}件（H3の分母）")
-        facts["analysis"].append("H2・H4：" + ("表示中（購入検討者は締め切り済み）" if closed["buyer"] else "購入検討者を締め切ると表示する"))
+        facts["analysis"].append("H4：" + ("表示中（購入検討者は締め切り済み）" if closed["buyer"] else "購入検討者を締め切ると表示する"))
         if ov["within"]:
             facts["analysis"].append("H3：" + ("表示中（使用経験者は締め切り済み）" if closed["answer"] else "使用経験者を締め切ると表示する"))
         return facts
@@ -342,7 +342,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "subjects": [f"使用経験者：完了 {owners['finished']}人，実施中 {owners['active']}人", "判定者：" + ("，".join(coders) if coders else "取り込みなし")],
             "dataset": [f"レビュー {reviews}件，対象の言及 {len(page['mentions'])}件"],
             "analysis": ["A1：" + ("表示中（締め切り済み）" if closed else "使用経験者を締め切ると表示する"),
-                         f"予測に必要な数：直接の回答 {owner.A1_MIN_DIRECT}件，投稿済みの判定 {owner.A1_MIN_POSTED}件（後者は未確定，Q16）"],
+                         f"情報が得られたとする件数：直接の回答 1件以上，投稿済みの判定 {owner.A1_MIN_POSTED}件以上（後者は未確定，Q16）"],
         }
 
 
@@ -497,22 +497,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     ORDER_LABELS = {0: "商品1が先", 1: "商品2が先"}
 
-    def within_orders(invites: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-        """群ごとの4通りの順（条件の順 × 商品の順）の招待数と完了数．釣り合いを確かめる."""
-        out: dict[str, dict[tuple[str, int], dict[str, Any]]] = {g: {} for g in trial.GROUPS}
-        for g, pair in trial.GROUPS.items():
-            for conds in (pair, pair[::-1]):
-                for first in (0, 1):
-                    label = " → ".join(trial.CONDITION_LABELS_JA[x].split("（")[0] for x in conds)
-                    out[g][("→".join(conds), first)] = {"conditions": label, "first": ORDER_LABELS[first],
-                                                        "invites": 0, "finished": 0}
+    def within_orders(invites: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """4通りの順（方式の順 × 商品の順）の招待数と完了数．釣り合いを確かめる.
+
+        以前の第二の群（g2）の招待は数えない．
+        """
+        pair = trial.WITHIN_PAIR
+        out: dict[tuple[str, int], dict[str, Any]] = {}
+        for conds in (pair, pair[::-1]):
+            for first in (0, 1):
+                label = " → ".join(trial.CONDITION_LABELS_JA[x] for x in conds)
+                out[("→".join(conds), first)] = {"conditions": label, "first": ORDER_LABELS[first],
+                                                 "invites": 0, "finished": 0}
         for i in invites:
-            if i["grp"] in out:
-                key = ("→".join(json.loads(i["conditions"] or "[]")), i["first_slot"])
-                if key in out[i["grp"]]:
-                    out[i["grp"]][key]["invites"] += 1
-                    out[i["grp"]][key]["finished"] += i["state"] == "finished"
-        return {g: list(v.values()) for g, v in out.items()}
+            key = ("→".join(json.loads(i["conditions"] or "[]")), i["first_slot"])
+            if i["grp"] == trial.WITHIN_GROUP and key in out:
+                out[key]["invites"] += 1
+                out[key]["finished"] += i["state"] == "finished"
+        return list(out.values())
 
     def _step(id_: str, title: str, does: str, state: str) -> dict[str, str]:
         return {"id": id_, "title": title, "does": does, "state": state}
@@ -533,7 +535,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         methods = {a["id"]: a["method"] for a in plan["arms"]}
         for i in ov["invites"]:
             i["method"] = methods.get(i["arm_id"], "")
-        keys = list(trial.GROUPS) if ov["within"] else [a["method"] for a in plan["arms"]]
+        keys = [trial.WITHIN_GROUP] if ov["within"] else [a["method"] for a in plan["arms"]]
         by_group = {k: _tally([i for i in ov["invites"] if (i["grp"] if ov["within"] else i["method"]) == k]) for k in keys}
         ctx: dict[str, Any] = {
             **ov,
@@ -550,10 +552,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "on_failure": "生成できなかったとき",
                 "candidates": "候補の数",
                 "attempts": "生成の試行回数",
-                "frame_per_kind": "回答枠：種類ごとの数（0は全件）",
             },
-            "undecided": {"candidates": "Q07", "attempts": "Q07", "frame_per_kind": "Q17"},
-            "group_labels": trial.GROUP_LABELS_JA,
+            "undecided": {"candidates": "Q07", "attempts": "Q07"},
             "sentiment_labels": trial.SENTIMENT_LABELS_JA,
             "sessions": sessions,
             "by_group": by_group,
@@ -573,7 +573,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             a_done = bool(a["targets"]) and a["done"] == a["targets"]
             steps = [
                 _step("plan", "計画を確認する", "商品・課題文・質問内容と画面の設定を，招待の作成前に確認します．", "done"),
-                _step("invite", "購入検討者を招待する", "群ごとに4件を1まとまりとして招待を作成し，同じ層では番号の小さい順に配布します．",
+                _step("invite", "購入検討者を招待する", "方式の順2通り × 商品の順2通りの4件を1まとまりとして招待を作成し，同じ層では番号の小さい順に配布します．",
                       "done" if closed["buyer"] else ("now" if not buyers["invites"] else "done")),
                 _step("run", "購入検討者の実施状況を確認する", "完了した人数と，4通りの順序の均衡を確認します．",
                       "done" if closed["buyer"] else ("now" if buyers["invites"] else "todo")),
@@ -581,13 +581,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                       "done" if closed["buyer"] else ("now" if buyers["finished"] else "todo")),
                 _step("score-q", "質問を採点する", "方式を伏せた採点表に2名が記入し，取り込みます．判定が異なる行は協議して取り込みます．",
                       "done" if closed["buyer"] and q_done else ("now" if closed["buyer"] else "todo")),
-                _step("answer", "使用経験者に回答を求める", "第一の群の質問に，商品ごとの使用経験者が回答します．",
+                _step("answer", "使用経験者に回答を求める", "回答枠に対応づけた質問に，商品ごとの使用経験者が回答します．",
                       "done" if closed["answer"] else ("now" if q_done or answers else "todo")),
                 _step("close-answer", "使用経験者の受付を締め切る", "回答の収集を終了します．これで実験の実施は完了です．",
                       "done" if closed["answer"] else ("now" if by_slot and any(t["finished"] for t in by_slot.values()) else "todo")),
                 _step("score-a", "回答を採点する", "回答が必要な情報を含むかを2名が採点し，取り込みます．",
                       "done" if closed["answer"] and a_done else ("now" if closed["answer"] else "todo")),
-                _step("analyze", "分析する", "締め切った後に，H2・H3・H4の結果と分析用の表を確認します．",
+                _step("analyze", "分析する", "締め切った後に，H3・H4の結果と分析用の表を確認します．",
                       "now" if closed["buyer"] and closed["answer"] else "todo"),
             ]
             ctx |= {
@@ -673,14 +673,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         experiment_id: str,
         stratum: str = Form(default=""),
         blocks: str = Form(default="1"),
-        group: str = Form(default=""),
     ):
         guard(request)
         c = conn()
         try:
-            created = trial.create_invites(
-                c, experiment_id, stratum=stratum.strip(), blocks=_count(blocks), group=group.strip()
-            )
+            created = trial.create_invites(c, experiment_id, stratum=stratum.strip(), blocks=_count(blocks))
         except trial.TrialError as exc:
             return back(f"/research/experiments/{experiment_id}", error=str(exc), anchor="invite")
         plan = trial.plan(c, experiment_id)
@@ -1320,7 +1317,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         view = trial.page(c, session, 1)
         method = trial.method_of(session, 1)
         within = trial.is_within(session)
-        # 二群の参加者内比較では，前半と後半で方式が変わることがある．後半の教示は後半の課題の画面で示す．
+        # 参加者内比較では，前半と後半で方式が変わることがある．後半の教示は後半の課題の画面で示す．
         return render(
             request,
             "p_intro.html",
@@ -1931,7 +1928,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return render(request, "a_task.html", {"item": None, "error": error})
         current = items[0]
         answer.mark_shown(c, session["id"], current["id"])
-        # 使用条件を尋ねない計画（二群の参加者内比較）では，条件の欄を出さない．
+        # 使用条件を尋ねない計画（参加者内比較）では，条件の欄を出さない．
         form = (
             answer.conditions_form(c, session)
             if answer.asks_conditions(c, session)
@@ -2014,10 +2011,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/research/experiments/{experiment_id}/answer-sheet.csv")
     def research_answer_sheet(request: Request, experiment_id: str):
         return within_csv(request, experiment_id, "answer-sheet")
-
-    @app.get("/research/experiments/{experiment_id}/h2.csv")
-    def research_h2(request: Request, experiment_id: str):
-        return within_csv(request, experiment_id, "h2")
 
     @app.get("/research/experiments/{experiment_id}/frames.csv")
     def research_frames(request: Request, experiment_id: str):
@@ -2388,7 +2381,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             _step("posted", "投稿済みレビューの言及を判定する",
                   "対象の言及ごとに，ほかのレビューの同じトピックの記述を2名が抽出・判定し，取り込みます．",
                   "done" if posted["pairs"] and not posted["pending"] else ("now" if closed else "todo")),
-            _step("analyze", "A1を分析する", "締め切った後に，二つの情報源の予測誤差と，予測できた記述の範囲を確認します．",
+            _step("analyze", "A1を分析する", "締め切った後に，記述ごとの回答と投稿済みレビューの判定の件数，情報が得られた記述の数を確認します．",
                   "now" if closed else "todo"),
         ]
         return render(

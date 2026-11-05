@@ -575,7 +575,8 @@ CREATE TABLE IF NOT EXISTS trial_invite (
   grp           TEXT NOT NULL DEFAULT '',
   conditions    TEXT NOT NULL DEFAULT ''
 );
--- grp と conditions は二群の参加者内比較（design = within）の招待だけが持つ．
+-- grp と conditions は参加者内比較（design = within）の招待だけが持つ．grp は g1．以前の第二の群（g2）の
+-- 行は読み込めるが，新しく作らず，集計にも含めない（D76）．
 -- conditions は前半・後半の生成条件の JSON 配列（例 ["role","free_text"]）．空なら arm の方式を両方に使う．
 
 -- reusable の招待（デモ用）だけは，終わったセッションのあとに同じコードで
@@ -833,7 +834,7 @@ CREATE TABLE IF NOT EXISTS answer_event (
 );
 CREATE INDEX IF NOT EXISTS answer_event_session ON answer_event(session_id, name);
 
--- 第一の群で回答を求める質問内容の枠．招待を作る時点（生成の前）に無作為に抽出する．
+-- 回答を求める知りたい情報の枠．招待を作る時点（生成の前）に各相の知りたい情報をすべて登録する（D84）．
 -- 質問が作られなかった枠も分母に残す．
 CREATE TABLE IF NOT EXISTS answer_frame (
   id            TEXT PRIMARY KEY,

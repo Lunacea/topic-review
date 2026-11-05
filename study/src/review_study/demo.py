@@ -34,9 +34,11 @@ DEMO_UI = {"target_unit": "mention", "detail_fields": "cases_forms", "confirm": 
 """研究2のデモの画面の設定．言及を反応の対象にし，「どの場合について」と「どんな情報を」を使い，
 推定した依頼を購入検討者に確かめてもらう．"""
 DEMO_WITHIN_EXPERIMENT = "デモ（研究2・二群の参加者内比較）"
-DEMO_WITHIN_CODES = {"g1": "demo-g1", "g2": "demo-g2"}
-"""現在の研究2の本実験の形．g1 は前半が提案・後半が自由記述，g2 は前半が指定情報を渡す条件・後半が
-渡さない条件（どちらも1件目の商品から）．本実験では四通りの順を招待のまとまりで均衡化する．"""
+DEMO_WITHIN_CODES = {"role": "demo-g1", "free_text": "demo-g1-free"}
+"""現在の研究2の本実験の形．キーは前半の方式で，demo-g1 は前半が提案の方式・後半が自由記述，
+demo-g1-free はその逆（どちらも1件目の商品から）．本実験では四通りの順を招待のまとまりで均衡化する.
+
+計画の名前（DEMO_WITHIN_EXPERIMENT）は，作成済みのデモのデータベースで同じ計画を指すように変えない．"""
 DEMO_WITHIN_ANSWER_CODE = "demo-answer-g1"
 DEMO_OWNER_A1_EXPERIMENT = "デモ（研究1・A1）"
 DEMO_OWNER_A1_CODE = "demo-owner-a1"
@@ -201,21 +203,21 @@ def setup(conn: sqlite3.Connection, *, max_span_chars: int = 120) -> dict[str, A
             note=DEMO_NOTE,
             ui={**DEMO_UI, "design": "within"},
         )
-        for group, code in DEMO_WITHIN_CODES.items():
+        for first, code in DEMO_WITHIN_CODES.items():
+            order = [first, *(m for m in trial.WITHIN_PAIR if m != first)]
             trial.create_invite(
                 conn,
                 within_id,
-                method=trial.CONDITION_METHOD[trial.GROUPS[group][0]],
+                method=first,
                 first_slot=0,
-                stratum=f"{group}:デモ",
-                label=f"デモ（{trial.GROUP_LABELS_JA[group]}）",
+                stratum="デモ",
+                label=f"デモ（{' → '.join(trial.CONDITION_LABELS_JA[m] for m in order)}）",
                 code=code,
                 reusable=True,
-                group=group,
-                conditions=trial.GROUPS[group],
+                conditions=order,
             )
         answer.create_answer_invite(
-            conn, within_id, slot_ord=0, label="デモ（第一の群の回答）", code=DEMO_WITHIN_ANSWER_CODE, reusable=True
+            conn, within_id, slot_ord=0, label="デモ（使用経験者の回答）", code=DEMO_WITHIN_ANSWER_CODE, reusable=True
         )
     a1_id = content_id("exp", DEMO_OWNER_A1_EXPERIMENT)
     if not conn.execute("SELECT 1 FROM owner_plan WHERE experiment_id = ?", (a1_id,)).fetchone():

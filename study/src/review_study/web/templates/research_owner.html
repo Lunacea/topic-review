@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import need %}
-{% from "_research_ui.html" import logic_map, axis, stepper, step_head, stat, stacked, close_form, upload_form, notice, locked %}
+{% from "_research_ui.html" import logic_map, stepper, step_head, stat, stacked, close_form, upload_form, notice, locked %}
 {% block title %}研究1：{{ plan.name }}{% endblock %}
 {% block nav %}{% include "_research_nav.html" %}{% endblock %}
 {% block main_class %}r-wide-main{% endblock %}
@@ -94,11 +94,11 @@
   {{ step_head(steps, "analyze") }}
   <div class="r-step-body">
     <div class="table-wrap"><table class="r-plan">
-    <thead><tr><th scope="col">比較する内容</th><th scope="col">分母</th><th scope="col">方法</th></tr></thead>
+    <thead><tr><th scope="col">示す内容</th><th scope="col">分母</th><th scope="col">方法</th></tr></thead>
     <tbody><tr>
-      <td>除いた一人の使用経験者の一致（1）・異なる（0）を，ほかの使用経験者の直接回答と投稿済みレビューの言及の集計で予測した二乗誤差</td>
-      <td>事前に固定した全記述．両方の情報源で予測できた共通の記述で誤差を比較し，情報源ごとに予測できた記述の数を併記．経験していない回答は除いて件数を示す</td>
-      <td>記述ごとに平均した誤差の差（投稿済み − 直接）．商品ごとに示し，区間の計算法は予備調査後に固定（Q16）</td>
+      <td>記述ごとの，使用経験者の直接の回答（同じ経験・異なる経験・経験していない）と，投稿済みレビューの言及の判定の件数</td>
+      <td>事前に固定した全記述．情報源ごとに，情報が得られた記述（直接の回答，または同じ経験か異なる経験の判定が1件以上）の数を示す．経験していない回答は除いて件数を示す</td>
+      <td>件数と区間を示す記述的な評価．割合と区間の計算法は予備調査後に固定する（Q16）</td>
     </tr></tbody>
     </table></div>
     {% if not a1 %}<p class="muted">言及を対象にした計画ではないので，A1は計算しません．</p>
@@ -106,40 +106,20 @@
     {% else %}
     {% set total = a1.mentions_total %}
     <div class="r-grid-2">
-      <figure class="r-shares"><figcaption class="r-fig-title">予測できた記述（全{{ total }}件のうち）</figcaption>
-      {% for label, value in [("直接回答", a1.coverage.direct), ("投稿済みレビュー", a1.coverage.posted), ("両方（誤差を比較する記述）", a1.coverage.both)] %}
+      <figure class="r-shares"><figcaption class="r-fig-title">情報が得られた記述（全{{ total }}件のうち）</figcaption>
+      {% for label, value in [("直接の回答", a1.coverage.direct), ("投稿済みレビュー", a1.coverage.posted), ("両方", a1.coverage.both)] %}
         <div class="r-share-row"><span class="r-share-label">{{ label }}</span><span class="r-share-track" title="{{ label }}：{{ value }} / {{ total }}件">{% if total %}<span class="r-share-fill c1" style="width: {{ (value / total * 100)|round(1) }}%"></span>{% endif %}</span><span class="r-share-value">{{ value }}<span class="r-share-n">/ {{ total }}件</span></span></div>
       {% endfor %}
       </figure>
       <div class="r-stats">
-        {{ stat("直接回答の誤差", num(a1.error.direct_mean, 3), a1.error.common_mentions ~ "記述の平均") }}
-        {{ stat("投稿済みの誤差", num(a1.error.posted_mean, 3)) }}
-        {{ stat("差（投稿済み − 直接）", num(a1.error.posted_minus_direct, 3), "正なら直接回答の誤差が小さい") }}
         {{ stat("使用経験者", a1.owners ~ "人") }}
+        {{ stat("投稿済みレビューに言及がない記述", a1.coverage.posted_no_mention ~ "件") }}
       </div>
     </div>
-    {% set rows = a1.mentions|selectattr("common_pairs")|list %}
-    {% if rows %}
-    <figure class="r-dumbbell">
-      <figcaption class="r-fig-title">記述ごとの二乗誤差（0に近いほど予測が正確）<span class="r-legend"><span><i class="r-key c1" aria-hidden="true"></i>直接回答</span><span><i class="r-key c2" aria-hidden="true"></i>投稿済みレビュー</span></span></figcaption>
-      {% for m in rows %}{% set d, q = m.common_direct_error, m.common_posted_error %}
-      <div class="r-db-row">
-        <span class="r-share-label">{{ m.mention_key }}<span class="r-share-n">{{ m.topic }}</span></span>
-        <span class="r-db-track">
-          <span class="r-db-line" style="left: {{ ([d, q]|min * 100)|round(2) }}%; width: {{ (([d, q]|max - [d, q]|min) * 100)|round(2) }}%"></span>
-          <span class="r-db-dot c1" style="left: {{ (d * 100)|round(2) }}%" title="直接回答 {{ num(d, 3) }}"></span>
-          <span class="r-db-dot c2" style="left: {{ (q * 100)|round(2) }}%" title="投稿済み {{ num(q, 3) }}"></span>
-        </span>
-        <span class="r-share-value">{{ num(d, 2) }} / {{ num(q, 2) }}</span>
-      </div>
-      {% endfor %}
-      {{ axis(["0", "0.5", "1"]) }}
-    </figure>
-    {% endif %}
     <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}記述ごとの値<span class="r-count">{{ a1.mentions|length }}件</span></summary>
       <div class="table-wrap"><table>
-      <thead><tr><th scope="col">言及</th><th scope="col" class="num">直接回答</th><th scope="col" class="num">経験なし</th><th scope="col" class="num">同じ / 異なる / 判断できない</th><th scope="col" class="num">協議待ち</th><th scope="col" class="num">誤差（直接 / 投稿済み）</th></tr></thead>
-      <tbody>{% for m in a1.mentions %}<tr><td>{{ m.mention_key }}　{{ m.topic }}</td><td class="num">{{ m.reports }}</td><td class="num">{{ m.not_experienced }}</td><td class="num">{{ m.posted_same }} / {{ m.posted_different }} / {{ m.posted_undecidable }}</td><td class="num">{{ m.posted_pending }}</td><td class="num">{{ num(m.common_direct_error, 3) }} / {{ num(m.common_posted_error, 3) }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">言及</th><th scope="col" class="num">直接の回答（同じ / 異なる）</th><th scope="col" class="num">経験なし</th><th scope="col" class="num">投稿済み（同じ / 異なる / 判断できない）</th><th scope="col" class="num">協議待ち</th></tr></thead>
+      <tbody>{% for m in a1.mentions %}<tr><td>{{ m.mention_key }}　{{ m.topic }}</td><td class="num">{{ m.consistent }} / {{ m.inconsistent }}</td><td class="num">{{ m.not_experienced }}</td><td class="num">{{ m.posted_same }} / {{ m.posted_different }} / {{ m.posted_undecidable }}</td><td class="num">{{ m.posted_pending }}</td></tr>{% endfor %}</tbody>
       </table></div>
     </details>
     {% endif %}
