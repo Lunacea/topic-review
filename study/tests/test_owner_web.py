@@ -11,6 +11,8 @@ from fastapi.testclient import TestClient
 from review_study import demo, owner
 from review_study.web.app import create_app
 
+PROFILE = {"posted_review": "no", "usage_period": "1y_3y", "usage_frequency": "daily"}
+
 
 @pytest.fixture
 def setup(settings, conn):
@@ -50,22 +52,23 @@ def test_an_owner_goes_from_conditions_to_the_end_with_the_demo_code(setup, conn
     client = TestClient(setup["app"])
     first = client.post("/o", data={"code": setup["code"]})
     assert "あなたの使い方" in first.text and 'name="scene"' in first.text
-    client.post("/o/conditions", data=_conditions())
+    client.post("/o/conditions", data={**_conditions(), **PROFILE})
     task = client.post("/o/task/brief")
     span = _spans(conn, setup["owner_exp"])[0]
     assert "q1-" not in task.text  # トピックを選ぶまで答える欄はない
     task = _open_topic(client, conn, setup["owner_exp"], span)
-    assert "問1" in task and "問2" in task and "この記述で思い浮かべた使い方が違うとき" in task
+    mention = owner._page_from_snapshot(conn, owner.owner_plan(conn, setup["owner_exp"])["snapshot_id"])["mentions"][span]
+    assert owner.CHOICE_STEM in task and mention["content"] in task and mention["opposite"] in task
+    assert "問1" not in task and "問2" not in task and "一致しますか" not in task and 'name="depends"' not in task
+    assert "この記述で思い浮かべた使い方が違うとき" in task  # 使用条件を尋ねる以前の案の計画だけに出る
     missing = client.post("/o/task/reaction", data={"span_id": span}, follow_redirects=False)
     assert "error=" in missing.headers["location"]
-    saved = client.post(
-        "/o/task/reaction",
-        data={"span_id": span, "consistency": "inconsistent", "depends": ["scene"], **_conditions("旅行先")},
-    )
-    assert all(t in saved.text for t in ("経験と異なる", "使用場面・環境で異なる", "使い方：旅行先"))
+    saved = client.post("/o/task/reaction", data={"span_id": span, "choice": "opposite", **_conditions("旅行先")})
+    assert mention["opposite"] in saved.text.split('id="input"')[1] and "使い方：旅行先" in saved.text
     session_id = client.cookies.get("osid")
     reaction = owner.current_reactions(conn, session_id)[span]
-    assert reaction["condition"]["scene"] == "旅行先" and reaction["depends"] == ["scene"]
+    assert reaction["condition"]["scene"] == "旅行先" and reaction["consistency"] == "inconsistent"
+    assert reaction["choice_order"] == ",".join(owner.choice_order(session_id, span))
     reflection = client.post("/o/task/confirm")
     assert "振り返り" in reflection.text
     done = client.post("/o/reflection", data={"missing": "音の高さの違いは選べなかった"})
@@ -78,14 +81,14 @@ def test_an_owner_goes_from_conditions_to_the_end_with_the_demo_code(setup, conn
 def test_the_owner_page_does_not_show_other_owners_reactions(setup, conn):
     first = TestClient(setup["app"])
     first.post("/o", data={"code": setup["code"]})
-    first.post("/o/conditions", data=_conditions())
+    first.post("/o/conditions", data={**_conditions(), **PROFILE})
     first.post("/o/task/brief")
     span = _spans(conn, setup["owner_exp"])[0]
-    first.post("/o/task/reaction", data={"span_id": span, "consistency": "consistent"})
+    first.post("/o/task/reaction", data={"span_id": span, "choice": "content"})
     other = TestClient(setup["app"])
     code = owner.create_owner_invite(conn, setup["owner_exp"])
     other.post("/o", data={"code": code})
-    other.post("/o/conditions", data=_conditions())
+    other.post("/o/conditions", data={**_conditions(), **PROFILE})
     page = other.post("/o/task/brief").text
     assert "reaction-tag" not in page and "まだ答えていません" in page
 
@@ -95,7 +98,7 @@ def test_a_buyer_judges_every_sentence_with_the_assigned_display(setup, conn):
     for i in range(10):
         code = owner.create_owner_invite(conn, setup["owner_exp"])
         sid = owner.start_owner_session(conn, code)["id"]
-        owner.save_conditions(conn, sid, _conditions())
+        owner.save_conditions(conn, sid, _conditions(), profile=PROFILE)
         owner.save_reaction(conn, sid, spans[0], "consistent", ["scene"] if i % 2 else [])
         owner.confirm_owner_task(conn, sid)
         owner.save_owner_reflection(conn, sid, {})
@@ -130,7 +133,7 @@ def test_the_d1_display_shows_only_the_helpful_count(setup, conn):
     span = _spans(conn, setup["owner_exp"])[0]
     code = owner.create_owner_invite(conn, setup["owner_exp"])
     sid = owner.start_owner_session(conn, code)["id"]
-    owner.save_conditions(conn, sid, _conditions())
+    owner.save_conditions(conn, sid, _conditions(), profile=PROFILE)
     owner.save_reaction(conn, sid, span, "consistent", [])
     owner.confirm_owner_task(conn, sid)
     owner.save_owner_reflection(conn, sid, {})
@@ -138,7 +141,7 @@ def test_the_d1_display_shows_only_the_helpful_count(setup, conn):
     if grp != "display":  # 表示群の反応がなければ第二段階を作れない
         code = owner.create_owner_invite(conn, setup["owner_exp"])
         sid = owner.start_owner_session(conn, code)["id"]
-        owner.save_conditions(conn, sid, _conditions())
+        owner.save_conditions(conn, sid, _conditions(), profile=PROFILE)
         owner.save_reaction(conn, sid, span, "consistent", [])
         owner.confirm_owner_task(conn, sid)
         owner.save_owner_reflection(conn, sid, {})
@@ -165,12 +168,12 @@ def test_the_research_page_shows_groups_and_h1(setup, conn):
 def test_invalid_reaction_post_preserves_previous_conditions(setup, conn):
     client = TestClient(setup["app"])
     client.post("/o", data={"code": setup["code"]})
-    client.post("/o/conditions", data=_conditions())
+    client.post("/o/conditions", data={**_conditions(), **PROFILE})
     client.post("/o/task/brief")
     span = _spans(conn, setup["owner_exp"])[0]
-    client.post("/o/task/reaction", data={"span_id": span, "consistency": "consistent"})
-    bad = client.post("/o/task/reaction", data={"span_id": span, "consistency": "invalid", **_conditions("旅行先")})
-    assert "問1の答えが不正" in bad.text
+    client.post("/o/task/reaction", data={"span_id": span, "choice": "content"})
+    bad = client.post("/o/task/reaction", data={"span_id": span, "choice": "invalid", **_conditions("旅行先")})
+    assert "選んだ答えが不正" in bad.text
     reaction = owner.current_reactions(conn, client.cookies.get("osid"))[span]
     assert reaction["condition"]["scene"] == "寝室（大人）"
     csv_text = client.get(f"/research/owner/{setup['owner_exp']}/sessions.csv").text
@@ -187,19 +190,20 @@ def test_usage_question_answers_survive_validation_and_are_visible_to_researcher
     client = TestClient(setup["app"])
     first = client.post("/o", data={"code": owner.create_owner_invite(conn, exp)})
     assert "電源を入れる操作" in first.text
-    incomplete = client.post("/o/conditions", data={**_conditions(), "usage:power": "正面のボタン"})
+    incomplete = client.post("/o/conditions", data={**_conditions(), **PROFILE, "usage:power": "正面のボタン"})
     assert "正面のボタン" in incomplete.text and "確認の質問" in incomplete.text
     assert owner.get_owner_session(conn, client.cookies.get("osid"))["grp"] is None
-    complete = client.post("/o/conditions", data={**_conditions(), "usage:power": "正面のボタン", "usage:setting": "上部のダイヤル"})
-    assert "問1" in complete.text
+    complete = client.post("/o/conditions", data={**_conditions(), **PROFILE, "usage:power": "正面のボタン", "usage:setting": "上部のダイヤル"})
+    assert "あなたの経験に近いもの" in complete.text
     research = client.get(f"/research/owner/{exp}").text
-    assert "正面のボタン" in research and "課題時間と使用確認" in research
+    assert "正面のボタン" in research and "課題時間，参加者の記録，使用確認" in research
+    assert "1年以上3年未満" in research and "ほぼ毎日" in research  # 参加者の記録は選択肢の名前で示す
 
 
 def test_the_owner_page_uses_the_same_topic_buttons_and_cards_as_the_buyer_page(setup, conn):
     client = TestClient(setup["app"])
     client.post("/o", data={"code": setup["code"]})
-    client.post("/o/conditions", data=_conditions())
+    client.post("/o/conditions", data={**_conditions(), **PROFILE})
     page = client.post("/o/task/brief").text
     span = _spans(conn, setup["owner_exp"])[0]
     assert 'id="rtopic-' in page and 'class="mention-mark' not in page  # トピックを選ぶまで強調しない
@@ -208,14 +212,14 @@ def test_the_owner_page_uses_the_same_topic_buttons_and_cards_as_the_buyer_page(
     assert f'id="m-{span}"' in page and 'class="react-card"' in page and 'class="chip-toggle"' in page
     assert "details class=\"sentence\"" not in page  # 以前の文ごとの開閉メニューは使わない
     assert '<ol class="how-steps"' in page and 'class="sample"' in page  # 指示は手順と部品の見本で示す
-    saved = client.post("/o/task/reaction", data={"span_id": span, "consistency": "consistent", **_conditions()}, follow_redirects=False)
+    saved = client.post("/o/task/reaction", data={"span_id": span, "choice": "content", **_conditions()}, follow_redirects=False)
     assert saved.headers["location"].endswith(f"#m-{span}")  # 送信後は答えたカードの位置へ戻す
 
 
 def test_the_owner_sees_the_product_information_after_the_instructions(setup, conn):
     client = TestClient(setup["app"])
     client.post("/o", data={"code": setup["code"]})
-    page = client.post("/o/conditions", data=_conditions()).text
+    page = client.post("/o/conditions", data={**_conditions(), **PROFILE}).text
     assert 'id="brief-go"' in page and "カスタマーレビュー" not in page
     page = client.post("/o/task/brief").text
     assert 'id="product"' in page and "仕様" in page and "商品の説明" in page and "カスタマーレビュー" in page
@@ -231,7 +235,7 @@ def test_the_owner_can_use_generic_reactions_in_the_pilot(conn, settings):
     for method, code in result["owner_codes"].items():
         client = TestClient(app)
         client.post("/o", data={"code": code})
-        client.post("/o/conditions", data=_conditions())
+        client.post("/o/conditions", data={**_conditions(), **PROFILE})
         page = client.post("/o/task/brief").text
         session = owner.get_owner_session(conn, client.cookies.get("osid"))
         assert session["method"] == method
@@ -253,7 +257,7 @@ def test_the_owner_can_use_generic_reactions_in_the_pilot(conn, settings):
 def test_the_owner_can_report_experience_on_topics_not_in_the_reviews(setup, conn):
     client = TestClient(setup["app"])
     client.post("/o", data={"code": setup["code"]})
-    client.post("/o/conditions", data=_conditions())
+    client.post("/o/conditions", data={**_conditions(), **PROFILE})
     page = client.post("/o/task/brief").text
     page_data = owner._page_from_snapshot(conn, owner.owner_plan(conn, setup["owner_exp"])["snapshot_id"])
     absent = page_data["absent_topics"][0]

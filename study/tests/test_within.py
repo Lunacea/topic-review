@@ -355,12 +355,22 @@ def test_phase_rows_include_generation_wait_and_unconfirmed_phases(conn, setting
 # --- 研究1：A1 ---------------------------------------------------------------
 
 
+OWNER_PROFILE = {"posted_review": "yes", "usage_period": "6m_1y", "usage_frequency": "weekly"}
+
+
+def _owner_session(conn, exp: str) -> str:
+    sid = owner.start_owner_session(conn, owner.create_owner_invite(conn, exp))["id"]
+    assert owner.owner_step(conn, sid) == "conditions"  # 参加者の記録を先に尋ねる
+    owner.save_conditions(conn, sid, {}, profile=OWNER_PROFILE)
+    assert owner.owner_step(conn, sid) == "task"  # 使用条件は尋ねない
+    return sid
+
+
 def _owner(conn, exp: str, answers: dict[str, str]) -> str:
-    code = owner.create_owner_invite(conn, exp)
-    sid = owner.start_owner_session(conn, code)["id"]
-    assert owner.owner_step(conn, sid) == "task"  # 使用条件を尋ねない
-    for mention_id, consistency in answers.items():
-        owner.save_reaction(conn, sid, mention_id, consistency, [])
+    """answers は言及 → 選んだもの（content，opposite，not_experienced）."""
+    sid = _owner_session(conn, exp)
+    for mention_id, choice in answers.items():
+        owner.save_choice(conn, sid, mention_id, choice)
     owner.confirm_owner_task(conn, sid)
     owner.save_owner_reflection(conn, sid, {})
     return sid
@@ -372,9 +382,8 @@ def test_a1_counts_reports_and_judgments_per_mention_with_fixed_denominators(con
     page = owner._page_from_snapshot(conn, owner.owner_plan(conn, exp)["snapshot_id"])
     target = next(mid for mid, m in page["mentions"].items() if m["key"] == "p1m4")
     with pytest.raises(trial.TrialError, match="尋ねない"):
-        code = owner.create_owner_invite(conn, exp)
-        owner.set_sentence_condition(conn, owner.start_owner_session(conn, code)["id"], target, {"scene": "x"})
-    for value in ("consistent", "consistent", "inconsistent", "not_experienced"):
+        owner.set_sentence_condition(conn, _owner_session(conn, exp), target, {"scene": "x"})
+    for value in ("content", "content", "opposite", "not_experienced"):
         _owner(conn, exp, {target: value})
     assert conn.execute("SELECT COUNT(*) AS n FROM owner_condition").fetchone()["n"] == 0
 
@@ -398,7 +407,8 @@ def test_a1_counts_reports_and_judgments_per_mention_with_fixed_denominators(con
     assert row["posted_share"] == 0.5
     # 一人を除いた照合（予測の誤差）は出さない（D77，D79）
     assert "rows" not in result and "error" not in result and not any("error" in k for k in row)
-    assert result["mentions_total"] == len(page["mentions"])  # 事前に固定した全記述を分母にする
+    assert result["mentions_total"] == len(page["mentions"])  # 事前に固定した全記述（採用した言及）を分母にする
+    assert result["mentions_excluded"] == len(page["excluded_mentions"]) > 0
     assert result["coverage"] == {"direct": 1, "posted": 1, "both": 1, "posted_no_mention": len(page["mentions"]) - 1}
     strict = owner.a1_analysis(conn, exp, min_posted=3)
     assert strict["coverage"]["posted"] == 0 and strict["coverage"]["both"] == 0  # 判定が足りなければ得られないとする
@@ -478,8 +488,10 @@ def test_demo_within_codes_walk_through_both_orders_and_the_research_tables(sett
     assert research.get(f"/research/experiments/{exp}/h2.csv").status_code == 404  # 以前のH2の表はない
     owner_client = TestClient(app)
     landing = owner_client.post("/o", data={"code": result["owner_a1_code"]}, follow_redirects=True)
-    assert "使い方" not in landing.text.split("この画面ですること")[0] or "/o/task" in str(landing.url)
-    assert str(landing.url).endswith("/o/task")
+    assert str(landing.url).endswith("/o/conditions")  # 最初に参加者の記録を尋ねる
+    assert "レビューを投稿したことがありますか" in landing.text and 'name="scene"' not in landing.text
+    task = owner_client.post("/o/conditions", data=OWNER_PROFILE, follow_redirects=True)
+    assert str(task.url).endswith("/o/task")
     answer_client = TestClient(app)
     gated = answer_client.post("/a", data={"code": result["within_answer_code"]}, follow_redirects=True)
     assert "この画面ですること" in gated.text and 'id="brief-go"' in gated.text  # 作業の前に指示を示す
@@ -626,8 +638,13 @@ def test_owner_invites_closing_and_posted_judgments_from_the_screen(conn, settin
     material_id = trial.plan(conn, demo.setup(conn)["experiment_id"])["slots"][0]["material_id"]
     exp = owner.create_owner_plan(conn, name="A1画面", material_id=material_id, conditions={})
     research = TestClient(create_app(settings), follow_redirects=False)
-    created = research.post(f"/research/owner/{exp}/invites", data={"count": "3", "label": "大学"})
-    assert created.text.count("<code>") == 3
+    refused = research.post(f"/research/owner/{exp}/invites", data={"count": "1", "label": "大学"})
+    assert "error=" in refused.headers["location"]  # 募集の経路と筆者との関係は必須
+    created = research.post(f"/research/owner/{exp}/invites",
+                            data={"count": "3", "label": "大学", "route": "学内の掲示", "relation": "no"})
+    assert created.text.count("<code>") == 3 and "学内の掲示" in created.text
+    stored = conn.execute("SELECT route, relation FROM owner_invite WHERE experiment_id = ?", (exp,))
+    assert {(r["route"], r["relation"]) for r in stored} == {("学内の掲示", "no")}
     code = re.search(r"<code>([^<]+)</code>", created.text).group(1)
     page = research.get(f"/research/owner/{exp}").text
     assert "A1を分析する" in page and "締め切ると，条件の比較を表示します" in page

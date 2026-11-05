@@ -15,6 +15,7 @@ CONDITIONS = {
     "scene": ["寝室", "居間", "仕事部屋"],
     "usage": ["弱運転が中心", "強運転が中心"],
 }
+PROFILE = {"posted_review": "no", "usage_period": "1y_3y", "usage_frequency": "daily"}
 
 
 @pytest.fixture
@@ -42,7 +43,7 @@ def _spans(conn, experiment_id: str) -> list[str]:
 def _owner(conn, experiment_id: str, scene: str, answers: dict[str, tuple[str, list[str]]], *, finish=True) -> str:
     code = owner.create_owner_invite(conn, experiment_id)
     session_id = owner.start_owner_session(conn, code)["id"]
-    owner.save_conditions(conn, session_id, {"period": "1年以上", "scene": scene, "usage": "弱運転が中心"})
+    owner.save_conditions(conn, session_id, {"period": "1年以上", "scene": scene, "usage": "弱運転が中心"}, profile=PROFILE)
     for span_id, (consistency, depends) in answers.items():
         owner.save_reaction(conn, session_id, span_id, consistency, depends)
     if finish:
@@ -68,16 +69,16 @@ def test_conditions_come_first_and_assign_groups_in_pairs_within_each_condition(
     with pytest.raises(trial.TrialError, match="いまはこの操作"):
         owner.save_reaction(conn, first, _spans(conn, owner_exp)[0], "consistent", [])
     with pytest.raises(trial.TrialError, match="選択肢から"):
-        owner.save_conditions(conn, first, {"period": "10年", "scene": "寝室", "usage": "弱運転が中心"})
-    owner.save_conditions(conn, first, {"period": "1年以上", "scene": "寝室", "usage": "弱運転が中心"})
+        owner.save_conditions(conn, first, {"period": "10年", "scene": "寝室", "usage": "弱運転が中心"}, profile=PROFILE)
+    owner.save_conditions(conn, first, {"period": "1年以上", "scene": "寝室", "usage": "弱運転が中心"}, profile=PROFILE)
     assert owner.owner_step(conn, first) == "task"
     second = owner.start_owner_session(conn, owner.create_owner_invite(conn, owner_exp))["id"]
-    owner.save_conditions(conn, second, {"period": "1か月未満", "scene": "寝室", "usage": "強運転が中心"})
+    owner.save_conditions(conn, second, {"period": "1か月未満", "scene": "寝室", "usage": "強運転が中心"}, profile=PROFILE)
     groups = {owner.get_owner_session(conn, s)["grp"] for s in (first, second)}
     assert groups == {"display", "reference"}  # 同じ条件の値の2人は別の群に入る
     # 使用条件を直しても群は変わらない
     before = owner.get_owner_session(conn, first)["grp"]
-    owner.save_conditions(conn, first, {"period": "1年以上", "scene": "居間", "usage": "弱運転が中心"})
+    owner.save_conditions(conn, first, {"period": "1年以上", "scene": "居間", "usage": "弱運転が中心"}, profile=PROFILE)
     assert owner.get_owner_session(conn, first)["grp"] == before
     counts = owner.group_counts(conn, owner_exp)
     assert counts["寝室"]["display"] == 1 and counts["寝室"]["reference"] == 1
@@ -91,7 +92,7 @@ def test_each_sentence_records_consistency_the_condition_types_and_its_own_condi
     owner.set_sentence_condition(conn, session_id, spans[1], {"period": "1年以上", "scene": "居間", "usage": "強運転が中心"})
     with pytest.raises(trial.TrialError, match="問2だけ"):
         owner.save_reaction(conn, session_id, spans[2], "", ["scene"])
-    with pytest.raises(trial.TrialError, match="問1"):
+    with pytest.raises(trial.TrialError, match="選んだ答え"):
         owner.save_reaction(conn, session_id, spans[2], "maybe", [])
     current = owner.current_reactions(conn, session_id)
     assert current[spans[0]]["depends"] == ["scene", "period"] and current[spans[0]]["condition"]["scene"] == "寝室"
@@ -109,7 +110,7 @@ def test_only_finished_owners_are_counted(conn, owner_exp):
 def test_changing_default_conditions_does_not_relabel_saved_experiences(conn, owner_exp):
     span = _spans(conn, owner_exp)[0]
     sid = _owner(conn, owner_exp, "寝室", {span: ("consistent", [])}, finish=False)
-    owner.save_conditions(conn, sid, {"period": "1年以上", "scene": "居間", "usage": "弱運転が中心"})
+    owner.save_conditions(conn, sid, {"period": "1年以上", "scene": "居間", "usage": "弱運転が中心"}, profile=PROFILE)
     assert owner.base_condition(conn, sid)["scene"] == "居間"
     assert owner.current_reactions(conn, sid)[span]["condition"]["scene"] == "寝室"
 
@@ -123,7 +124,7 @@ def test_default_changes_also_preserve_reactions_saved_by_the_previous_v7_implem
         "consistency": "consistent", "depends": "", "created_at": db.now(),
     })
     assert owner.sentence_conditions(conn, sid) == {}
-    owner.save_conditions(conn, sid, {"period": "1年以上", "scene": "居間", "usage": "弱運転が中心"})
+    owner.save_conditions(conn, sid, {"period": "1年以上", "scene": "居間", "usage": "弱運転が中心"}, profile=PROFILE)
     assert owner.current_reactions(conn, sid)[span]["condition"]["scene"] == "寝室"
 
 
@@ -142,7 +143,7 @@ def test_group_balance_does_not_depend_on_the_order_invites_were_opened(conn, ow
     monkeypatch.setattr(owner.random.SystemRandom, "choice", lambda self, seq: next(choices))
     sessions = [owner.start_owner_session(conn, owner.create_owner_invite(conn, owner_exp))["id"] for _ in range(4)]
     for i in [2, 0, 1, 3]:
-        owner.save_conditions(conn, sessions[i], {"period": "1年以上", "scene": "寝室", "usage": "弱運転が中心"})
+        owner.save_conditions(conn, sessions[i], {"period": "1年以上", "scene": "寝室", "usage": "弱運転が中心"}, profile=PROFILE)
     counts = owner.group_counts(conn, owner_exp)["寝室"]
     assert counts["display"] == counts["reference"] == 2
 
@@ -153,10 +154,10 @@ def test_usage_questions_are_required_before_assignment_and_exported(conn, mater
     sid = owner.start_owner_session(conn, owner.create_owner_invite(conn, exp))["id"]
     values = {"period": "1年以上", "scene": "寝室", "usage": "弱運転が中心"}
     with pytest.raises(trial.TrialError, match="確認の質問"):
-        owner.save_conditions(conn, sid, values)
+        owner.save_conditions(conn, sid, values, profile=PROFILE)
     assert owner.base_condition(conn, sid) is None
     assert owner.get_owner_session(conn, sid)["grp"] is None
-    owner.save_conditions(conn, sid, values, usage_responses={"operation": "正面のボタンを押す"})
+    owner.save_conditions(conn, sid, values, usage_responses={"operation": "正面のボタンを押す"}, profile=PROFILE)
     row = owner.owner_session_rows(conn, exp)[0]
     assert row["usage_answers"] == {"operation": "正面のボタンを押す"}
     assert row["reactions"] == 0 and row["task_sec"] is None and not row["finished"]

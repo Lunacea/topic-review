@@ -21,6 +21,7 @@ from review_study import db, demo, owner
 
 pw = pytest.importorskip("playwright.sync_api")
 pytestmark = pytest.mark.browser
+PROFILE = {"posted_review": "no", "usage_period": "1y_3y", "usage_frequency": "daily"}
 
 
 @pytest.fixture(scope="module")
@@ -34,7 +35,7 @@ def browser_site(tmp_path_factory):
     span = next(iter(owner._page_from_snapshot(conn, plan["snapshot_id"])["role_text"]))
     for _ in range(12):
         sid = owner.start_owner_session(conn, owner.create_owner_invite(conn, exp))["id"]
-        owner.save_conditions(conn, sid, conditions)
+        owner.save_conditions(conn, sid, conditions, profile=PROFILE)
         owner.save_reaction(conn, sid, span, "consistent", ["scene"])
         owner.confirm_owner_task(conn, sid)
         owner.save_owner_reflection(conn, sid, {})
@@ -118,12 +119,14 @@ def test_owner_can_save_and_clear_with_javascript(page, browser_site):
     page.goto(base + "/o")
     page.locator('[name="code"]').fill("demo-owner")
     page.locator('button[type="submit"]').click()
+    for key, value in PROFILE.items():
+        page.locator(f"#profile-{key}-{value}").check(force=True)
     for key, value in conditions.items():
         page.locator(f'[name="{key}"]').select_option(value)
     page.locator('button[type="submit"]').click()
     page.locator("#brief-go").click()
     card = open_first_mention(page)
-    card.locator('[value="consistent"]').check(force=True)
+    card.locator('[value="content"]').check(force=True)
     card.get_by_role("button", name="保存", exact=True).click()
     pw.expect(page.locator("#bar-count")).to_contain_text("1")
     card.get_by_role("button", name="答えを取り消す").click()

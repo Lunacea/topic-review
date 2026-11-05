@@ -62,9 +62,14 @@ study power --within --n 12 20 32 --p-spec 0.55 --p-blind 0.35 --insufficient 2 
 ### 研究1：A1（直接依頼した回答と言及の集計）
 
 ```shell
-# 使用条件を尋ねない計画（--conditions を省く）．使用確認の質問は任意
+# 言及ごとの回答の選択肢と採否（列：mention，decision＝adopted／excluded，content＝記述の内容を表す文，
+# opposite＝反対の内容を表す文，failed＝満たさなかった基準の番号 1〜4，note）．計画の作成前に，すべての言及を登録する
+study owner choices --material <material_id> mention-choices.csv
+
+# 使用条件を尋ねない計画（--conditions を省く）．採用した言及と二つの文を固定する．使用確認の質問は任意
 study owner create --name 研究1本実験 --material <material_id> --usage-questions usage-questions.json
-study owner invites --experiment <owner_exp> --count 20
+# 募集の経路と筆者との関係（yes／no）を記録する．投稿経験と使用期間・使用頻度は参加者が最初の画面で答える
+study owner invites --experiment <owner_exp> --count 1 --route 大学の掲示 --relation no
 
 # 投稿済みレビューから抽出した言及の判定（列：mention，review，label＝same／different／undecidable，excerpt）
 study owner posted --material <material_id> --coder A posted-A.csv

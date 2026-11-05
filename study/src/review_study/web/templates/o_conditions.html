@@ -1,4 +1,5 @@
 {% extends "p_base.html" %}
+{% from "_ui.html" import need %}
 {% block title %}{{ "あなたの使い方" if fields else "商品の使用について" }}{% endblock %}
 {% block main_class %}narrow{% endblock %}
 {% block content %}
@@ -10,6 +11,16 @@
   <p class="note">文によって思い浮かべる使い方が違うときは，文ごとに変えられます．ここで使い方を変更しても，すでに保存した文の答えと使い方は変わりません．</p>{% endif %}
   {% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
   <form method="post" action="{{ action or '/o/conditions' }}">
+    {% for key, (text, options) in (profile_questions or {}).items() %}
+    <fieldset class="question">
+      <legend>{{ text }}{{ need() }}</legend>
+      <div class="choices">
+      {% for value, label in options.items() %}
+        <label><input type="radio" name="{{ key }}" value="{{ value }}" id="profile-{{ key }}-{{ value }}" required{% if profile.get(key) == value %} checked{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
     {% if usage_questions %}<fieldset><legend>商品の使用について</legend>
     {% for q in usage_questions %}
     <label for="usage-{{ q.key }}">{{ q.text }}</label>

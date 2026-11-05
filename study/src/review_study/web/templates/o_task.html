@@ -8,15 +8,9 @@
     <form method="post" action="/o/task/reaction" data-ajax class="card-section">
       <input type="hidden" name="span_id" value="{{ s.id }}">
       <div class="q-block">
-      <p class="card-step">問1　{{ q1 }}{{ need() }}</p>
-      <div class="chip-set" role="radiogroup" aria-label="問1　{{ q1 }}">
-      {% for key, label in consistency.items() %}<label class="chip-toggle"><input type="radio" name="consistency" value="{{ key }}" id="q1-{{ s.id }}-{{ key }}"{% if mine and mine.consistency == key %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
-      </div>
-      </div>
-      <div class="q-block">
-      <p class="card-step">問2　{{ q2|replace("（任意）", "") }}{{ need("opt") }}</p>
-      <div class="chip-set">
-      {% for key, label in depends.items() %}<label class="chip-toggle"><input type="checkbox" name="depends" value="{{ key }}" id="q2-{{ s.id }}-{{ key }}"{% if mine and key in mine.depends %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+      <p class="card-step">{{ choice_stem }}{{ need() }}</p>
+      <div class="chip-set" role="radiogroup" aria-label="{{ choice_stem }}">
+      {% for o in choices[s.id] %}<label class="chip-toggle"><input type="radio" name="choice" value="{{ o.key }}" id="choice-{{ s.id }}-{{ o.key }}"{% if mine and mine.choice == o.key %} checked{% endif %}><span>{{ o.text }}</span></label>{% endfor %}
       </div>
       </div>
       {% if fields %}<details class="optional cond-edit" id="cond-{{ s.id }}"{% if s.id in changed %} open{% endif %}>
@@ -45,15 +39,11 @@
   {% if method == "role" and page.target_unit == "mention" %}
   {{ how_steps([
     {"text": "トピックのボタンを押して，そのトピックの記述を強調する", "sample": "topic"},
-    {"text": "強調された記述を押し，問1であなたの経験と一致するかを選んで保存する", "sample": "owner"},
+    {"text": "強調された記述を押し，二つの文と「経験していない・覚えていない」から，あなたの経験に近いものを選んで保存する", "sample": "owner"},
     {"text": "レビューに書かれていない経験は，レビューの上の欄でトピックを選んで書く", "sample": "unwritten"},
-    {"text": "比べられる記述にだけ答え，終わったら画面の下のボタンで確定する", "sample": "confirm"},
+    {"text": "強調された記述にはできるだけ答え，終わったら画面の下のボタンで確定する．答えにくい記述は飛ばしてもかまいません", "sample": "confirm"},
   ], "答えかた") }}
-  {% elif method == "role" %}
-  {{ how_steps([
-    {"text": "レビューの文を押し，問1であなたの経験と一致するかを選んで保存する（問2は任意）", "sample": "owner"},
-    {"text": "比べられる文にだけ答え，終わったら画面の下のボタンで確定する", "sample": "confirm"},
-  ], "答えかた") }}
+  <p class="note">記述に「どんなときに」「どう使って」などの条件が書かれているときは，その条件で使った経験がなければ「経験していない・覚えていない」を選んでください．</p>
   {% else %}
   {{ how_steps([
     {"text": "レビューの文を押して，当てはまる反応を選ぶ（複数可）", "sample": ""},
@@ -131,7 +121,7 @@
     {% endif %}
     {% else %}
     <p class="review-text">{% for s in review.sentences %}<a class="mention-mark sentence-mark {{ 'reacted-detail' if s.id in answered else '' }}" href="#m-{{ s.id }}" data-open="m-{{ s.id }}" data-span="{{ s.id }}" data-event="sentence_open" id="s-{{ s.id }}">{{ s.text }}</a>{% endfor %}</p>
-    {% for s in review.sentences %}{% if method == "role" %}{{ owner_card(s) }}{% else %}{{ generic_card(s) }}{% endif %}{% endfor %}
+    {% for s in review.sentences %}{{ generic_card(s) }}{% endfor %}
     {% endif %}
   </div>
   {% endfor %}
@@ -144,7 +134,7 @@
   {% if method == "reactions" and notes.reactions %}
   <ul class="record-list">{% for sid, keys in notes.reactions.items() %}<li><p class="excerpt">{{ page.sentence_text[sid] }}</p><span class="record-tags">{% for k in generic if k in keys %}<span class="tag">{{ generic[k] }}</span>{% endfor %}</span></li>{% endfor %}</ul>
   {% elif method == "role" and (reactions or notes.unwritten) %}
-  <ul class="record-list">{% for n in notes.unwritten %}<li><p class="excerpt">{{ n.topic }}：{{ n.text }}</p><span class="record-tags"><span class="tag">レビューにない経験</span></span></li>{% endfor %}{% for sid, r in reactions.items() %}<li><p class="excerpt">{{ page.role_text[sid] }}</p><span class="record-tags"><span class="tag {{ 'ok' if r.consistency == 'consistent' else ('warn' if r.consistency == 'inconsistent' else '') }}">{{ consistency[r.consistency] }}</span>{% for d in r.depends %}<span class="tag">{{ depends[d] }}で異なる</span>{% endfor %}{% if r.condition_changed %}<span class="tag">使い方：{{ r.condition.scene }}</span>{% endif %}</span></li>{% endfor %}</ul>
+  <ul class="record-list">{% for n in notes.unwritten %}<li><p class="excerpt">{{ n.topic }}：{{ n.text }}</p><span class="record-tags"><span class="tag">レビューにない経験</span></span></li>{% endfor %}{% for sid, r in reactions.items() %}<li><p class="excerpt">{{ page.role_text[sid] }}</p><span class="record-tags"><span class="tag">{{ page.mentions[sid][r.choice] if r.choice in ("content", "opposite") and sid in page.mentions else "経験していない・覚えていない" }}</span>{% if r.condition_changed %}<span class="tag">使い方：{{ r.condition.scene }}</span>{% endif %}</span></li>{% endfor %}</ul>
   {% else %}
   <p class="hint">まだ答えていません．上のレビューの記述を押すと，答える欄が開きます．</p>
   {% endif %}

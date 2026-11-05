@@ -1,10 +1,14 @@
 """研究1：使用経験者の反応と，購入検討者による当てはまりの判断.
 
-第一段階では，対象の商品と同じ型番を使っている人（使用経験者）が，レビューの文ごとに
-二つの問いに答える．問1は，自分の使用条件での経験と一致するか（一致する，異なる，
-経験していない・覚えていない）．問2は任意で，使用条件によって結果が異なると思うか
-（条件の種類を複数選ぶ）．反応は，その文について思い浮かべた使用条件と対応づけて
-記録する．使用条件は最初に一度入力し，文ごとに直せる．
+第一段階では，対象の商品と同じ型番を使っている人（使用経験者）が，レビューの記述箇所（言及）ごとに，
+記述の内容を表す文，反対の内容を表す文，「経験していない・覚えていない」から，自分の経験に近いものを
+選ぶ（D88(1)）．前者を一致，後者を不一致として記録する．二つの文の表示の順は，回答者と記述箇所ごとに
+無作為にする．二つの文と，記述箇所の採否（四つの基準）は，研究者が回答の前に登録し（import_mention_choices），
+計画を作成した時点の内容で固定する．参加者ごとに，募集の経路と筆者との関係（招待の作成時に研究者が記入），
+レビューの投稿経験と対象の商品の使用期間・使用頻度（最初の画面で本人が回答）を記録する（D69）．
+
+以下の使用条件と群（表示群・基準群），第二段階は以前の案（A2）であり，使用条件を尋ねる計画でだけ使う．
+反応は，その記述について思い浮かべた使用条件と対応づけて記録する．使用条件は最初に一度入力し，記述ごとに直せる．
 
 使用経験者は，使用条件を入力した時点で，照合に使う条件の値（既定では主な使用場面）
 ごとに，表示群と基準群へ交互に割り付ける（2人のまとまりの中の順は無作為）．表示群の
@@ -28,6 +32,7 @@ D2 は表示群の問1と問2の件数，D3 は D2 に使用条件の値ごと�
 from __future__ import annotations
 
 import random
+import re
 import secrets
 import sqlite3
 import statistics
@@ -43,7 +48,27 @@ CONSISTENCY = {
     "inconsistent": "経験と異なる",
     "not_experienced": "経験していない・覚えていない",
 }
-"""問1：この記述は，あなたの使用条件での経験と一致するか."""
+"""記録する一致の区分と，研究者の画面での名前．使用経験者には，この名前ではなく二つの文を示す（CHOICES）."""
+
+CHOICE_STEM = "あなたの経験に近いものを選んでください．"
+"""研究1の回答画面の設問．「一致しますか」とは尋ねない．同意・不同意の形式は一致が多く出やすいため，
+記述の内容に即した二つの文を示して選んでもらう（D88(1)）."""
+
+CHOICES = {"content": "consistent", "opposite": "inconsistent", "not_experienced": "not_experienced"}
+"""選んだもの → 記録する一致の区分．記述の内容を表す文（content）を選んだ回答を一致，反対の内容を表す文
+（opposite）を選んだ回答を不一致として集計する．既存の区分（CONSISTENCY）で記録するので，集計は変わらない."""
+
+NOT_EXPERIENCED_TEXT = CONSISTENCY["not_experienced"]
+
+CRITERIA = {
+    "1": "商品について何がどうであるかを具体的に述べている",
+    "2": "扱う主張が一つである",
+    "3": "条件のもとでの経験なら，その条件が記述に含まれる",
+    "4": "記述の内容と反対の内容の二つの文で使用経験を分けられる",
+}
+"""回答してもらう記述箇所（言及）を選ぶ四つの基準（修士論文7.3.2，D69，D92(4)）．除外の理由は番号で記録する."""
+
+DECISIONS = {"adopted": "採用", "excluded": "除外"}
 
 DEPENDS = {
     "scene": "使用場面・環境",
@@ -51,7 +76,8 @@ DEPENDS = {
     "usage": "使い方・設定",
     "person": "使用する人の特性",
 }
-"""問2：使用条件によって結果が異なると思うか．当てはまる条件の種類を複数選べる."""
+"""以前の任意の設問（問2）：使用条件によって結果が異なると思うか．本実験の画面には出さない．
+以前の記録の集計と，第二段階（補助的な探索）の表示のために残す."""
 
 CONDITION_FIELDS = {
     "period": "使用した期間",
@@ -60,8 +86,28 @@ CONDITION_FIELDS = {
 }
 """使用経験者が入力する使用条件．値は計画ごとの一覧から選ぶ．個人を特定できない粒度にする."""
 
-Q1_TEXT = "この記述は，あなたの使用条件での経験と一致しますか．"
-Q2_TEXT = "使用条件によって結果が異なると思いますか（任意）．当てはまる条件の種類をすべて選んでください．"
+PROFILE_QUESTIONS = {
+    "posted_review": (
+        "ネットショップなどで，商品のレビューを投稿したことがありますか．",
+        {"yes": "ある", "no": "ない"},
+    ),
+    "usage_period": (
+        "この商品をどのくらいの期間使っていますか．使うのをやめた場合は，使っていた期間を選んでください．",
+        {"lt_1m": "1か月未満", "1m_6m": "1か月以上半年未満", "6m_1y": "半年以上1年未満",
+         "1y_3y": "1年以上3年未満", "ge_3y": "3年以上"},
+    ),
+    "usage_frequency": (
+        "この商品をどのくらいの頻度で使っていますか．使うのをやめた場合は，使っていたころの頻度を選んでください．",
+        {"daily": "ほぼ毎日", "weekly_some": "週に数回", "weekly": "週に1回くらい",
+         "monthly": "月に数回", "rarely": "月に1回より少ない"},
+    ),
+}
+"""使用経験者の参加者の記録（D69，修士論文7.3.1）．レビューの投稿経験と，対象の商品の使用期間と使用頻度を，
+最初の画面で本人に答えてもらう．選択肢は予備実験の後に見直す."""
+
+INVITE_RELATIONS = {"yes": "あり", "no": "なし"}
+"""筆者との関係の有無．募集の経路とともに，研究者が招待の作成時に記入する（D69）."""
+INVITE_ROUTE_MAX_CHARS = 100
 
 REFLECTION_QUESTIONS = {
     "missing": "選択肢では表せなかったことはありましたか．あれば書いてください．",
@@ -172,14 +218,17 @@ def create_owner_plan(
     mentions = mentions_of(conn, material_id) if target_unit == "mention" else []
     if target_unit == "mention" and not mentions:
         raise TrialError("言及を反応の対象にする計画だが，商品に言及がない（study mentions で取り込む）")
+    excluded: list[dict[str, Any]] = []
     if target_unit == "mention":
         from .targets import require_full_coverage
 
         require_full_coverage(conn, material_id)
+        mentions, excluded = _adopted_mentions(conn, material_id, mentions)
     payload = {
         "kind": "owner_page",
         "target_unit": target_unit,
         "mentions": mentions,
+        "excluded_mentions": excluded,
         "absent_topics": absent_topics_of(conn, material_id) if target_unit == "mention" else [],
         "material": {
             "id": material["id"],
@@ -225,6 +274,108 @@ def create_owner_plan(
             },
         )
     return experiment_id
+
+
+def _parse_failed(value: Any) -> list[str]:
+    parts = value if isinstance(value, list) else re.split(r"[\s,，、・/]+", str(value or ""))
+    out = sorted({str(p).strip() for p in parts if str(p).strip()})
+    unknown = [p for p in out if p not in CRITERIA]
+    if unknown:
+        raise TrialError(f"基準の番号は {', '.join(CRITERIA)} のいずれか（{'，'.join(unknown)}）")
+    return out
+
+
+def import_mention_choices(conn: sqlite3.Connection, material_id: str, rows: list[dict[str, Any]]) -> int:
+    """記述箇所（言及）ごとの回答の選択肢と採否を取り込む．戻り値は保存した行数.
+
+    各行は mention（言及の key），decision（adopted か excluded．「採用」「除外」とも書ける），
+    content（記述の内容を表す文），opposite（反対の内容を表す文），failed（満たさなかった基準の番号．
+    1〜4 を「,」や空白で区切る），note（任意）を持つ．採用する言及は二つの異なる文を持ち，failed を
+    持たない．除外する言及は failed か note を持つ（基準によらない除外，例えば件数の上限による
+    無作為な除外は note に書く）．最後の登録と同じ内容の行は保存しないので，同じ表を取り込み直しても
+    行は増えない．計画は作成した時点の登録で固定するので，作成済みの計画の画面は変わらない．
+    """
+    mentions = {
+        r["key"]: r["id"] for r in conn.execute("SELECT id, key FROM mention WHERE material_id = ?", (material_id,))
+    }
+    if not mentions:
+        raise TrialError("この商品に言及がない（study mentions で取り込む）")
+    current = mention_choices(conn, material_id)
+    out, seen = [], set()
+    for i, row in enumerate(rows, start=1):
+        key = str(row.get("mention", "")).strip()
+        if key not in mentions:
+            raise TrialError(f"{i}件目：この商品の言及ではない（{key}）")
+        if key in seen:
+            raise TrialError(f"{i}件目：同じ言及が二度ある（{key}）")
+        seen.add(key)
+        raw = str(row.get("decision", "")).strip()
+        decision = {v: k for k, v in DECISIONS.items()}.get(raw, raw)
+        if decision not in DECISIONS:
+            raise TrialError(f"{i}件目：decision は adopted か excluded（{raw}）")
+        content, opposite = str(row.get("content", "")).strip(), str(row.get("opposite", "")).strip()
+        note = str(row.get("note", "") or "").strip()
+        try:
+            failed = _parse_failed(row.get("failed", ""))
+        except TrialError as exc:
+            raise TrialError(f"{i}件目：{exc}") from exc
+        if decision == "adopted":
+            if not content or not opposite:
+                raise TrialError(f"{i}件目：採用する言及には，記述の内容を表す文と反対の内容を表す文の両方が要る（{key}）")
+            if content == opposite:
+                raise TrialError(f"{i}件目：二つの文が同じである（{key}）")
+            if failed:
+                raise TrialError(f"{i}件目：採用する言及に，満たさなかった基準は書かない（{key}）")
+        elif not failed and not note:
+            raise TrialError(f"{i}件目：除外する言及には，満たさなかった基準（failed）か理由（note）を書く（{key}）")
+        entry = {"decision": decision, "content": content, "opposite": opposite, "failed": ",".join(failed), "note": note}
+        mention_id = mentions[key]
+        last = current.get(mention_id)
+        if last and all(last[k] == v for k, v in entry.items() if k != "failed") and ",".join(last["failed"]) == entry["failed"]:
+            continue
+        out.append({"id": random_id("mch"), "material_id": material_id, "mention_id": mention_id, **entry,
+                    "created_at": db.now()})
+    with db.transaction(conn):
+        db.insert_many(conn, "mention_choice", out)
+    return len(out)
+
+
+def mention_choices(conn: sqlite3.Connection, material_id: str) -> dict[str, dict[str, Any]]:
+    """言及ごとの最後の登録（回答の選択肢と採否）."""
+    out: dict[str, dict[str, Any]] = {}
+    for r in conn.execute("SELECT * FROM mention_choice WHERE material_id = ? ORDER BY rowid", (material_id,)):
+        out[r["mention_id"]] = {
+            "decision": r["decision"], "content": r["content"], "opposite": r["opposite"],
+            "failed": [f for f in r["failed"].split(",") if f], "note": r["note"],
+        }
+    return out
+
+
+def _adopted_mentions(
+    conn: sqlite3.Connection, material_id: str, mentions: list[dict[str, Any]]
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """計画に固定する，採用した言及（二つの文つき）と，除外した言及（理由つき）.
+
+    採否が未登録の言及があれば計画を作らない．回答の前にすべての記述箇所を基準に照らして選ぶ手順
+    （修士論文7.3.2）を飛ばしたまま，回答を集めないためである．
+    """
+    choices = mention_choices(conn, material_id)
+    missing = [m["key"] for m in mentions if m["id"] not in choices]
+    if missing:
+        raise TrialError(
+            "回答の選択肢（二つの文）と採否が登録されていない言及がある: "
+            f"{'，'.join(missing)}（study owner choices で登録する）"
+        )
+    adopted, excluded = [], []
+    for m in mentions:
+        c = choices[m["id"]]
+        if c["decision"] == "adopted":
+            adopted.append({**m, "content": c["content"], "opposite": c["opposite"]})
+        else:
+            excluded.append({"id": m["id"], "key": m["key"], "topic": m["topic"], "failed": c["failed"], "note": c["note"]})
+    if not adopted:
+        raise TrialError("採用した言及がない．回答してもらう記述箇所を一つ以上採用する")
+    return adopted, excluded
 
 
 def owner_plan(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any]:
@@ -299,7 +450,40 @@ def _page_from_snapshot(conn: sqlite3.Connection, snapshot_id: str) -> dict[str,
         "sentence_text": sentence_text,
         "sentence_review": sentence_review,
         "usage_questions": payload.get("usage_questions", []),
+        "excluded_mentions": payload.get("excluded_mentions") or [],
+        "has_choices": unit == "mention" and bool(mentions)
+        and all(m.get("content") and m.get("opposite") for m in mentions.values()),
     }
+
+
+def _require_choices(page: dict[str, Any]) -> None:
+    """立場別の回答（本実験）は，記述ごとの二つの文を固定した計画でだけ行う.
+
+    版14までに作った計画や文を対象にした計画には二つの文がないので，招待もセッションも作らない．
+    """
+    if not page["has_choices"]:
+        raise TrialError(
+            "この計画には，記述ごとの二つの文（記述の内容を表す文と反対の内容を表す文）がない．"
+            "study owner choices で登録してから，計画を作り直す"
+        )
+
+
+def choice_order(session_id: str, mention_id: str) -> tuple[str, str]:
+    """二つの文の表示の順．回答者と記述箇所ごとに無作為に決め，画面を開き直しても変えない.
+
+    無作為に作ったセッションの識別子と記述箇所の識別子から決めるので，保存しなくても後から再現できる．
+    回答を保存するときは，表示した順も記録する（owner_reaction.choice_order）．
+    """
+    head = int(checksum(f"choice-order:{session_id}:{mention_id}")[:8], 16)
+    return ("content", "opposite") if head % 2 == 0 else ("opposite", "content")
+
+
+def choice_options(page: dict[str, Any], session_id: str, mention_id: str) -> list[dict[str, str]]:
+    """回答画面に出す選択肢．二つの文（表示の順は choice_order）と「経験していない・覚えていない」."""
+    m = page["mentions"][mention_id]
+    return [{"key": k, "text": m[k]} for k in choice_order(session_id, mention_id)] + [
+        {"key": "not_experienced", "text": NOT_EXPERIENCED_TEXT}
+    ]
 
 
 # --- 招待とセッション（第一段階） ---------------------------------------------------
@@ -317,10 +501,23 @@ def create_owner_invite(
     code: str | None = None,
     reusable: bool = False,
     method: str = "role",
+    route: str = "",
+    relation: str = "",
 ) -> str:
-    owner_plan(conn, experiment_id)
+    """招待コードを作る．route（募集の経路）と relation（筆者との関係．yes か no）は研究者が記入する.
+
+    デモと試験では空のままでよい．本実験の招待は研究者の画面か study owner invites で記入して作る．
+    """
+    plan = owner_plan(conn, experiment_id)
     if method not in OWNER_METHODS:
         raise TrialError(f"方式は {', '.join(OWNER_METHODS)} のいずれか")
+    route, relation = route.strip(), relation.strip()
+    if relation and relation not in INVITE_RELATIONS:
+        raise TrialError(f"筆者との関係は {', '.join(INVITE_RELATIONS)} のいずれか")
+    if len(route) > INVITE_ROUTE_MAX_CHARS:
+        raise TrialError(f"募集の経路は{INVITE_ROUTE_MAX_CHARS}文字までにする")
+    if method == "role":
+        _require_choices(_page_from_snapshot(conn, plan["snapshot_id"]))
     require_open(conn, experiment_id, "owner")
     code = code or secrets.token_urlsafe(6)
     with db.transaction(conn):
@@ -335,6 +532,8 @@ def create_owner_invite(
                 "label": label,
                 "reusable": int(reusable),
                 "created_at": db.now(),
+                "route": route,
+                "relation": relation,
             },
         )
     return code
@@ -346,6 +545,8 @@ def start_owner_session(conn: sqlite3.Connection, code: str) -> sqlite3.Row:
     ).fetchone()
     if invite is None:
         raise TrialError("招待コードが見つからない")
+    if invite["method"] == "role":
+        _require_choices(_page_from_snapshot(conn, owner_plan(conn, invite["experiment_id"])["snapshot_id"]))
     existing = conn.execute(
         "SELECT * FROM owner_session WHERE invite_id = ? ORDER BY rowid DESC LIMIT 1", (invite["id"],)
     ).fetchone()
@@ -410,6 +611,8 @@ def collects_conditions(plan: dict[str, Any]) -> bool:
 
 
 def _setup_done(conn: sqlite3.Connection, session_id: str, plan: dict[str, Any]) -> bool:
+    if owner_profile(conn, session_id) is None:
+        return False
     if collects_conditions(plan):
         return base_condition(conn, session_id) is not None
     if _page_from_snapshot(conn, plan["snapshot_id"])["usage_questions"]:
@@ -479,13 +682,40 @@ def usage_answers(conn: sqlite3.Connection, session_id: str) -> dict[str, str]:
     return db.jload(row["payload"], {}) if row else {}
 
 
+def owner_profile(conn: sqlite3.Connection, session_id: str) -> dict[str, str] | None:
+    """参加者の記録（レビューの投稿経験，使用期間，使用頻度）の最後の回答．未回答なら None."""
+    row = conn.execute(
+        "SELECT * FROM owner_profile WHERE session_id = ? ORDER BY rowid DESC LIMIT 1", (session_id,)
+    ).fetchone()
+    return {key: row[key] for key in PROFILE_QUESTIONS} if row else None
+
+
+def _check_profile(values: dict[str, str]) -> dict[str, str]:
+    out = {}
+    for key, (_, options) in PROFILE_QUESTIONS.items():
+        value = str(values.get(key, "")).strip()
+        if value not in options:
+            raise TrialError("レビューの投稿と，この商品を使っている期間と頻度について，それぞれ選んでください")
+        out[key] = value
+    return out
+
+
 def save_conditions(
     conn: sqlite3.Connection, session_id: str, values: dict[str, str],
-    *, usage_responses: dict[str, str] | None = None,
+    *, usage_responses: dict[str, str] | None = None, profile: dict[str, str] | None = None,
 ) -> None:
-    """全体の使用条件を保存する．初めて保存したときに群を割り付ける."""
+    """最初の画面の回答を保存する．参加者の記録（profile）は必須で，使用確認の質問と使用条件は計画にあれば尋ねる.
+
+    使用条件を尋ねる以前の案の計画では，初めて保存したときに群を割り付ける．profile を省くと保存済みの回答を使う．
+    """
     session = _require(conn, session_id, "conditions", "task")
     plan = owner_plan(conn, session["experiment_id"])
+    saved_profile = owner_profile(conn, session_id)
+    checked_profile = _check_profile((saved_profile or {}) if profile is None else profile)
+    profile_rows = (
+        [] if checked_profile == saved_profile
+        else [{"id": random_id("opf"), "session_id": session_id, **checked_profile, "created_at": db.now()}]
+    )
     checked = _check_values(plan, values)
     questions = _page_from_snapshot(conn, plan["snapshot_id"])["usage_questions"]
     responses = usage_answers(conn, session_id) if usage_responses is None else usage_responses
@@ -493,9 +723,10 @@ def save_conditions(
     if any(not value or len(value) > REFLECTION_MAX_CHARS for value in responses.values()):
         raise TrialError(f"使用に関する確認の質問に，それぞれ1〜{REFLECTION_MAX_CHARS}文字で回答してください")
     if not collects_conditions(plan):
-        # 使用条件を尋ねない計画：使用確認の回答だけを残す．群の割り付け（A2の表示群・基準群）もしない．
-        if questions:
-            with db.transaction(conn):
+        # 使用条件を尋ねない計画：参加者の記録と使用確認の回答だけを残す．群の割り付け（A2の表示群・基準群）もしない．
+        with db.transaction(conn):
+            db.insert_many(conn, "owner_profile", profile_rows)
+            if questions:
                 db.insert(
                     conn, "owner_event",
                     {"id": random_id("oev"), "session_id": session_id, "name": "usage_answers",
@@ -505,6 +736,7 @@ def save_conditions(
     with db.transaction(conn):
         # 条件の保存と割付を一緒に確定する．別の参加者の同時保存が割り込まないようにする．
         session = _require(conn, session_id, "conditions", "task")
+        db.insert_many(conn, "owner_profile", profile_rows)
         # 修正前の版7には文ごとの条件を保存していない反応がある．初期値変更の前に保護する．
         per_span = sentence_conditions(conn, session_id)
         for span_id, reaction in current_reactions(conn, session_id).items():
@@ -609,8 +841,10 @@ def save_reaction(
     *,
     condition: dict[str, str] | None = None,
 ) -> None:
-    """反応とその時点の条件を一緒に保存する．問1を空にすると反応を取り消す.
+    """反応とその時点の条件を一緒に保存する．consistency を空にすると反応を取り消す.
 
+    回答画面からは save_choice を使う．二つの文を固定した計画では，表示した文の順も記録する．
+    depends（以前の問2）は以前の記録との互換のために受け付けるが，本実験の画面からは送らない．
     全体の初期値を後で変えても，保存済みの経験報告の条件は変更しない．
     """
     session = _require(conn, session_id, "task")
@@ -620,12 +854,14 @@ def save_reaction(
     if span_id not in page["role_text"]:
         raise TrialError("このページの反応の対象ではない")
     if consistency and consistency not in CONSISTENCY:
-        raise TrialError("問1の答えが不正である")
+        raise TrialError("選んだ答えが不正である")
     chosen = [d for d in DEPENDS if d in set(depends)]
     if len(chosen) != len(set(depends)):
         raise TrialError("問2の条件の種類が不正である")
     if not consistency and chosen:
         raise TrialError("問2だけを答えることはできない．問1も選んでください")
+    mention = page["mentions"].get(span_id) if page["target_unit"] == "mention" else None
+    order = ",".join(choice_order(session_id, span_id)) if consistency and mention and mention.get("content") else ""
     checked = _check_values(page["plan"], condition) if condition is not None else None
     with db.transaction(conn):
         _require(conn, session_id, "task")
@@ -646,8 +882,23 @@ def save_reaction(
                 "consistency": consistency,
                 "depends": ",".join(chosen),
                 "created_at": db.now(),
+                "choice_order": order,
             },
         )
+
+
+def save_choice(
+    conn: sqlite3.Connection, session_id: str, mention_id: str, choice: str,
+    *, condition: dict[str, str] | None = None,
+) -> None:
+    """記述ごとに，経験に近いものとして選んだもの（content，opposite，not_experienced）を保存する.
+
+    content（記述の内容を表す文）は一致，opposite（反対の内容を表す文）は不一致として記録する．
+    空にすると答えを取り消す．
+    """
+    if choice and choice not in CHOICES:
+        raise TrialError("選んだ答えが不正である")
+    save_reaction(conn, session_id, mention_id, CHOICES.get(choice, ""), [], condition=condition)
 
 
 def current_reactions(conn: sqlite3.Connection, session_id: str) -> dict[str, dict[str, Any]]:
@@ -662,6 +913,8 @@ def current_reactions(conn: sqlite3.Connection, session_id: str) -> dict[str, di
     return {
         span_id: {
             "consistency": row["consistency"],
+            "choice": {v: k for k, v in CHOICES.items()}[row["consistency"]],
+            "choice_order": row["choice_order"],
             "depends": [d for d in row["depends"].split(",") if d],
             "condition": per_span.get(span_id, base),
             "condition_changed": per_span.get(span_id, base) != base,
@@ -870,6 +1123,8 @@ def owner_rows(
                     "group": session["grp"],
                     "span_id": span_id,
                     "consistency": r["consistency"],
+                    "choice": r["choice"] if r["choice_order"] else "",
+                    "choice_order": r["choice_order"],
                     "depends": r["depends"],
                     "condition_changed": r["condition_changed"],
                     **{f"condition_{f}": r["condition"].get(f, "") for f in CONDITION_FIELDS},
@@ -1040,15 +1295,27 @@ def owner_time(conn: sqlite3.Connection, session_id: str) -> float | None:
 
 
 def owner_session_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
-    """反応0件・未完了者も含むセッションごとの時間と使用確認の回答."""
+    """反応0件・未完了者も含むセッションごとの時間，参加者の記録，使用確認の回答.
+
+    募集の経路と筆者との関係は招待から，投稿経験と使用期間・使用頻度は本人の回答から取る（D69）．
+    """
     owner_plan(conn, experiment_id)
-    return [
-        {"session_id": s["id"], "method": s["method"], "group": s["grp"], "stratum": s["stratum"],
-         "finished": bool(s["ended_at"]), "task_sec": owner_time(conn, s["id"]),
-         "reactions": len(answered_spans(conn, s)),
-         "usage_answers": usage_answers(conn, s["id"])}
-        for s in conn.execute("SELECT * FROM owner_session WHERE experiment_id = ? ORDER BY rowid", (experiment_id,))
-    ]
+    rows = []
+    for s in conn.execute(
+        "SELECT s.*, i.route, i.relation FROM owner_session s JOIN owner_invite i ON i.id = s.invite_id "
+        "WHERE s.experiment_id = ? ORDER BY s.rowid",
+        (experiment_id,),
+    ):
+        profile = owner_profile(conn, s["id"]) or {}
+        rows.append(
+            {"session_id": s["id"], "method": s["method"], "group": s["grp"], "stratum": s["stratum"],
+             "finished": bool(s["ended_at"]), "task_sec": owner_time(conn, s["id"]),
+             "reactions": len(answered_spans(conn, s)),
+             "route": s["route"], "relation": s["relation"],
+             **{key: profile.get(key, "") for key in PROFILE_QUESTIONS},
+             "usage_answers": usage_answers(conn, s["id"])}
+        )
+    return rows
 
 
 # --- 第二段階 ---------------------------------------------------------------
@@ -1663,6 +1930,7 @@ def a1_analysis(
         "settings": {"min_posted": min_posted},
         "owners": sessions,
         "mentions_total": len(mention_rows),
+        "mentions_excluded": len(page["excluded_mentions"]),
         "coverage": {
             "direct": sum(r["direct_available"] for r in mention_rows),
             "posted": sum(r["posted_available"] for r in mention_rows),

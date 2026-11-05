@@ -24,13 +24,23 @@
 <section class="r-step" id="plan" aria-labelledby="plan-title">
   {{ step_head(steps, "plan") }}
   <div class="r-step-body">
-    <div class="r-stats">{{ stat("対象の言及", page.mentions|length ~ "件", "A1の分母") }}{{ stat("反応の対象", "言及" if page.target_unit == "mention" else "文") }}{% if legacy %}{{ stat("照合に使う条件", plan.match_on or "—") }}{% endif %}</div>
-    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}対象の言及<span class="r-count">{{ page.mentions|length }}件</span></summary>
+    <div class="r-stats">{{ stat("対象の言及", page.mentions|length ~ "件", "採用した言及．A1の分母") }}{{ stat("除外した言及", page.excluded_mentions|length ~ "件") }}{{ stat("反応の対象", "言及" if page.target_unit == "mention" else "文") }}{% if legacy %}{{ stat("照合に使う条件", plan.match_on or "—") }}{% endif %}</div>
+    {% if page.target_unit == "mention" and not page.has_choices %}<p class="flag" role="alert">{{ icon("circle-alert") }}この計画には記述ごとの二つの文がないため，立場別の回答の招待は作成できません．<code>study owner choices</code> で登録し，計画を作り直してください．</p>{% endif %}
+    <p class="r-help">二つの文と採否は，計画を作成した時点の登録で固定しています．登録は <code>study owner choices --material {{ plan.material_id }} 表.csv</code> で取り込みます（列：mention，decision，content，opposite，failed，note）．</p>
+    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}対象の言及と二つの文<span class="r-count">{{ page.mentions|length }}件</span></summary>
       <div class="table-wrap"><table>
-      <thead><tr><th scope="col">鍵</th><th scope="col">トピック</th><th scope="col">記述</th></tr></thead>
-      <tbody>{% for mid, m in page.mentions.items() %}<tr><td>{{ m.key }}</td><td>{{ m.topic }}</td><td>{{ m.target_text }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">鍵</th><th scope="col">トピック</th><th scope="col">記述</th><th scope="col">記述の内容を表す文</th><th scope="col">反対の内容を表す文</th></tr></thead>
+      <tbody>{% for mid, m in page.mentions.items() %}<tr><td>{{ m.key }}</td><td>{{ m.topic }}</td><td>{{ m.target_text }}</td><td>{{ m.content or "—" }}</td><td>{{ m.opposite or "—" }}</td></tr>{% endfor %}</tbody>
       </table></div>
     </details>
+    {% if page.excluded_mentions %}
+    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}除外した言及と理由<span class="r-count">{{ page.excluded_mentions|length }}件</span></summary>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">鍵</th><th scope="col">トピック</th><th scope="col">満たさなかった基準</th><th scope="col">メモ</th></tr></thead>
+      <tbody>{% for m in page.excluded_mentions %}<tr><td>{{ m.key }}</td><td>{{ m.topic }}</td><td>{% for f in m.failed %}<p>{{ f }}．{{ criteria.get(f, "") }}</p>{% else %}—{% endfor %}</td><td>{{ m.note or "—" }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}
   </div>
 </section>
 
@@ -41,7 +51,9 @@
     <form method="post" action="/research/owner/{{ eid }}/invites" class="r-form">
       <div class="r-fields">
         <div><label for="count">人数{{ need() }}</label><input id="count" name="count" type="number" min="1" max="200" value="1" required class="r-num-input"></div>
-        <div><label for="owner-label">メモ{{ need("opt") }}</label><input id="owner-label" name="label" type="text" placeholder="例：募集の経路"></div>
+        <div><label for="owner-route">募集の経路{{ need() }}</label><input id="owner-route" name="route" type="text" maxlength="100" required placeholder="例：大学の掲示"></div>
+        <div><label for="owner-relation">筆者との関係{{ need() }}</label><select id="owner-relation" name="relation" required><option value="">選んでください</option>{% for value, label in relations.items() %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
+        <div><label for="owner-label">メモ{{ need("opt") }}</label><input id="owner-label" name="label" type="text"></div>
       </div>
       <button type="submit">招待を作成する</button>
     </form>
@@ -61,11 +73,11 @@
     <tbody>{% for value, g in groups.items() %}<tr><td>{{ value }}</td><td class="num">{{ g.display }}（{{ g.display_finished }}）</td><td class="num">{{ g.reference }}（{{ g.reference_finished }}）</td></tr>{% endfor %}</tbody>
     </table></div>
     {% endif %}
-    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}課題時間と使用確認<span class="r-count">{{ sessions|length }}件</span></summary>
+    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}課題時間，参加者の記録，使用確認<span class="r-count">{{ sessions|length }}件</span></summary>
       <p class="r-help">時間はレビューを初めて表示してから確定するまでで，読解を含みます．使用確認の回答は研究者が読んで確認します．<a href="/research/owner/{{ eid }}/sessions.csv">{{ icon("download") }}セッションの表</a></p>
       <div class="table-wrap"><table>
-      <thead><tr><th scope="col">セッション</th>{% if legacy %}<th scope="col">群</th>{% endif %}<th scope="col">状態</th><th scope="col" class="num">反応数</th><th scope="col" class="num">課題時間（秒）</th><th scope="col">使用確認の回答</th></tr></thead>
-      <tbody>{% for s in sessions %}<tr><td>{{ s.session_id }}</td>{% if legacy %}<td>{{ s.group or '未割付' }}</td>{% endif %}<td>{% if s.finished %}<span class="r-state done">{{ icon("check") }}完了</span>{% else %}<span class="r-state now">実施中</span>{% endif %}</td><td class="num">{{ s.reactions }}</td><td class="num">{{ num(s.task_sec, 1) }}</td><td>{% for key, a in s.usage_answers.items() %}<p>{{ key }}：{{ a }}</p>{% endfor %}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">セッション</th>{% if legacy %}<th scope="col">群</th>{% endif %}<th scope="col">状態</th><th scope="col" class="num">反応数</th><th scope="col" class="num">課題時間（秒）</th><th scope="col">募集の経路</th><th scope="col">筆者との関係</th><th scope="col">投稿経験</th><th scope="col">使用期間</th><th scope="col">使用頻度</th><th scope="col">使用確認の回答</th></tr></thead>
+      <tbody>{% for s in sessions %}<tr><td>{{ s.session_id }}</td>{% if legacy %}<td>{{ s.group or '未割付' }}</td>{% endif %}<td>{% if s.finished %}<span class="r-state done">{{ icon("check") }}完了</span>{% else %}<span class="r-state now">実施中</span>{% endif %}</td><td class="num">{{ s.reactions }}</td><td class="num">{{ num(s.task_sec, 1) }}</td><td>{{ s.route or "—" }}</td><td>{{ relations.get(s.relation, "—") }}</td>{% for key, (_, options) in profile_questions.items() %}<td>{{ options.get(s[key], "—") }}</td>{% endfor %}<td>{% for key, a in s.usage_answers.items() %}<p>{{ key }}：{{ a }}</p>{% endfor %}</td></tr>{% endfor %}</tbody>
       </table></div>
     </details>
   </div>
@@ -114,6 +126,7 @@
       <div class="r-stats">
         {{ stat("使用経験者", a1.owners ~ "人") }}
         {{ stat("投稿済みレビューに言及がない記述", a1.coverage.posted_no_mention ~ "件") }}
+        {{ stat("除外した言及", a1.mentions_excluded ~ "件", "分母に含めない") }}
       </div>
     </div>
     <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}記述ごとの値<span class="r-count">{{ a1.mentions|length }}件</span></summary>

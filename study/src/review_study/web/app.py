@@ -70,7 +70,6 @@ from .icons import icon
 HERE = Path(__file__).parent
 FORM_ITEM_IDS = Form(default=[])
 FORM_LACK_TYPES = Form(default=[])
-FORM_DEPENDS = Form(default=[])  # FORM_ITEM_IDS と共有すると，先に使った引数の名前が付く
 
 STEP_URLS = {
     "intro": "/p/intro",
@@ -2083,6 +2082,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "current": owner.base_condition(c, session["id"]) or {},
                 "usage_questions": page["usage_questions"],
                 "usage_answers": owner.usage_answers(c, session["id"]),
+                "profile_questions": owner.PROFILE_QUESTIONS,
+                "profile": owner.owner_profile(c, session["id"]) or {},
                 "error": error,
             },
         )
@@ -2095,14 +2096,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         values = {key: str(form.get(key, "")) for key in owner.CONDITION_FIELDS}
         page = owner.owner_page(c, session)
         responses = {q["key"]: str(form.get(f"usage:{q['key']}", "")) for q in page["usage_questions"]}
+        profile = {key: str(form.get(key, "")) for key in owner.PROFILE_QUESTIONS}
         try:
-            owner.save_conditions(c, session["id"], values, usage_responses=responses)
+            owner.save_conditions(c, session["id"], values, usage_responses=responses, profile=profile)
         except trial.TrialError as exc:
             return render(request, "o_conditions.html", {
                 "material": page["material"],
                 "fields": owner.CONDITION_FIELDS if owner.collects_conditions(page["plan"]) else {},
                 "options": page["plan"]["conditions"], "current": values,
-                "usage_questions": page["usage_questions"], "usage_answers": responses, "error": str(exc),
+                "usage_questions": page["usage_questions"], "usage_answers": responses,
+                "profile_questions": owner.PROFILE_QUESTIONS, "profile": profile, "error": str(exc),
             })
         return owner_goto(c, session["id"])
 
@@ -2140,10 +2143,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "base": base,
                 "fields": owner.CONDITION_FIELDS if owner.collects_conditions(page["plan"]) else {},
                 "options": page["plan"]["conditions"],
-                "consistency": owner.CONSISTENCY,
-                "depends": owner.DEPENDS,
-                "q1": owner.Q1_TEXT,
-                "q2": owner.Q2_TEXT,
+                "choice_stem": owner.CHOICE_STEM,
+                "choices": {
+                    mid: owner.choice_options(page, session["id"], mid) for mid in page["mentions"]
+                } if page["has_choices"] else {},
                 "error": error,
             },
         )
@@ -2194,8 +2197,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def o_reaction(
         request: Request,
         span_id: str = Form(...),
-        consistency: str = Form(default=""),
-        depends: list[str] = FORM_DEPENDS,
+        choice: str = Form(default=""),
         period: str = Form(default=""),
         scene: str = Form(default=""),
         usage: str = Form(default=""),
@@ -2205,14 +2207,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         session = owner_session(request, c)
         try:
             if clear:
-                owner.save_reaction(c, session["id"], span_id, "", [])
+                owner.save_choice(c, session["id"], span_id, "")
             else:
-                if not consistency:
-                    raise trial.TrialError("問1の答えを選んでください")
+                if not choice:
+                    raise trial.TrialError("あなたの経験に近いものを選んでください")
                 values = {"period": period, "scene": scene, "usage": usage}
-                owner.save_reaction(
-                    c, session["id"], span_id, consistency, depends,
-                    condition=values if any(values.values()) else None,
+                owner.save_choice(
+                    c, session["id"], span_id, choice, condition=values if any(values.values()) else None,
                 )
         except trial.TrialError as exc:
             return fail("/o/task", exc, "input")
@@ -2402,6 +2403,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "sessions": owner.owner_session_rows(c, experiment_id),
                 "h1": owner.h1_analysis(c, experiment_id, bootstrap=max(0, min(bootstrap, 2000))) if legacy else None,
                 "sentence_text": page["sentence_text"],
+                "criteria": owner.CRITERIA,
+                "relations": owner.INVITE_RELATIONS,
+                "profile_questions": owner.PROFILE_QUESTIONS,
                 "judges": [j for j in owner.judge_experiments(c) if j["owner_experiment_id"] == experiment_id],
                 "error": error,
                 "done": done,
@@ -2410,17 +2414,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/research/owner/{experiment_id}/invites", response_class=HTMLResponse)
     def research_owner_invites(
-        request: Request, experiment_id: str, count: str = Form(default="1"), label: str = Form(default="")
+        request: Request, experiment_id: str, count: str = Form(default="1"), label: str = Form(default=""),
+        route: str = Form(default=""), relation: str = Form(default=""),
     ):
         guard(request)
         c = conn()
         try:
             n = _count(count)
-            codes = [owner.create_owner_invite(c, experiment_id, label=label.strip()) for _ in range(n)]
+            if not route.strip() or relation not in owner.INVITE_RELATIONS:
+                raise trial.TrialError("募集の経路と，筆者との関係の有無を記入してください")
+            codes = [
+                owner.create_owner_invite(c, experiment_id, label=label.strip(), route=route, relation=relation)
+                for _ in range(n)
+            ]
         except trial.TrialError as exc:
             return back(f"/research/owner/{experiment_id}", error=str(exc), anchor="invite")
         plan = owner.owner_plan(c, experiment_id)
-        rows = [{"番号": f"{k}", "招待コード": code, "メモ": label.strip() or "—"} for k, code in enumerate(codes, 1)]
+        rows = [{"番号": f"{k}", "招待コード": code, "募集の経路": route.strip(),
+                 "筆者との関係": owner.INVITE_RELATIONS[relation], "メモ": label.strip() or "—"}
+                for k, code in enumerate(codes, 1)]
         return render(request, "research_invites.html",
                       {"title": "使用経験者の招待", "back": f"/research/owner/{experiment_id}#invite",
                        "name": plan["name"], "rows": rows,
@@ -2457,7 +2469,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         rows = [{**r, "usage_answers": db.jdump(r["usage_answers"])}
                 for r in owner.owner_session_rows(conn(), experiment_id)]
         return csv_response(
-            ["session_id", "method", "group", "stratum", "finished", "task_sec", "reactions", "usage_answers"],
+            ["session_id", "method", "group", "stratum", "finished", "task_sec", "reactions",
+             "route", "relation", *owner.PROFILE_QUESTIONS, "usage_answers"],
             rows, "owner-sessions.csv",
         )
 
@@ -2468,7 +2481,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {**r, "depends": " ".join(r["depends"])} for r in owner.owner_rows(conn(), experiment_id, finished_only=False)
         ]
         columns = [
-            "session_id", "group", "span_id", "consistency", "depends", "condition_changed",
+            "session_id", "group", "span_id", "consistency", "choice", "choice_order", "depends", "condition_changed",
             *[f"condition_{f}" for f in owner.CONDITION_FIELDS], "match_value",
         ]
         return csv_response(columns, rows, "owner-reactions.csv")

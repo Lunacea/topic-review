@@ -2,7 +2,7 @@
 
 Amazon Reviews 2023（McAuley Lab）から2商品を選び，商品情報とレビューの一部を
 日本語に翻訳したものを使う（`demo_data/amazon2023_ja.json`）．質問項目と模擬課題，
-言及の範囲，条件の語彙はデモのために手で書いたもので，モデルの出力ではない．レビューの要約と特徴は，
+言及の範囲，研究1の回答の選択肢（二つの文）と採否，条件の語彙はデモのために手で書いたもので，モデルの出力ではない．レビューの要約と特徴は，
 研究室のサーバの qwen3.8 で作った出力を元に，レビュー本文と照らして直したものである
 （直した点は要約の note に書いてある）．
 
@@ -154,6 +154,7 @@ def setup(conn: sqlite3.Connection, *, max_span_chars: int = 120) -> dict[str, A
                 "absent_topics": data["absent_topics"].get(material["productId"], []),
             },
         )
+        owner.import_mention_choices(conn, material_id, data["mention_choices"][material["productId"]])
         scenario_id = trial.import_scenario(
             conn,
             {

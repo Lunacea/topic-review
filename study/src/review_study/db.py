@@ -16,13 +16,14 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = "14"
+SCHEMA_VERSION = "15"
 
 # 書き換えを禁じる表．実験の記録そのものであり，訂正は新しい行の追加で表す．
 FROZEN_TABLES = (
@@ -82,6 +83,8 @@ FROZEN_TABLES = (
     "score",
     "posted_judgment",
     "recruitment_close",
+    "mention_choice",
+    "owner_profile",
 )
 
 REQUEST_INPUTS = ("free_text", "reactions", "items")
@@ -876,6 +879,23 @@ CREATE TABLE IF NOT EXISTS posted_judgment (
 );
 CREATE INDEX IF NOT EXISTS posted_judgment_mention ON posted_judgment(mention_id, coder);
 
+-- 研究1：記述箇所（言及）ごとの回答の選択肢と採否（D88，D92(4)，D69）．採用（adopted）した言及は，
+-- 記述の内容を表す文（content）と反対の内容を表す文（opposite）を持つ．除外（excluded）した言及は，
+-- 満たさなかった基準の番号（failed．1 具体的，2 主張が一つ，3 条件が含まれる，4 二つの文で経験を
+-- 分けられる．「,」で区切る）か，除外の理由（note）を持つ．訂正は行の追加で表し，言及ごとに最後の行を使う．
+CREATE TABLE IF NOT EXISTS mention_choice (
+  id          TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  mention_id  TEXT NOT NULL REFERENCES mention(id),
+  decision    TEXT NOT NULL CHECK (decision IN ('adopted','excluded')),
+  content     TEXT NOT NULL DEFAULT '',
+  opposite    TEXT NOT NULL DEFAULT '',
+  failed      TEXT NOT NULL DEFAULT '',
+  note        TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS mention_choice_mention ON mention_choice(mention_id);
+
 -- 受付の締め切り．実験と参加者の種類（role）ごとに一度だけ記録し，取り消さない．
 -- 締め切った後は新しい招待もセッションも作らない．始まっていたセッションは最後まで記録できる．
 -- role は buyer（研究2の購入検討者），answer（研究2の使用経験者），owner（研究1の使用経験者），
@@ -907,8 +927,12 @@ CREATE TABLE IF NOT EXISTS owner_invite (
   method        TEXT NOT NULL DEFAULT 'role' CHECK (method IN ('role','free_text','reactions')),
   label         TEXT NOT NULL DEFAULT '',
   reusable      INTEGER NOT NULL DEFAULT 0 CHECK (reusable IN (0,1)),
-  created_at    TEXT NOT NULL
+  created_at    TEXT NOT NULL,
+  route         TEXT NOT NULL DEFAULT '',
+  relation      TEXT NOT NULL DEFAULT ''
 );
+
+-- 招待の route は募集の経路，relation は筆者との関係の有無（yes，no．空は未記入）．研究者が招待の作成時に記入する（D69）．
 
 -- 群（表示群か基準群か）は，使用条件を入力した時点で，照合に使う条件の値ごとに割り付ける．
 CREATE TABLE IF NOT EXISTS owner_session (
@@ -944,8 +968,12 @@ CREATE TABLE IF NOT EXISTS owner_reaction (
   span_id     TEXT NOT NULL,
   consistency TEXT NOT NULL CHECK (consistency IN ('consistent','inconsistent','not_experienced','')),
   depends     TEXT NOT NULL DEFAULT '',
-  created_at  TEXT NOT NULL
+  created_at  TEXT NOT NULL,
+  choice_order TEXT NOT NULL DEFAULT ''
 );
+-- choice_order は，記述の内容を表す文（content）と反対の内容を表す文（opposite）を表示した順
+-- （「content,opposite」か「opposite,content」）．content を選んだ回答を consistent，opposite を
+-- 選んだ回答を inconsistent として記録する（D88）．版14までの行と文を対象にした行は空．
 CREATE INDEX IF NOT EXISTS owner_reaction_session ON owner_reaction(session_id, span_id);
 
 -- 問1・問2以外の記録．kind は reaction（汎用の反応．span_id は文，value は反応の種類），
@@ -973,6 +1001,18 @@ CREATE TABLE IF NOT EXISTS owner_event (
   created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS owner_event_session ON owner_event(session_id, name);
+
+-- 使用経験者の参加者の記録（D69）．レビューの投稿経験（yes，no），対象の商品の使用期間と使用頻度
+-- （owner.PROFILE_QUESTIONS の選択肢の符号）．訂正は行の追加で表し，最後の行を使う．
+CREATE TABLE IF NOT EXISTS owner_profile (
+  id              TEXT PRIMARY KEY,
+  session_id      TEXT NOT NULL REFERENCES owner_session(id),
+  posted_review   TEXT NOT NULL CHECK (posted_review IN ('yes','no')),
+  usage_period    TEXT NOT NULL,
+  usage_frequency TEXT NOT NULL,
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS owner_profile_session ON owner_profile(session_id);
 
 CREATE TABLE IF NOT EXISTS owner_answer (
   id         TEXT PRIMARY KEY,
@@ -1120,10 +1160,26 @@ _MIGRATIONS = {
     ),
     # 版13 → 14：受付の締め切り（recruitment_close）．表は _SCHEMA の CREATE TABLE IF NOT EXISTS で作る．
     "13": (),
+    # 版14 → 15：研究1の二つの文の選択肢と採否（mention_choice），参加者の記録（owner_profile と招待の
+    # 募集の経路・筆者との関係），表示した文の順（owner_reaction.choice_order）．既存の行は空のまま残る．
+    "14": (
+        "ALTER TABLE owner_invite ADD COLUMN route TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE owner_invite ADD COLUMN relation TEXT NOT NULL DEFAULT ''",
+        "ALTER TABLE owner_reaction ADD COLUMN choice_order TEXT NOT NULL DEFAULT ''",
+    ),
 }
 """前の版から次の版へ移す操作．列の追加と表の新設だけにし，既存の行は書き換えない．古い版から順に適用する."""
 
-_NEXT_VERSION = {"12": "13", "13": "14"}
+_NEXT_VERSION = {"12": "13", "13": "14", "14": "15"}
+
+
+def _column_exists(conn: sqlite3.Connection, statement: str) -> bool:
+    """列を追加する操作で，その列がすでにあるか．列を持つ定義で表を作ったファイルも同じ手順で移せるようにする."""
+    match = re.match(r"ALTER TABLE (\w+) ADD COLUMN (\w+)", statement)
+    if not match:
+        return False
+    table, column = match.groups()
+    return column in {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
 
 
 def init_db(conn: sqlite3.Connection) -> None:
@@ -1138,7 +1194,8 @@ def init_db(conn: sqlite3.Connection) -> None:
         conn.execute("BEGIN IMMEDIATE")
         try:
             for statement in _MIGRATIONS[found]:
-                conn.execute(statement)
+                if not _column_exists(conn, statement):
+                    conn.execute(statement)
         except BaseException:
             conn.execute("ROLLBACK")
             raise

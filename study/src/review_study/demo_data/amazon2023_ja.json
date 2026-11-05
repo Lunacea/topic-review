@@ -1014,6 +1014,325 @@
       }
     ]
   },
+  "mention_choices_note": "研究1の回答の選択肢（記述の内容を表す文と反対の内容を表す文）と採否．デモのために手で書いたもので，基準の判定も研究の判定ではない．",
+  "mention_choices": {
+    "amazon2023-B07FTK5DWF": [
+      {
+        "mention": "p1m1",
+        "decision": "adopted",
+        "content": "高いほうの設定で，雑音をよく消してくれた",
+        "opposite": "高いほうの設定でも，雑音はあまり消えなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m2",
+        "decision": "adopted",
+        "content": "音を静かにすることはできなかった",
+        "opposite": "音を静かにすることができた",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m3",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "2",
+        "note": "低いうなりであることと，音が変化しないことの二つを述べている"
+      },
+      {
+        "mention": "p1m4",
+        "decision": "adopted",
+        "content": "ホワイトノイズのほかに，モーターのうなりが聞こえた",
+        "opposite": "モーターのうなりは聞こえなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m5",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "1",
+        "note": "ほかの人への推測で，書き手の経験を述べていない"
+      },
+      {
+        "mention": "p1m6",
+        "decision": "adopted",
+        "content": "どう置いても，ファンがカタカタ鳴った",
+        "opposite": "ファンがカタカタ鳴ることはなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m7",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "4",
+        "note": "使い始めて3か月未満の人は，どちらの文にも当てはまらない"
+      },
+      {
+        "mention": "p1m8",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "4",
+        "note": "使い始めて2年未満の人は，どちらの文にも当てはまらない"
+      },
+      {
+        "mention": "p1m9",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "4",
+        "note": "使い始めて5年未満の人は，どちらの文にも当てはまらない"
+      },
+      {
+        "mention": "p1m10",
+        "decision": "adopted",
+        "content": "気になる音をかき消してくれた",
+        "opposite": "気になる音をかき消せなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m11",
+        "decision": "adopted",
+        "content": "車の音やテレビ，大きな話し声などをさえぎってくれた",
+        "opposite": "車の音やテレビ，大きな話し声などは，さえぎれなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m12",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "1",
+        "note": "持って行くという行動を述べ，商品がどうであるかを述べていない"
+      },
+      {
+        "mention": "p1m13",
+        "decision": "adopted",
+        "content": "ガラスがぶつかる音やトラックの音は，ホワイトノイズを突き抜けて聞こえた",
+        "opposite": "ガラスがぶつかる音やトラックの音も，ホワイトノイズでかき消された",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m14",
+        "decision": "adopted",
+        "content": "上の階の足音を，よくさえぎってくれた",
+        "opposite": "上の階の足音は，あまりさえぎれなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m15",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "4",
+        "note": "ほかの機種との比較で，その機種を使っていない人はどちらにも当てはまらない"
+      },
+      {
+        "mention": "p1m16",
+        "decision": "adopted",
+        "content": "使い始めてすぐに，眠りがよくなった",
+        "opposite": "使い始めても，眠りはよくならなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m17",
+        "decision": "adopted",
+        "content": "眠るのに役立った",
+        "opposite": "眠るのには役立たなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m18",
+        "decision": "adopted",
+        "content": "赤ちゃんに使って，朝まで眠るようになった",
+        "opposite": "赤ちゃんに使っても，朝まで眠るようにはならなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p1m19",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "2",
+        "note": "不具合があったことと，会社の対応の二つを述べている"
+      },
+      {
+        "mention": "p1m20",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "1",
+        "note": "持って行くという行動を述べ，商品がどうであるかを述べていない"
+      }
+    ],
+    "amazon2023-B08XQ8S6ZM": [
+      {
+        "mention": "p2m1",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "4",
+        "note": "特定の機種との比較で，その機種を使っていない人はどちらにも当てはまらない"
+      },
+      {
+        "mention": "p2m2",
+        "decision": "adopted",
+        "content": "パッケージに，1回の充電で使える時間が書かれていなかった",
+        "opposite": "パッケージに，1回の充電で使える時間が書かれていた",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m3",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "1",
+        "note": "仕様の説明と書き手の事情で，使用経験を尋ねる記述ではない"
+      },
+      {
+        "mention": "p2m4",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "4",
+        "note": "以前の製品との比較で，その製品を使っていない人はどちらにも当てはまらない"
+      },
+      {
+        "mention": "p2m5",
+        "decision": "adopted",
+        "content": "予備のノズルが入っていた",
+        "opposite": "予備のノズルは入っていなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m6",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "4",
+        "note": "以前の機種との比較で，その機種を使っていない人はどちらにも当てはまらない"
+      },
+      {
+        "mention": "p2m7",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "2",
+        "note": "起動したときの音と，水を出した後の音の二つを述べている"
+      },
+      {
+        "mention": "p2m8",
+        "decision": "adopted",
+        "content": "ケースごと，機内持ち込みの荷物に楽に入った",
+        "opposite": "ケースごとでは，機内持ち込みの荷物に入りにくかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m9",
+        "decision": "adopted",
+        "content": "使っている途中で電池が切れたことがある",
+        "opposite": "使っている途中で電池が切れたことはない",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m10",
+        "decision": "adopted",
+        "content": "動かすと，とてもうるさかった",
+        "opposite": "動かしても，うるさくはなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m11",
+        "decision": "adopted",
+        "content": "使うと水が飛び散った",
+        "opposite": "使っても水はほとんど飛び散らなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m12",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "2",
+        "note": "使いやすさと，水の飛び散りにくさの二つを述べている"
+      },
+      {
+        "mention": "p2m13",
+        "decision": "adopted",
+        "content": "小さくまとまり，旅行に持って行きやすかった",
+        "opposite": "かさばって，旅行には持って行きにくかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m14",
+        "decision": "adopted",
+        "content": "持ち運びやすかった",
+        "opposite": "持ち運びにくかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m15",
+        "decision": "adopted",
+        "content": "水の勢いが強かった",
+        "opposite": "水の勢いが弱かった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m16",
+        "decision": "adopted",
+        "content": "旅行用の袋が付いていた",
+        "opposite": "旅行用の袋は付いていなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m17",
+        "decision": "adopted",
+        "content": "いちばん強い設定は，下げないといけないほど強かった",
+        "opposite": "いちばん強い設定でも，強すぎることはなかった",
+        "failed": "",
+        "note": ""
+      },
+      {
+        "mention": "p2m18",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "2",
+        "note": "旅行への向き不向きと，持って行けることの二つを述べている"
+      },
+      {
+        "mention": "p2m19",
+        "decision": "excluded",
+        "content": "",
+        "opposite": "",
+        "failed": "3",
+        "note": "手が震えるという書き手の条件による経験で，その条件が記述の範囲に含まれない"
+      }
+    ]
+  },
   "vocab": {
     "amazon2023-B07FTK5DWF": {
       "scene": [

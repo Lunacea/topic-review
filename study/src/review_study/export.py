@@ -73,6 +73,8 @@ TABLES = (
     "owner_note",
     "owner_event",
     "owner_answer",
+    "owner_profile",
+    "mention_choice",
     "posted_judgment",
     "recruitment_close",
     "judge_plan",
@@ -113,6 +115,20 @@ DICTIONARY = {
     "score.level": "match=一致（回答なら必須情報をすべて含む），partial=一部，none=当たらない．coder=consensus は協議後",
     "score.unit_id": "unit=question なら質問文の識別子（scoring.question_id），answer なら answer.id",
     "posted_judgment.label": "same=同じ経験，different=異なる経験，undecidable=判断できない．coder=consensus は協議後",
+    "mention_choice": (
+        "研究1の言及ごとの回答の選択肢と採否．decision=adopted は content（記述の内容を表す文）と opposite（反対の内容を表す文）を持つ．"
+        "excluded は failed（満たさなかった基準．1 具体的，2 主張が一つ，3 条件が含まれる，4 二つの文で経験を分けられる）か note を持つ．"
+        "言及ごとに最後の行を使う．計画は作成した時点の内容を snapshot に固定する"
+    ),
+    "owner_reaction.choice_order": "二つの文を表示した順（content,opposite か opposite,content）．content を選んだ回答は consistency=consistent，opposite は inconsistent．空は版14までの行か文を対象にした行",
+    "owner_reaction.depends": "以前の任意の設問（使用条件の種類）．本実験の画面には出さない",
+    "owner_invite.route": "募集の経路（研究者が招待の作成時に記入）",
+    "owner_invite.relation": "筆者との関係の有無．yes=あり，no=なし，空=未記入",
+    "owner_profile": (
+        "使用経験者の参加者の記録（本人の回答）．posted_review=レビューの投稿経験（yes/no），"
+        "usage_period（lt_1m，1m_6m，6m_1y，1y_3y，ge_3y），usage_frequency（daily，weekly_some，weekly，monthly，rarely）．"
+        "セッションごとに最後の行を使う"
+    ),
     "recruitment_close": "受付の締め切り．role（buyer，answer，owner，judge）ごとに一行．締め切り後は招待とセッションを作らない（D54）",
     "request.inference": "template / model / fallback:理由（規則の候補に切り替えた）/ failed:理由（候補なしで残した）",
     "trial_record": "参加者の記録．追加と取り消しを行の追加で表す．有効な記録は追加の行の id で指す",

@@ -336,6 +336,21 @@ def cmd_owner_posted(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_owner_choices(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    saved = owner.import_mention_choices(conn, args.material, _read_rows(args.path))
+    current = owner.mention_choices(conn, args.material)
+    total = conn.execute("SELECT COUNT(*) AS n FROM mention WHERE material_id = ?", (args.material,)).fetchone()["n"]
+    _out({
+        "saved": saved,
+        "mentions": total,
+        "adopted": sum(c["decision"] == "adopted" for c in current.values()),
+        "excluded": sum(c["decision"] == "excluded" for c in current.values()),
+        "unregistered": total - len(current),
+    })
+    return 0
+
+
 def cmd_owner_a1(args, settings: Settings) -> int:
     conn = _conn(settings)
     result = owner.a1_analysis(conn, args.experiment, min_posted=args.min_posted)
@@ -478,7 +493,10 @@ def cmd_owner_create(args, settings: Settings) -> int:
 def cmd_owner_invites(args, settings: Settings) -> int:
     conn = _conn(settings)
     codes = [
-        owner.create_owner_invite(conn, args.experiment, label=args.label, method=args.method) for _ in range(args.count)
+        owner.create_owner_invite(
+            conn, args.experiment, label=args.label, method=args.method, route=args.route, relation=args.relation
+        )
+        for _ in range(args.count)
     ]
     _out({"experiment_id": args.experiment, "codes": codes})
     return 0
@@ -775,7 +793,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--label", default="")
     p.add_argument("--method", default="role", choices=owner.OWNER_METHODS,
                    help="第一段階の方式．本実験は role．reactions は予備調査で試す")
+    p.add_argument("--route", default="", help="募集の経路（例：大学の掲示）")
+    p.add_argument("--relation", default="", choices=["", *owner.INVITE_RELATIONS],
+                   help="筆者との関係の有無（yes か no）")
     p.set_defaults(func=cmd_owner_invites)
+    p = owner_sub.add_parser(
+        "choices",
+        help="言及ごとの二つの文（記述の内容を表す文と反対の内容を表す文）と採否を取り込む（CSVかJSON）．計画の作成前に行う",
+    )
+    p.add_argument("--material", required=True)
+    p.add_argument("path", help="列：mention，decision（adopted／excluded），content，opposite，failed（1〜4），note")
+    p.set_defaults(func=cmd_owner_choices)
     p = owner_sub.add_parser("h1", help="仮説1の集計（不一致率の差と付与率の関連）")
     p.add_argument("--experiment", required=True)
     p.add_argument("--bootstrap", type=int, default=1000)
