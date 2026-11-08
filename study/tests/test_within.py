@@ -485,8 +485,10 @@ def test_demo_within_codes_walk_through_both_orders_and_the_research_tables(sett
     research = TestClient(app)
     exp = result["within_experiment_id"]
     page = research.get(f"/research/experiments/{exp}").text
-    assert "質問を知りたい情報に対応づける" in page and "mapping-sheet-1.csv" in page and "answer-sheet.csv" in page
+    assert "質問を知りたい情報に対応づける" in page and "mapping-sheet-1.csv" in page and "rubric.csv" in page  # 回答の採点表は必須情報の固定の後
     assert "κ係数" in page and "質問を採点する" not in page  # 新しい計画は2名の採点で結びつけない
+    assert research.get(f"/research/experiments/{exp}/answer-sheet-1.csv").status_code == 404  # 必須情報の固定の前
+    scoring.freeze_rubric(conn, exp)  # デモは必須情報と採点の例を登録している
     for name in scoring.TABLES:
         response = research.get(f"/research/experiments/{exp}/{name}.csv")
         assert response.status_code == 200 and response.text.lstrip("﻿").startswith(scoring.TABLES[name][1][0])
@@ -735,6 +737,8 @@ def test_legacy_second_group_records_still_open_but_are_left_out_of_the_analysis
     trial.close_recruitment(conn, exp, "buyer")
     trial.close_recruitment(conn, exp, "answer")
     assert research.get(f"/research/experiments/{exp}/analysis").status_code == 200
+    scoring.import_rubric(conn, exp, [{**r, "required": "必須情報", "examples": "例"} for r in scoring.rubric_rows(conn, exp)])
+    scoring.freeze_rubric(conn, exp)  # 回答の採点表は必須情報と採点の例を固定した後に出す
     for name in scoring.TABLES:
         assert research.get(f"/research/experiments/{exp}/{name}.csv").status_code == 200
     bundle = export.export_bundle(conn, tmp_path / "bundle.zip")

@@ -52,7 +52,30 @@ study score table --experiment <exp> --name mapping --out mapping.csv  # 質問�
 
 # 知りたい情報ごとに最初に確定した質問を一つだけ使用経験者に割り付ける（対応づけを終えるまで割り付けない．使用条件は尋ねない）
 study answer invites --experiment <exp> --slot 0 --count 10
-study score table --experiment <exp> --name answer-sheet --out a.csv     # 回答の採点表
+
+# 回答の採点（筆者1人．S10.7，E1）．先に知りたい情報ごとの必須情報と採点の例を登録して固定する（固定した日時と
+# 内容のハッシュ値を記録する）．固定する前は採点表を出さず，採点を取り込まない
+study score table --experiment <exp> --name rubric --out rubric.csv      # required と examples を書く
+study score rubric --experiment <exp> rubric-filled.csv
+study score freeze --experiment <exp>
+study score table --experiment <exp> --name answer-sheet-1 --out a1.csv  # 方式名と履歴を伏せ，level に match／partial／none
+study score answers --experiment <exp> --pass 1 a1-filled.csv
+study score table --experiment <exp> --name answer-sheet-2 --out a2.csv  # 2週間以上あけ，1回目を伏せて順序を改めた表
+study score answers --experiment <exp> --pass 2 a2-filled.csv            # 一致率とκ係数を出す
+study score table --experiment <exp> --name answer-final --out af.csv    # 2回の採点が異なった回答を決め直す
+study score answers --experiment <exp> --pass final af-filled.csv
+
+# 質問の適切さ（補助指標．E2）．対応づけとは別の判定表で，対応づけた質問が必要な情報と条件を表しているかを1回判定する
+study score table --experiment <exp> --name adequacy-sheet --out q.csv   # adequate に yes／no
+study score adequacy --experiment <exp> q-filled.csv
+study score table --experiment <exp> --name adequacy --out adequacy.csv  # 回答枠ごとの最初の質問と後から確定した質問の判定
+
+# 購入検討者への回答の提示（F1）．使用経験者の受付を締め切った後に開く．購入検討者は /f で実験のときの招待コードを入力し，
+# 回答が得られた知りたい情報ごとに「得られた」「一部だけ得られた」「得られなかった」を選ぶ
+study survey open --experiment <exp>
+study survey summary --experiment <exp>                                  # 示した件数と回収した件数（方式ごと・購入検討者ごと）
+study score table --experiment <exp> --name feedback --out feedback.csv
+study survey close --experiment <exp>
 
 # 主要な表：frames（回答枠．status と success），phases（相ごとの時間）
 study score table --experiment <exp> --name frames --out frames.csv
@@ -62,7 +85,7 @@ study score summary --experiment <exp>
 study power --within --n 12 20 32 --p-spec 0.55 --p-blind 0.35 --insufficient 2 --frames 4
 ```
 
-　研究者の画面（`/research/experiments/<exp>`）からも，招待の作成と，同じ表のCSV（`mapping-sheet-1.csv`，`mapping-sheet-2.csv`，`mapping-final.csv`，`mapping.csv`，`answer-sheet.csv`，`frames.csv`，`phases.csv`）の書き出しと，対応づけの判定表の取り込みができます．課題の知りたい情報は商品属性（`topic`）を持ち，参加者内比較の計画を作るときに，一つの商品の知りたい情報の商品属性が重ならないことを確かめます．以前の計画（設定 `frame_link` を持たない計画）は，2名の採点（`question-sheet`）で一致とされた質問を結びつける以前の規則で読みます．検定は書き出した表で行います．
+　研究者の画面（`/research/experiments/<exp>`）からも，招待の作成と，同じ表のCSV（`mapping-sheet-1.csv`，`mapping-sheet-2.csv`，`mapping-final.csv`，`mapping.csv`，`rubric.csv`，`answer-sheet-1.csv`，`answer-sheet-2.csv`，`answer-final.csv`，`answer-scores.csv`，`adequacy-sheet.csv`，`adequacy.csv`，`feedback.csv`，`frames.csv`，`phases.csv`）の書き出しと，判定表・採点表・必須情報の取り込み，必須情報の固定，アンケートの開閉ができます．以前の計画の回答は2名の採点（`answer-sheet.csv`，`study score import --unit answer`）で読みます．課題の知りたい情報は商品属性（`topic`）を持ち，参加者内比較の計画を作るときに，一つの商品の知りたい情報の商品属性が重ならないことを確かめます．以前の計画（設定 `frame_link` を持たない計画）は，2名の採点（`question-sheet`）で一致とされた質問を結びつける以前の規則で読みます．検定は書き出した表で行います．
 
 ### 研究1：A1（直接依頼した回答と言及の集計）
 
@@ -79,10 +102,15 @@ study owner invites --experiment <owner_exp> --count 1 --route 大学の掲示 -
 # --with はもう一方の商品の研究1の計画．研究2の質問は両商品の合計で計画の上限（study plan create --answer-max．既定8）まで割り付ける
 study owner invites --experiment <owner_exp> --with <owner_exp_2> --answer-experiment <exp> --count 8 --route 大学の掲示 --relation no
 
-# 投稿済みレビューから抽出した言及の判定（列：mention，review，label＝same／different／undecidable，excerpt）
-study owner posted --material <material_id> --coder A posted-A.csv
-study owner posted --material <material_id> --coder B posted-B.csv
-study owner posted --material <material_id> --coder consensus posted-agreed.csv
+# 投稿済みのレビューの集計（筆者1人．S10.7，A3）．判定表は，採用した言及ごとに，その言及を含まないレビューのうち
+# 同じ商品属性の言及があるレビューを並べる（原文は伏せない）．label に same／different／undecidable／unrelated を書く
+study owner posted-table --material <material_id> --name posted-sheet-1 --out p1.csv
+study owner posted --material <material_id> --pass 1 p1-filled.csv
+study owner posted-table --material <material_id> --name posted-sheet-2 --out p2.csv   # 2週間以上あけ，1回目を伏せて順序を改めた表
+study owner posted --material <material_id> --pass 2 p2-filled.csv                     # 一致率とκ係数を出す
+study owner posted-table --material <material_id> --name posted-final --out pf.csv     # 2回の判定が異なった組を決め直す
+study owner posted --material <material_id> --pass final pf-filled.csv
+# 以前の記録（2名の判定と協議．--coder A／B／consensus）は，筆者1人の判定がない商品でだけ以前の規則で読む
 
 # 記述ごとの直接の回答と判定の件数，全記述を分母にした情報が得られた記述の数（--min-posted は未確定．Q16）．
 # 一人を除いた照合（予測の誤差）は出さない（D77，D79）

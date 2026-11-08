@@ -105,6 +105,16 @@
 {% endif %}
 {% endmacro %}
 
+{# 筆者1人の判定表・採点表の取り込み．pass_ は回（1，2，final）．空なら回を送らない．id は欄の識別子． #}
+{% macro pass_form(action, pass_, label, id) %}
+<form method="post" action="{{ action }}" enctype="multipart/form-data" class="r-upload">
+  {% if pass_ %}<input type="hidden" name="pass" value="{{ pass_ }}">{% endif %}
+  <div class="r-fields"><div><label for="file-{{ id }}">記入した表（CSV）{{ need() }}</label>
+  <input id="file-{{ id }}" name="file" type="file" accept=".csv,.json" required></div></div>
+  <button type="submit" class="secondary">{{ icon("upload") }}{{ label }}</button>
+</form>
+{% endmacro %}
+
 {# 記入した表の取り込み． #}
 {% macro upload_form(action, unit, label, coder_hint) %}
 <form method="post" action="{{ action }}" enctype="multipart/form-data" class="r-upload">

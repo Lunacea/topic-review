@@ -26,6 +26,7 @@ from . import (
     participation,
     power,
     scoring,
+    survey,
     targets,
     trial,
 )
@@ -333,6 +334,56 @@ def cmd_score_mapping(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_score_rubric(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    saved = scoring.import_rubric(conn, args.experiment, _read_rows(args.path))
+    rows = scoring.rubric_rows(conn, args.experiment)
+    _out({"saved": saved, "needs": len(rows), "registered": sum(bool(r["required"]) for r in rows)})
+    return 0
+
+
+def cmd_score_freeze(args, settings: Settings) -> int:
+    _out(scoring.freeze_rubric(_conn(settings), args.experiment, args.note))
+    return 0
+
+
+def cmd_score_answers(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    saved = scoring.import_answer_scores(conn, args.experiment, args.pass_, _read_rows(args.path))
+    _out({"saved": saved, "answers": scoring.answer_agreement(conn, args.experiment)})
+    return 0
+
+
+def cmd_score_adequacy(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    saved = scoring.import_adequacy(conn, args.experiment, _read_rows(args.path))
+    classes: dict[str, int] = {}
+    for r in scoring.adequacy_rows(conn, args.experiment):
+        if r["adequacy_class"]:
+            classes[r["adequacy_class"]] = classes.get(r["adequacy_class"], 0) + 1
+    _out({"saved": saved, "frames": classes})
+    return 0
+
+
+def cmd_survey_open(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    survey.open_survey(conn, args.experiment)
+    _out(survey.survey_state(conn, args.experiment))
+    return 0
+
+
+def cmd_survey_close(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    survey.close_survey(conn, args.experiment)
+    _out(survey.survey_state(conn, args.experiment))
+    return 0
+
+
+def cmd_survey_summary(args, settings: Settings) -> int:
+    _out(survey.feedback_summary(_conn(settings), args.experiment))
+    return 0
+
+
 def cmd_score_summary(args, settings: Settings) -> int:
     _out(scoring.summary(_conn(settings), args.experiment))
     return 0
@@ -340,8 +391,21 @@ def cmd_score_summary(args, settings: Settings) -> int:
 
 def cmd_owner_posted(args, settings: Settings) -> int:
     conn = _conn(settings)
-    saved = owner.import_posted(conn, args.material, _read_rows(args.path), coder=args.coder)
+    if bool(args.pass_) == bool(args.coder):
+        raise trial.TrialError("--pass（筆者1人の判定）か --coder（以前の2名の判定）のどちらか一つを指定する")
+    if args.pass_:
+        saved = owner.import_posted_pass(conn, args.material, args.pass_, _read_rows(args.path))
+    else:
+        saved = owner.import_posted(conn, args.material, _read_rows(args.path), coder=args.coder)
     _out({"saved": saved, "agreement": owner.posted_agreement(conn, args.material)})
+    return 0
+
+
+def cmd_owner_posted_table(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    columns, rows = owner.posted_table(conn, args.material, args.name)
+    _write_csv(args.out, columns, rows)
+    _out({"out": args.out, "rows": len(rows)})
     return 0
 
 
@@ -731,7 +795,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     score_parser = sub.add_parser("score", help="研究2（参加者内比較）の採点表と主要な集計")
     score_sub = score_parser.add_subparsers(dest="score_command", required=True)
-    p = score_sub.add_parser("table", help="採点表（question-sheet，answer-sheet），対応づけの判定表（mapping-sheet-1，mapping-sheet-2，mapping-final）か集計表（frames，phases，mapping）をCSVに書く")
+    p = score_sub.add_parser(
+        "table",
+        help="判定表・採点表（mapping-sheet-1／2，mapping-final，rubric，answer-sheet-1／2，answer-final，adequacy-sheet．"
+        "以前の計画は question-sheet，answer-sheet）か記録と集計表（mapping，answer-scores，adequacy，feedback，frames，phases）をCSVに書く",
+    )
     p.add_argument("--experiment", required=True)
     p.add_argument("--name", required=True, choices=list(scoring.TABLES))
     p.add_argument("--out", required=True)
@@ -753,9 +821,50 @@ def build_parser() -> argparse.ArgumentParser:
                    help="1＝1回目，2＝1回目を伏せ順序を改めた2回目，final＝2回の判定が異なった質問の決め直し")
     p.add_argument("path")
     p.set_defaults(func=cmd_score_mapping)
+    p = score_sub.add_parser(
+        "rubric",
+        help="知りたい情報ごとの必須情報と採点の例を登録する（表は score table --name rubric で書き出す．"
+        "列：need_id，required，examples）．固定した後は登録しない",
+    )
+    p.add_argument("--experiment", required=True)
+    p.add_argument("path")
+    p.set_defaults(func=cmd_score_rubric)
+    p = score_sub.add_parser("freeze", help="必須情報と採点の例を固定し，日時を記録する．固定する前は回答の採点を取り込まない")
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--note", default="")
+    p.set_defaults(func=cmd_score_freeze)
+    p = score_sub.add_parser(
+        "answers",
+        help="回答の採点表（筆者1人）を取り込む（採点表は score table --name answer-sheet-1 / answer-sheet-2 / "
+        "answer-final で書き出す）",
+    )
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--pass", dest="pass_", required=True, choices=scoring.ANSWER_PASSES,
+                   help="1＝1回目，2＝1回目を伏せ順序を改めた2回目，final＝2回の採点が異なった回答の決め直し")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_score_answers)
+    p = score_sub.add_parser(
+        "adequacy",
+        help="質問の適切さ（補助指標）の判定表を取り込む（判定表は score table --name adequacy-sheet で書き出す．"
+        "adequate に yes／no）",
+    )
+    p.add_argument("--experiment", required=True)
+    p.add_argument("path")
+    p.set_defaults(func=cmd_score_adequacy)
     p = score_sub.add_parser("summary", help="方式ごとの記述統計と採点者間の一致")
     p.add_argument("--experiment", required=True)
     p.set_defaults(func=cmd_score_summary)
+
+    survey_parser = sub.add_parser("survey", help="研究2：すべての回答が得られた後の，購入検討者への回答の提示（入口は /f）")
+    survey_sub = survey_parser.add_subparsers(dest="survey_command", required=True)
+    for name, func, text in (
+        ("open", cmd_survey_open, "アンケートを開く（使用経験者の受付を締め切った後）"),
+        ("close", cmd_survey_close, "アンケートを閉じる"),
+        ("summary", cmd_survey_summary, "示した件数と回収した件数（方式ごと・購入検討者ごと）．行は score table --name feedback"),
+    ):
+        p = survey_sub.add_parser(name, help=text)
+        p.add_argument("--experiment", required=True)
+        p.set_defaults(func=func)
 
     p = sub.add_parser("compare", help="実験2の集計（方式ごとの記述統計と参加者ごとの値）")
     p.add_argument("--experiment", required=True)
@@ -843,9 +952,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--bootstrap", type=int, default=1000)
     p.add_argument("--seed", type=int, default=0)
     p.set_defaults(func=cmd_owner_h1)
-    p = owner_sub.add_parser("posted", help="A1：投稿済みレビューから抽出した言及と判定を取り込む（CSVかJSON）")
+    p = owner_sub.add_parser(
+        "posted-table",
+        help="A1：投稿済みのレビューの集計の判定表（posted-sheet-1，posted-sheet-2，posted-final）か判定の記録（posted）をCSVに書く",
+    )
     p.add_argument("--material", required=True)
-    p.add_argument("--coder", default="", help="採点者（行に coder がなければ使う．協議後は consensus）")
+    p.add_argument("--name", required=True, choices=list(owner.POSTED_TABLES))
+    p.add_argument("--out", required=True)
+    p.set_defaults(func=cmd_owner_posted_table)
+    p = owner_sub.add_parser("posted", help="A1：投稿済みのレビューの集計の判定表を取り込む（CSVかJSON）")
+    p.add_argument("--material", required=True)
+    p.add_argument("--pass", dest="pass_", default=None, choices=owner.passes.PASSES,
+                   help="筆者1人の判定の回（1，2＝1回目を伏せ順序を改めた2回目，final＝決め直し）")
+    p.add_argument("--coder", default="", help="以前の2名の判定の採点者（行に coder がなければ使う．協議後は consensus）")
     p.add_argument("path")
     p.set_defaults(func=cmd_owner_posted)
     p = owner_sub.add_parser("a1", help="A1：記述ごとの直接の回答と言及の判定の件数，情報が得られた記述の数")

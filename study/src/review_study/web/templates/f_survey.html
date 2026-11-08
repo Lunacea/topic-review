@@ -1,0 +1,54 @@
+{% extends "p_base.html" %}
+{% block title %}回答のご確認{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block content %}
+{% if done %}
+<section class="card center">
+  <h1>ご協力ありがとうございました</h1>
+  <p>選んでいただいた内容を受け付けました．この画面は閉じてかまいません．</p>
+</section>
+{% elif closed %}
+<section class="card center">
+  <h1>現在は受け付けていません</h1>
+  <p>回答のご確認は，まだ始まっていないか，すでに終わっています．研究者からの連絡をお待ちください．</p>
+</section>
+{% elif not items %}
+<section class="card center">
+  <h1>確認していただく回答はありません</h1>
+  <p>あなたの質問に，使っている人からの回答は届きませんでした．ご協力ありがとうございました．</p>
+</section>
+{% else %}
+<section class="card">
+  <h1>質問への回答のご確認</h1>
+  <p>実験では，ある人の状況を読んで，その人になったつもりで商品についての質問を作っていただきました．その質問に，商品を実際に使っている人が答えました．</p>
+  <p>それぞれの回答を読んで，その人が知りたかったことがこの回答から得られたかを選んでください．全部で {{ items|length }} 件です．</p>
+</section>
+{% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+<form method="post" action="/f/survey">
+{% for item in items %}
+<section class="card" aria-labelledby="item-{{ loop.index }}">
+  <h2 class="card-step" id="item-{{ loop.index }}">{{ loop.index }}件目（商品：{{ item.product }}）</h2>
+  <p class="note">この人の状況</p>
+  <p>{{ item.persona }}</p>
+  <p class="note">この人が気にしていたこと</p>
+  <p class="ask-text">{{ item.line }}</p>
+  <p class="note">あなたが送った質問</p>
+  <p class="ask-text">{{ icon("circle-help", "ask-icon") }}{{ item.question }}</p>
+  <p class="note">使っている人の回答</p>
+  <div class="excerpt">
+    {% if item.answer_choice %}<p>{{ item.answer_choice }}</p>{% endif %}
+    {% if item.answer_number %}<p>{{ item.answer_number }}</p>{% endif %}
+    {% if item.answer_text %}<p>{{ item.answer_text }}</p>{% endif %}
+  </div>
+  <fieldset class="q-block">
+    <legend>「{{ item.line }}」について，知りたかったことはこの回答から得られましたか．</legend>
+    <div class="chip-set" role="radiogroup">
+    {% for value, label in choices.items() %}<label class="chip-toggle"><input type="radio" name="j_{{ item.frame_id }}" value="{{ value }}" required><span>{{ label }}</span></label>{% endfor %}
+    </div>
+  </fieldset>
+</section>
+{% endfor %}
+<p><button type="submit" class="primary wide">送信する</button></p>
+</form>
+{% endif %}
+{% endblock %}

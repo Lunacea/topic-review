@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -55,6 +56,21 @@ def conn(settings: Settings):
     connection = db.open_db(settings.db_path)
     yield connection
     connection.close()
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """記録の時刻を1回ごとに1秒進める（確定の順を決めるため）．offset を足すと時計を進められる."""
+    start = datetime(2026, 11, 5, tzinfo=UTC)
+    ticks = iter(range(10**6))
+    state = {"offset": 0}
+
+    def now() -> str:
+        at = start + timedelta(seconds=next(ticks) + state["offset"])
+        return at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+    monkeypatch.setattr(db, "now", now)
+    return state
 
 
 @pytest.fixture

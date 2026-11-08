@@ -67,6 +67,13 @@ TABLES = (
     "answer_frame",
     "score",
     "frame_mapping",
+    "need_rubric",
+    "rubric_freeze",
+    "answer_judgment",
+    "question_adequacy",
+    "buyer_survey",
+    "buyer_feedback",
+    "buyer_feedback_event",
     "participation_invite",
     "participation",
     "owner_plan",
@@ -80,6 +87,7 @@ TABLES = (
     "owner_profile",
     "mention_choice",
     "posted_judgment",
+    "posted_pass",
     "recruitment_close",
     "judge_plan",
     "judge_invite",
@@ -122,8 +130,22 @@ DICTIONARY = {
         "質問と知りたい情報の対応づけ（筆者1人の判定）．pass=1 は1回目，2 は1回目を伏せ順序を改めた2回目，final は2回の判定が異なった質問の決め直し．"
         "question_id は scoring.question_id，need_id が空ならどの知りたい情報にも対応しない．同じ pass・質問の最後の行を使う"
     ),
+    "need_rubric": "知りたい情報ごとの必須情報（required）と採点の例（examples）．知りたい情報ごとに最後の行を使う",
+    "rubric_freeze": "必須情報と採点の例を固定した日時（frozen_at）と内容のハッシュ値（digest）．固定する前は回答の採点を取り込まない",
+    "answer_judgment": (
+        "回答の採点（筆者1人）．pass=1 は1回目，2 は1回目を伏せ順序を改めた2回目，final は2回の採点が異なった回答の決め直し．"
+        "level は match／partial／none．2回が一致した値か決め直した値を使う"
+    ),
+    "question_adequacy": "質問の適切さ（補助指標．1回の判定）．対応づけた知りたい情報について，必要な情報と条件を表していれば adequate=1",
+    "buyer_survey": "購入検討者への回答の提示のアンケートを開いた（open）・閉じた（close）時刻．最後の行で状態を決める",
+    "buyer_feedback": "購入検討者本人の判断．judgment=obtained（得られた）／partial（一部だけ得られた）／not_obtained（得られなかった）．回答枠ごとに最後の行を使う",
+    "buyer_feedback_event": "アンケートの出来事．shown の payload.frames は示した回答枠（最初の行で示した件数を決める），submitted は送信",
+    "posted_pass": (
+        "投稿済みのレビューの集計の判定（筆者1人）．採用した言及と，同じ商品属性の言及を含むほかのレビューの組ごとに，"
+        "label=same／different／undecidable／unrelated（対象の経験について述べていない）．pass は 1，2，final．この表に行がある商品では posted_judgment を読まない"
+    ),
     "score.unit_id": "unit=question なら質問文の識別子（scoring.question_id），answer なら answer.id",
-    "posted_judgment.label": "same=同じ経験，different=異なる経験，undecidable=判断できない．coder=consensus は協議後",
+    "posted_judgment.label": "same=同じ経験，different=異なる経験，undecidable=判断できない．coder=consensus は協議後（以前の2名の判定）",
     "mention_choice": (
         "研究1の言及ごとの回答の選択肢と採否．decision=adopted は content（記述の内容を表す文）と opposite（反対の内容を表す文）を持つ．"
         "excluded は failed（満たさなかった基準．1 具体的，2 主張が一つ，3 条件が含まれる，4 二つの文で経験を分けられる）か note を持つ．"

@@ -1,19 +1,12 @@
 {% extends "base.html" %}
 {% from "_ui.html" import need %}
-{% from "_research_ui.html" import logic_map, stepper, step_head, stat, stacked, cli, close_form, upload_form, notice %}
+{% from "_research_ui.html" import logic_map, stepper, step_head, stat, stacked, cli, close_form, upload_form, pass_form, notice %}
 {% block title %}{{ plan.experiment.name }}{% endblock %}
 {% block nav %}{% include "_research_nav.html" %}{% endblock %}
 {% block main_class %}r-wide-main{% endblock %}
 {% block content %}
 {% set eid = plan.experiment.id %}
-{% macro mapping_form(eid, pass_, label) %}
-<form method="post" action="/research/experiments/{{ eid }}/mapping" enctype="multipart/form-data" class="r-upload">
-  <input type="hidden" name="pass" value="{{ pass_ }}">
-  <div class="r-fields"><div><label for="mapping-file-{{ pass_ }}">記入した表（CSV）{{ need() }}</label>
-  <input id="mapping-file-{{ pass_ }}" name="file" type="file" accept=".csv,.json" required></div></div>
-  <button type="submit" class="secondary">{{ icon("upload") }}{{ label }}</button>
-</form>
-{% endmacro %}
+{% macro mapping_form(eid, pass_, label) %}{{ pass_form("/research/experiments/" ~ eid ~ "/mapping", pass_, label, "mapping-" ~ pass_) }}{% endmacro %}
 <nav class="r-crumbs" aria-label="現在地"><a href="/research">実験の一覧</a>{{ icon("chevron-right", "crumb-sep") }}<span>{{ plan.experiment.name }}</span></nav>
 <header class="r-page-head">
   <div>
@@ -232,6 +225,21 @@
 <section class="r-step" id="score-a" aria-labelledby="score-a-title">
   {{ step_head(steps, "score-a") }}
   <div class="r-step-body">
+    {% if mapping %}
+    {% set base = "/research/experiments/" ~ eid %}
+    <ol class="r-substeps">
+      <li><span>知りたい情報ごとの必須情報（required）と採点の例（examples）を書いて登録する．固定する前なら登録し直せる</span><a class="button secondary small" href="{{ base }}/rubric.csv">{{ icon("download") }}必須情報の登録表</a>{% if not rubric_frozen %}{{ pass_form(base ~ "/rubric", "", "登録する", "rubric") }}{% endif %}</li>
+      <li><span>回答を採点する前に，必須情報と採点の例を固定する．固定した日時を記録し，固定した後は登録し直せない</span>
+        {% if rubric_frozen %}<p class="r-closed">{{ icon("lock") }}{{ rubric_frozen.frozen_at[:16]|replace("T", " ") }}（UTC）に固定しました（知りたい情報 {{ rubric_frozen.needs }}件）．</p>
+        {% else %}<form method="post" action="{{ base }}/rubric/freeze" class="r-close-form"><label class="check"><input type="checkbox" name="confirm" value="1" required id="confirm-rubric">必須情報と採点の例を固定することを確認しました{{ need() }}</label><button type="submit" class="secondary" id="freeze-rubric">{{ icon("lock") }}固定する</button></form>{% endif %}</li>
+      <li><span>1回目の採点表を書き出し，level に match（必須情報をすべて含む）・partial（一部）・none（含まない）を書いて取り込む</span>{% if rubric_frozen %}<a class="button secondary small" href="{{ base }}/answer-sheet-1.csv">{{ icon("download") }}1回目の採点表</a>{{ pass_form(base ~ "/answer-scores", "1", "1回目を取り込む", "answer-1") }}{% else %}<span class="muted">固定した後に書き出せます</span>{% endif %}</li>
+      <li><span>2週間以上あけて，1回目の採点を見ずに，順序を改めた2回目の採点表で採点し直し，取り込む</span>{% if rubric_frozen %}<a class="button secondary small" href="{{ base }}/answer-sheet-2.csv">{{ icon("download") }}2回目の採点表</a>{{ pass_form(base ~ "/answer-scores", "2", "2回目を取り込む", "answer-2") }}{% endif %}</li>
+      <li><span>2回の採点が異なった回答を，必須情報の定義と照らして決め直し，取り込む</span>{% if rubric_frozen %}<a class="button secondary small" href="{{ base }}/answer-final.csv">{{ icon("download") }}決め直しの表</a>{{ pass_form(base ~ "/answer-scores", "final", "決め直しを取り込む", "answer-final") }}{% endif %}</li>
+    </ol>
+    {{ stacked(answer_parts, "採点の対象の回答") }}
+    <div class="r-stats">{{ stat("1回目と2回目の一致率", pct(answer_scores.percent), "両方の回で採点した" ~ answer_scores.pairs ~ "件のうち，採点が同じ回答の割合") }}{{ stat("κ係数", num(answer_scores.kappa, 2), "評定者内の一致（Cohen．3段階）") }}{{ stat("二値での一致率", pct(answer_scores.binary_percent), "必須情報をすべて含むかどうかで比較") }}</div>
+    <p class="row"><a class="button secondary small" href="{{ base }}/answer-scores.csv">{{ icon("download") }}採点の記録（方式つき）</a></p>
+    {% else %}
     <ol class="r-substeps">
       <li><span>採点表を書き出し，2名に別々に配布する</span><a class="button secondary small" href="/research/experiments/{{ eid }}/answer-sheet.csv">{{ icon("download") }}回答の採点表</a></li>
       <li><span>記入した表を採点者ごとに取り込む</span>{{ upload_form("/research/experiments/" ~ eid ~ "/scores", "answer", "採点を取り込む", "例：A") }}</li>
@@ -239,8 +247,45 @@
     </ol>
     {{ stacked(a_parts, "回答の採点表の行") }}
     <div class="r-stats">{{ stat("協議前の一致率", pct(agreement.answer.exact), "2名が採点した" ~ agreement.answer.pairs ~ "行のうち，判定が同じ行の割合") }}{{ stat("二値での一致率", pct(agreement.answer.binary), "「一致」かそれ以外かで比較") }}{% for coder, n in a_progress.coders.items() %}{{ stat("採点者 " ~ coder, n ~ "行") }}{% endfor %}</div>
+    {% endif %}
   </div>
 </section>
+
+{% if mapping %}
+{# ---- 質問の適切さ（補助指標） ---- #}
+<section class="r-step" id="adequacy" aria-labelledby="adequacy-title">
+  {{ step_head(steps, "adequacy") }}
+  <div class="r-step-body">
+    <ol class="r-substeps">
+      <li><span>判定表を書き出し，対応づけた知りたい情報について，質問が必要な情報と条件を表しているかを adequate に yes か no で書く．対応づけとは別に判定し，対応づけた質問を no としてもよい</span><a class="button secondary small" href="/research/experiments/{{ eid }}/adequacy-sheet.csv">{{ icon("download") }}適切さの判定表</a></li>
+      <li><span>記入した判定表を取り込む（1回だけ判定する）</span>{{ pass_form("/research/experiments/" ~ eid ~ "/adequacy", "", "判定を取り込む", "adequacy") }}</li>
+    </ol>
+    <div class="r-stats">{% for key, label in adequacy_labels.items() %}{{ stat(label, adequacy_counts[key] ~ "件") }}{% endfor %}</div>
+    <p class="row"><a class="button secondary small" href="/research/experiments/{{ eid }}/adequacy.csv">{{ icon("download") }}回答枠ごとの適切さ（方式つき）</a></p>
+  </div>
+</section>
+
+{# ---- 購入検討者への回答の提示 ---- #}
+<section class="r-step" id="feedback" aria-labelledby="feedback-title">
+  {{ step_head(steps, "feedback") }}
+  <div class="r-step-body">
+    <p class="r-help">購入検討者には，入口 <code>/f</code> と，実験のときの招待コードを伝えます．回答が得られた知りたい情報ごとに，課題の文の行，本人が送った質問，回答を示し，「得られた」「一部だけ得られた」「得られなかった」から選んでもらいます．</p>
+    {% if not closed.answer %}<p class="flag soft">{{ icon("circle-alert") }}使用経験者の受付を締め切ってから開けます．</p>
+    {% else %}
+    <form method="post" action="/research/experiments/{{ eid }}/survey" class="row">
+      {% if survey_state.open %}<input type="hidden" name="action" value="close"><button type="submit" class="secondary" id="survey-close">{{ icon("lock") }}アンケートを閉じる</button>
+      {% else %}<input type="hidden" name="action" value="open"><button type="submit" id="survey-open">アンケートを開く</button>{% endif %}
+    </form>
+    {% endif %}
+    <p class="r-meta">状態：{{ "受付中" if survey_state.open else "受け付けていない" }}{% if survey_state.opened_at %}<span>最後に開いた日時 {{ when(survey_state.opened_at) }}</span>{% endif %}{% if survey_state.closed_at %}<span>最後に閉じた日時 {{ when(survey_state.closed_at) }}</span>{% endif %}</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th scope="col">方式</th><th scope="col" class="num">示せる件数</th><th scope="col" class="num">示した件数</th><th scope="col" class="num">回収した件数</th><th scope="col" class="num">得られた / 一部だけ / 得られなかった</th></tr></thead>
+      <tbody>{% for cond, t in feedback.by_method.items() %}<tr><td>{{ cond|condition_label }}</td><td class="num">{{ t.eligible }}</td><td class="num">{{ t.shown }}</td><td class="num">{{ t.judged }}</td><td class="num">{{ t.obtained or 0 }} / {{ t.partial or 0 }} / {{ t.not_obtained or 0 }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="row"><a class="button secondary small" href="/research/experiments/{{ eid }}/feedback.csv">{{ icon("download") }}本人の判断の表（方式つき）</a></p>
+  </div>
+</section>
+{% endif %}
 {% else %}
 <section class="r-step" id="score" aria-labelledby="score-title">
   {{ step_head(steps, "score") }}

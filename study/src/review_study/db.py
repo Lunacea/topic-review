@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = "17"
+SCHEMA_VERSION = "18"
 
 # 書き換えを禁じる表．実験の記録そのものであり，訂正は新しい行の追加で表す．
 FROZEN_TABLES = (
@@ -88,6 +88,14 @@ FROZEN_TABLES = (
     "participation_invite",
     "answer_decline",
     "frame_mapping",
+    "posted_pass",
+    "need_rubric",
+    "rubric_freeze",
+    "answer_judgment",
+    "question_adequacy",
+    "buyer_survey",
+    "buyer_feedback",
+    "buyer_feedback_event",
 )
 
 REQUEST_INPUTS = ("free_text", "reactions", "items")
@@ -896,6 +904,92 @@ CREATE TABLE IF NOT EXISTS frame_mapping (
 );
 CREATE INDEX IF NOT EXISTS frame_mapping_question ON frame_mapping(experiment_id, question_id);
 
+-- 必須情報と採点の例（E1，D92(2)）．計画（研究2）の知りたい情報ごとに，回答に含まれるべき情報（required）と
+-- 採点の例（examples）を登録する．訂正は行の追加で表し，知りたい情報ごとに最後の行を使う．固定した後は登録しない．
+CREATE TABLE IF NOT EXISTS need_rubric (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  need_id       TEXT NOT NULL REFERENCES scenario_need(id),
+  required      TEXT NOT NULL,
+  examples      TEXT NOT NULL,
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS need_rubric_need ON need_rubric(experiment_id, need_id);
+
+-- 必須情報と採点の例を固定した日時．計画ごとに一度だけ記録し，取り消さない．digest は固定した内容
+-- （知りたい情報ごとの最後の登録）のハッシュ値．固定する前は回答の採点を取り込まない．
+CREATE TABLE IF NOT EXISTS rubric_freeze (
+  experiment_id TEXT PRIMARY KEY REFERENCES experiment(id),
+  frozen_at     TEXT NOT NULL,
+  digest        TEXT NOT NULL,
+  needs         INTEGER NOT NULL,
+  note          TEXT NOT NULL DEFAULT ''
+);
+
+-- 回答の採点（E1，D90，D92(2)）．筆者1人が，回答（answer_id）が知りたい情報（need_id）の必須情報を含むかを
+-- 採点する（match＝すべて含む，partial＝一部，none＝含まない）．pass は 1，2（1回目を伏せ，順序を改めた2回目），
+-- final（2回の採点が異なった回答の決め直し）．同じ pass・回答・知りたい情報の最後の行を使う．
+-- 版17までの計画（frame_link を持たない計画）は，2名の採点（score）を読む．
+CREATE TABLE IF NOT EXISTS answer_judgment (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  pass          TEXT NOT NULL CHECK (pass IN ('1','2','final')),
+  answer_id     TEXT NOT NULL REFERENCES answer(id),
+  need_id       TEXT NOT NULL REFERENCES scenario_need(id),
+  level         TEXT NOT NULL CHECK (level IN ('match','partial','none')),
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS answer_judgment_answer ON answer_judgment(experiment_id, answer_id);
+
+-- 質問の適切さ（E2，補助指標．D86(4)，D92(1)）．対応づけた知りたい情報（need_id）について，質問
+-- （question_id は scoring.question_id）が必要な情報と条件を表しているか（adequate = 1）を，対応づけとは別の
+-- 判定表で筆者が判定する．1回だけ判定する．同じ質問・知りたい情報の最後の行を使う．
+CREATE TABLE IF NOT EXISTS question_adequacy (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  question_id   TEXT NOT NULL,
+  need_id       TEXT NOT NULL REFERENCES scenario_need(id),
+  adequate      INTEGER NOT NULL CHECK (adequate IN (0,1)),
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS question_adequacy_question ON question_adequacy(experiment_id, question_id);
+
+-- 購入検討者への回答の提示（F1，D88(4)，D92(3)）．研究者がアンケートを開く（open）・閉じる（close）．
+-- 最後の行で状態を決める．開くのは使用経験者の受付を締め切った後だけ．
+CREATE TABLE IF NOT EXISTS buyer_survey (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  action        TEXT NOT NULL CHECK (action IN ('open','close')),
+  created_at    TEXT NOT NULL
+);
+
+-- 購入検討者本人の判断．回答枠（frame_id）ごとに，示した回答（answer_id）から知りたいことが得られたか
+-- （obtained＝得られた，partial＝一部だけ得られた，not_obtained＝得られなかった）．訂正は行の追加で表し，
+-- 枠ごとに最後の行を使う．session_id は購入検討者のセッション（trial_session）．
+CREATE TABLE IF NOT EXISTS buyer_feedback (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  session_id    TEXT NOT NULL REFERENCES trial_session(id),
+  frame_id      TEXT NOT NULL REFERENCES answer_frame(id),
+  request_id    TEXT NOT NULL REFERENCES request(id),
+  answer_id     TEXT NOT NULL REFERENCES answer(id),
+  judgment      TEXT NOT NULL CHECK (judgment IN ('obtained','partial','not_obtained')),
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS buyer_feedback_session ON buyer_feedback(session_id);
+
+-- アンケートの出来事．name は shown（示した回答枠を payload の frames に記録．最初の行で示した件数を決める）か
+-- submitted（送信）．
+CREATE TABLE IF NOT EXISTS buyer_feedback_event (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  session_id    TEXT NOT NULL REFERENCES trial_session(id),
+  name          TEXT NOT NULL CHECK (name IN ('shown','submitted')),
+  payload       TEXT NOT NULL DEFAULT '{{}}',
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS buyer_feedback_event_session ON buyer_feedback_event(session_id, name);
+
 -- 研究1：投稿済みレビューの言及の判定（A1の比較対象）．対象の言及ごとに，ほかのレビューの
 -- 同じトピックの記述を採点者が抽出し，同じ経験（same）・異なる経験（different）・判断できない
 -- （undecidable）を判定する．レビュー1件を1件の報告として数える．協議後は coder = consensus．
@@ -910,6 +1004,22 @@ CREATE TABLE IF NOT EXISTS posted_judgment (
   created_at  TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS posted_judgment_mention ON posted_judgment(mention_id, coder);
+
+-- 研究1：投稿済みのレビューの集計の判定（筆者1人．A3，D90，D92(2)）．採用した言及（mention_id）ごとに，その言及を
+-- 含まないレビュー（document_id）のうち同じ商品属性の言及があるものを候補とし，対象の言及で述べられた経験と
+-- 同じ（same）・異なる（different）・判断できない（undecidable）・対象の経験について述べていない（unrelated）を
+-- 判定する．レビュー1件を1件として数える．pass は 1，2（1回目を伏せ，順序を改めた2回目），final（決め直し）．
+-- 同じ pass・言及・レビューの最後の行を使う．この表に行がある商品では，2名の判定（posted_judgment）を読まない．
+CREATE TABLE IF NOT EXISTS posted_pass (
+  id          TEXT PRIMARY KEY,
+  material_id TEXT NOT NULL REFERENCES material(id),
+  pass        TEXT NOT NULL CHECK (pass IN ('1','2','final')),
+  mention_id  TEXT NOT NULL REFERENCES mention(id),
+  document_id TEXT NOT NULL REFERENCES document(id),
+  label       TEXT NOT NULL CHECK (label IN ('same','different','undecidable','unrelated')),
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS posted_pass_mention ON posted_pass(material_id, mention_id);
 
 -- 研究1：記述箇所（言及）ごとの回答の選択肢と採否（D88，D92(4)，D69）．採用（adopted）した言及は，
 -- 記述の内容を表す文（content）と反対の内容を表す文（opposite）を持つ．除外（excluded）した言及は，
@@ -1236,10 +1346,14 @@ _MIGRATIONS = {
     # 版16 → 17：知りたい情報の商品属性（scenario_need.topic）と，質問と知りたい情報の対応づけ（frame_mapping）．
     # 既存の知りたい情報の topic は空のまま残り，以前の計画は採点による結びつけで読む．
     "16": ("ALTER TABLE scenario_need ADD COLUMN topic TEXT NOT NULL DEFAULT ''",),
+    # 版17 → 18：筆者1人の判定と採点の表（posted_pass，answer_judgment，question_adequacy），必須情報と採点の例と
+    # その固定（need_rubric，rubric_freeze），購入検討者への回答の提示（buyer_survey，buyer_feedback，
+    # buyer_feedback_event）．表の新設だけで，既存の行は書き換えない（表は _SCHEMA で作る）．
+    "17": (),
 }
 """前の版から次の版へ移す操作．列の追加と表の新設だけにし，既存の行は書き換えない．古い版から順に適用する."""
 
-_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16", "16": "17"}
+_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16", "16": "17", "17": "18"}
 
 
 def _column_exists(conn: sqlite3.Connection, statement: str) -> bool:

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_ui.html" import need %}
-{% from "_research_ui.html" import logic_map, stepper, step_head, stat, stacked, close_form, upload_form, notice, locked %}
+{% from "_research_ui.html" import logic_map, stepper, step_head, stat, stacked, close_form, upload_form, pass_form, notice, locked %}
 {% block title %}研究1：{{ plan.name }}{% endblock %}
 {% block nav %}{% include "_research_nav.html" %}{% endblock %}
 {% block main_class %}r-wide-main{% endblock %}
@@ -96,12 +96,27 @@
 <section class="r-step" id="posted" aria-labelledby="posted-title">
   {{ step_head(steps, "posted") }}
   <div class="r-step-body">
+    {% set base = "/research/owner/" ~ eid %}
+    {% if posted.mode == "single" %}
+    <ol class="r-substeps">
+      <li><span>1回目の判定表を書き出す．採用した言及ごとに，その言及を含まないレビューのうち同じ商品属性の言及があるレビューを並べている．対象の言及の原文と記述の内容を表す文と照らし，label に same（同じ経験）・different（異なる経験）・undecidable（判断できない）・unrelated（対象の経験について述べていない）を書く</span><a class="button secondary small" href="{{ base }}/posted-sheet-1.csv">{{ icon("download") }}1回目の判定表</a></li>
+      <li><span>記入した1回目の判定表を取り込む</span>{{ pass_form(base ~ "/posted", "1", "1回目を取り込む", "posted-1") }}</li>
+      <li><span>2週間以上あけて，1回目の判定を見ずに，順序を改めた2回目の判定表で判定し直し，取り込む</span><a class="button secondary small" href="{{ base }}/posted-sheet-2.csv">{{ icon("download") }}2回目の判定表</a>{{ pass_form(base ~ "/posted", "2", "2回目を取り込む", "posted-2") }}</li>
+      <li><span>2回の判定が異なったレビューを，原文を再度確認して決め直し，取り込む</span><a class="button secondary small" href="{{ base }}/posted-final.csv">{{ icon("download") }}決め直しの表</a>{{ pass_form(base ~ "/posted", "final", "決め直しを取り込む", "posted-final") }}</li>
+    </ol>
+    {{ stacked(posted_parts, "判定の対象（対象の言及と候補のレビューの組）") }}
+    <div class="r-stats">{{ stat("1回目と2回目の一致率", pct(posted.percent), "両方の回で判定した" ~ posted.pairs ~ "件のうち，判定が同じ組の割合") }}{{ stat("κ係数", num(posted.kappa, 2), "評定者内の一致（Cohen）") }}{{ stat("判定の対象", posted.units ~ "件", "対象の言及と候補のレビューの組") }}</div>
+    <p class="row"><a class="button secondary small" href="{{ base }}/posted.csv">{{ icon("download") }}判定の記録</a></p>
+    <p class="r-help">集計には，2回の判定が一致したか決め直した判定だけを使います．unrelated のレビューは数えません．</p>
+    {% else %}
+    <p class="r-help">この商品の判定は以前の手順（2名の判定と協議）で取り込んだ記録です．以前の規則で集計します．</p>
     <ol class="r-substeps">
       <li><span>対象の言及ごとに，その言及を含まないレビューから同じトピックの記述を抽出し，「同じ経験」「異なる経験」「判断できない」のいずれかを記入する（列：mention，review，label，excerpt）</span></li>
-      <li><span>記入した表を判定者ごとに取り込む</span>{{ upload_form("/research/owner/" ~ eid ~ "/posted", "", "判定を取り込む", "例：A") }}</li>
+      <li><span>記入した表を判定者ごとに取り込む</span>{{ upload_form(base ~ "/posted", "", "判定を取り込む", "例：A") }}</li>
       <li><span>判定が異なる行を協議し，採点者を <code>consensus</code> として取り込む</span></li>
     </ol>
     <div class="r-stats">{{ stat("2名が判定した対応", posted.pairs ~ "件", "対象の言及と抽出元のレビューの対応") }}{{ stat("抽出の一致率", pct(posted.extraction_agreement), "2名とも抽出した対応の割合") }}{{ stat("判定の一致率", pct(posted.label_agreement), "2名とも抽出した対応のうち，判定が同じ割合") }}{{ stat("協議待ち", posted.pending ~ "件") }}</div>
+    {% endif %}
   </div>
 </section>
 
@@ -134,7 +149,7 @@
     </div>
     <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}記述ごとの値<span class="r-count">{{ a1.mentions|length }}件</span></summary>
       <div class="table-wrap"><table>
-      <thead><tr><th scope="col">言及</th><th scope="col" class="num">直接の回答（同じ / 異なる）</th><th scope="col" class="num">経験なし</th><th scope="col" class="num">投稿済み（同じ / 異なる / 判断できない）</th><th scope="col" class="num">協議待ち</th></tr></thead>
+      <thead><tr><th scope="col">言及</th><th scope="col" class="num">直接の回答（同じ / 異なる）</th><th scope="col" class="num">経験なし</th><th scope="col" class="num">投稿済み（同じ / 異なる / 判断できない）</th><th scope="col" class="num">判定待ち</th></tr></thead>
       <tbody>{% for m in a1.mentions %}<tr><td>{{ m.mention_key }}　{{ m.topic }}</td><td class="num">{{ m.consistent }} / {{ m.inconsistent }}</td><td class="num">{{ m.not_experienced }}</td><td class="num">{{ m.posted_same }} / {{ m.posted_different }} / {{ m.posted_undecidable }}</td><td class="num">{{ m.posted_pending }}</td></tr>{% endfor %}</tbody>
       </table></div>
     </details>

@@ -57,6 +57,7 @@ from .. import (
     reference,
     requests,
     scoring,
+    survey,
     targets,
     trial,
 )
@@ -514,6 +515,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {"label": "1回目の判定待ち", "value": m["pass1_missing"], "tone": "s-empty"},
         ]
 
+    def pass_parts(m: dict[str, Any]) -> list[dict[str, Any]]:
+        """筆者1人の2回の判定（passes.agreement）の進み具合."""
+        return [
+            {"label": "確定（2回の判定が一致）", "value": m["agreed"], "tone": "s-done"},
+            {"label": "確定（決め直した）", "value": m["resolved"], "tone": "s-done"},
+            {"label": "決め直し待ち", "value": m["unresolved"], "tone": "s-wait"},
+            {"label": "2回目の判定待ち", "value": m["pass2_missing"], "tone": "s-active"},
+            {"label": "1回目の判定待ち", "value": m["pass1_missing"], "tone": "s-empty"},
+        ]
+
     ORDER_LABELS = {0: "商品1が先", 1: "商品2が先"}
 
     def within_orders(invites: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -592,7 +603,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             outside = sum(f["status"] in ("not_started", "incomplete") for f in frames)
             mapping = scoring.mapping_agreement(c, experiment_id) if scoring.uses_mapping(c, experiment_id) else None
             q_done = mapping["ready"] if mapping else bool(q["targets"]) and q["done"] == q["targets"]
-            a_done = bool(a["targets"]) and a["done"] == a["targets"]
+            answer_scores = scoring.answer_agreement(c, experiment_id) if mapping else None
+            if answer_scores:
+                a_done = bool(answer_scores["units"]) and answer_scores["ready"]
+            else:
+                a_done = bool(a["targets"]) and a["done"] == a["targets"]
+            survey_state = survey.survey_state(c, experiment_id)
+            feedback = survey.feedback_summary(c, experiment_id) if mapping else None
+            adequacy = scoring.adequacy_rows(c, experiment_id) if mapping else []
+            adequacy_counts = {k: sum(r["adequacy_class"] == k for r in adequacy) for k in scoring.ADEQUACY_CLASS_JA}
             link_step = (
                 _step("map", "質問を知りたい情報に対応づける",
                       "方式名と作成の履歴を伏せた判定表で，質問が尋ねている商品属性によって，その相の知りたい情報に対応づけます．"
@@ -615,8 +634,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                       "done" if closed["answer"] else ("now" if q_done or answers else "todo")),
                 _step("close-answer", "使用経験者の受付を締め切る", "回答の収集を終了します．これで実験の実施は完了です．",
                       "done" if closed["answer"] else ("now" if by_slot and any(t["finished"] for t in by_slot.values()) else "todo")),
-                _step("score-a", "回答を採点する", "回答が必要な情報を含むかを2名が採点し，取り込みます．",
+                _step("score-a", "回答を採点する",
+                      "必須情報と採点の例を固定してから，方式名と履歴を伏せた採点表で回答を採点します．2週間以上あけて，"
+                      "1回目を伏せて順序を改めた2回目の採点表で採点し直し，食い違いを決め直します．"
+                      if mapping else "回答が必要な情報を含むかを2名が採点し，取り込みます．",
                       "done" if closed["answer"] and a_done else ("now" if closed["answer"] else "todo")),
+                *([
+                    _step("adequacy", "質問の適切さを判定する（補助指標）",
+                          "対応づけとは別の判定表で，質問が必要な情報と条件を表しているかを判定します．",
+                          "done" if adequacy_counts["pending"] == 0 and any(adequacy_counts.values())
+                          else ("now" if q_done and mapping["questions"] else "todo")),
+                    _step("feedback", "購入検討者に回答を示す",
+                          "使用経験者の受付を締め切った後にアンケートを開き，購入検討者が自分の質問への回答を見て，"
+                          "知りたいことが得られたかを選びます．",
+                          "done" if survey_state["closed_at"] and not survey_state["open"]
+                          else ("now" if closed["answer"] else "todo")),
+                ] if mapping else []),
                 _step("analyze", "分析する", "締め切った後に，H3・H4の結果と分析用の表を確認します．",
                       "now" if closed["buyer"] and closed["answer"] else "todo"),
             ]
@@ -636,6 +669,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "agreement": {u: scoring.agreement(c, experiment_id, u) for u in scoring.UNITS},
                 "mapping": mapping,
                 "mapping_parts": mapping_parts(mapping) if mapping else [],
+                "answer_scores": answer_scores,
+                "answer_parts": pass_parts(answer_scores) if answer_scores else [],
+                "rubric_rows": scoring.rubric_rows(c, experiment_id) if mapping else [],
+                "rubric_frozen": scoring.rubric_frozen(c, experiment_id) if mapping else None,
+                "adequacy_counts": adequacy_counts,
+                "adequacy_labels": scoring.ADEQUACY_CLASS_JA,
+                "survey_state": survey_state,
+                "feedback": feedback,
             }
         else:
             steps = [
@@ -787,6 +828,70 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             return back(f"/research/experiments/{experiment_id}", error=f"取り込めませんでした：{exc}", anchor="map")
         label = "決め直し" if pass_ == "final" else f"{pass_}回目の判定"
         return back(f"/research/experiments/{experiment_id}", done=f"{label}を{saved}件取り込みました", anchor="map")
+
+    def experiment_upload(request: Request, experiment_id: str, anchor: str, run) -> RedirectResponse:
+        """研究2の判定表・採点表の取り込み．run は取り込む関数で，画面に出す完了の文を返す."""
+        guard(request)
+        c = conn()
+        try:
+            message = run(c)
+        except (trial.TrialError, ValueError, KeyError) as exc:
+            return back(f"/research/experiments/{experiment_id}", error=f"取り込めませんでした：{exc}", anchor=anchor)
+        return back(f"/research/experiments/{experiment_id}", done=message, anchor=anchor)
+
+    @app.post("/research/experiments/{experiment_id}/rubric")
+    def research_rubric(request: Request, experiment_id: str, file: UploadFile = File(...)):
+        return experiment_upload(
+            request, experiment_id, "score-a",
+            lambda c: f"必須情報と採点の例を{scoring.import_rubric(c, experiment_id, read_upload(file))}件登録しました",
+        )
+
+    @app.post("/research/experiments/{experiment_id}/rubric/freeze")
+    def research_rubric_freeze(request: Request, experiment_id: str, confirm: str = Form(default="")):
+        guard(request)
+        c = conn()
+        if confirm != "1":
+            return back(f"/research/experiments/{experiment_id}", anchor="score-a",
+                        error="固定することを確認したら，確認の欄に印を付けてください")
+        try:
+            record = scoring.freeze_rubric(c, experiment_id)
+        except trial.TrialError as exc:
+            return back(f"/research/experiments/{experiment_id}", error=str(exc), anchor="score-a")
+        return back(f"/research/experiments/{experiment_id}", anchor="score-a",
+                    done=f"必須情報と採点の例を固定しました（{record['frozen_at'][:16].replace('T', ' ')}）")
+
+    @app.post("/research/experiments/{experiment_id}/answer-scores")
+    def research_answer_scores(
+        request: Request, experiment_id: str, pass_: str = Form(..., alias="pass"), file: UploadFile = File(...)
+    ):
+        label = "決め直し" if pass_ == "final" else f"{pass_}回目の採点"
+        return experiment_upload(
+            request, experiment_id, "score-a",
+            lambda c: f"{label}を{scoring.import_answer_scores(c, experiment_id, pass_, read_upload(file))}件取り込みました",
+        )
+
+    @app.post("/research/experiments/{experiment_id}/adequacy")
+    def research_adequacy(request: Request, experiment_id: str, file: UploadFile = File(...)):
+        return experiment_upload(
+            request, experiment_id, "adequacy",
+            lambda c: f"質問の適切さの判定を{scoring.import_adequacy(c, experiment_id, read_upload(file))}件取り込みました",
+        )
+
+    @app.post("/research/experiments/{experiment_id}/survey")
+    def research_survey(request: Request, experiment_id: str, action: str = Form(...)):
+        guard(request)
+        c = conn()
+        try:
+            if action == "open":
+                survey.open_survey(c, experiment_id)
+            elif action == "close":
+                survey.close_survey(c, experiment_id)
+            else:
+                raise trial.TrialError("操作は open か close")
+        except trial.TrialError as exc:
+            return back(f"/research/experiments/{experiment_id}", error=str(exc), anchor="feedback")
+        return back(f"/research/experiments/{experiment_id}", anchor="feedback",
+                    done="アンケートを開きました" if action == "open" else "アンケートを閉じました")
 
     @app.get("/research/sessions/{session_id}", response_class=HTMLResponse)
     def research_session(request: Request, session_id: str):
@@ -1909,6 +2014,65 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def p_done(request: Request):
         return render(request, "p_done.html", {})
 
+    # --- 研究2：すべての回答が得られた後の，購入検討者への回答の提示（F1） -------------------------
+
+    def feedback_session(request: Request, c: sqlite3.Connection) -> sqlite3.Row:
+        session_id = request.cookies.get("fsid")
+        if not session_id:
+            raise HTTPException(403, "招待コードで始めてください")
+        try:
+            return trial.get_session(c, session_id)
+        except trial.TrialError as exc:
+            raise HTTPException(403, str(exc)) from exc
+
+    @app.get("/f", response_class=HTMLResponse)
+    def f_start(request: Request, error: str = ""):
+        return render(request, "p_start.html", {
+            "error": error, "action": "/f", "lead": "回答のご確認",
+            "hint": "実験に参加したときの招待コードを入力してください．", "button": "表示する",
+        })
+
+    @app.post("/f")
+    def f_start_post(code: str = Form(...)):
+        c = conn()
+        try:
+            session = survey.session_by_code(c, code)
+        except trial.TrialError as exc:
+            return fail("/f", exc)
+        response = redirect("/f/survey")
+        response.set_cookie("fsid", session["id"], httponly=True, samesite="lax")
+        return response
+
+    @app.get("/f/survey", response_class=HTMLResponse)
+    def f_survey(request: Request, error: str = ""):
+        c = conn()
+        session = feedback_session(request, c)
+        if survey.submitted(c, session["id"]):
+            return redirect("/f/done")
+        try:
+            items = survey.show(c, session)
+        except survey.SurveyClosed:
+            return render(request, "f_survey.html", {"closed": True})
+        return render(request, "f_survey.html", {"items": items, "choices": survey.JUDGMENTS, "error": error})
+
+    @app.post("/f/survey")
+    async def f_survey_post(request: Request):
+        c = conn()
+        session = feedback_session(request, c)
+        form = await request.form()
+        values = {k[2:]: str(v) for k, v in form.items() if k.startswith("j_")}
+        try:
+            survey.save(c, session, values)
+        except survey.SurveyClosed:
+            return redirect("/f/survey")
+        except trial.TrialError as exc:
+            return fail("/f/survey", exc)
+        return redirect("/f/done")
+
+    @app.get("/f/done", response_class=HTMLResponse)
+    def f_done(request: Request):
+        return render(request, "f_survey.html", {"done": True})
+
     # --- 研究2の第二段階：使用経験者が依頼に答える -------------------------------------------
 
     ANSWER_URLS = {"conditions": "/a/conditions", "task": "/a/task", "finish": "/a/task", "done": "/a/done"}
@@ -2095,6 +2259,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/research/experiments/{experiment_id}/mapping.csv")
     def research_mapping_table(request: Request, experiment_id: str):
         return within_csv(request, experiment_id, "mapping")
+
+    def within_csv_route(name: str):
+        def route(request: Request, experiment_id: str) -> Response:
+            return within_csv(request, experiment_id, name)
+
+        return route
+
+    for _name in ("rubric", "answer-sheet-1", "answer-sheet-2", "answer-final", "answer-scores", "adequacy-sheet",
+                  "adequacy", "feedback"):
+        app.get(f"/research/experiments/{{experiment_id}}/{_name}.csv")(within_csv_route(_name))
 
     @app.get("/research/experiments/{experiment_id}/frames.csv")
     def research_frames(request: Request, experiment_id: str):
@@ -2535,8 +2709,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   "done" if closed else ("now" if owners["invites"] else "todo")),
             _step("close-owner", "受付を締め切る", "予定の人数がそろったら締め切ります．これで実験の実施は完了です．",
                   "done" if closed else ("now" if owners["finished"] else "todo")),
-            _step("posted", "投稿済みレビューの言及を判定する",
-                  "対象の言及ごとに，ほかのレビューの同じトピックの記述を2名が抽出・判定し，取り込みます．",
+            _step("posted", "投稿済みのレビューを集計する",
+                  "対象の言及ごとに，その言及を含まないレビューの同じ商品属性の記述を筆者が判定します．2週間以上あけて，"
+                  "1回目を伏せて順序を改めた2回目の判定表で判定し直し，食い違いを決め直します．"
+                  if posted["mode"] == "single" else
+                  "以前の記録：対象の言及ごとに，ほかのレビューの同じトピックの記述を2名が抽出・判定し，取り込みます．",
                   "done" if posted["pairs"] and not posted["pending"] else ("now" if closed else "todo")),
             _step("analyze", "A1を分析する", "締め切った後に，記述ごとの回答と投稿済みレビューの判定の件数，情報が得られた記述の数を確認します．",
                   "now" if closed else "todo"),
@@ -2554,6 +2731,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "status": "完了" if closed else "受付中",
                 "a1": a1,
                 "posted": posted,
+                "posted_parts": pass_parts(posted) if posted["mode"] == "single" else [],
                 "legacy": legacy,
                 "groups": owner.group_counts(c, experiment_id) if legacy else {},
                 "sessions": owner.owner_session_rows(c, experiment_id),
@@ -2637,16 +2815,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/research/owner/{experiment_id}/posted")
     def research_owner_posted(
-        request: Request, experiment_id: str, coder: str = Form(default=""), file: UploadFile = File(...)
+        request: Request, experiment_id: str, coder: str = Form(default=""),
+        pass_: str = Form(default="", alias="pass"), file: UploadFile = File(...),
     ):
         guard(request)
         c = conn()
         plan = owner.owner_plan(c, experiment_id)
         try:
-            saved = owner.import_posted(c, plan["material_id"], read_upload(file), coder=coder.strip())
+            if pass_:
+                saved = owner.import_posted_pass(c, plan["material_id"], pass_, read_upload(file))
+                message = f"{'決め直し' if pass_ == 'final' else pass_ + '回目の判定'}を{saved}件取り込みました"
+            else:
+                saved = owner.import_posted(c, plan["material_id"], read_upload(file), coder=coder.strip())
+                message = f"{coder.strip()}さんの判定を{saved}件取り込みました"
         except (trial.TrialError, ValueError, KeyError) as exc:
             return back(f"/research/owner/{experiment_id}", error=f"取り込めませんでした：{exc}", anchor="posted")
-        return back(f"/research/owner/{experiment_id}", done=f"{coder.strip()}さんの判定を{saved}件取り込みました", anchor="posted")
+        return back(f"/research/owner/{experiment_id}", done=message, anchor="posted")
+
+    def posted_csv_route(name: str):
+        def route(request: Request, experiment_id: str) -> Response:
+            guard(request)
+            c = conn()
+            try:
+                columns, rows = owner.posted_table(c, owner.owner_plan(c, experiment_id)["material_id"], name)
+            except trial.TrialError as exc:
+                raise HTTPException(404, str(exc)) from exc
+            return csv_response(columns, rows, f"{name}.csv")
+
+        return route
+
+    for _name in owner.POSTED_TABLES:
+        app.get(f"/research/owner/{{experiment_id}}/{_name}.csv")(posted_csv_route(_name))
 
     @app.get("/research/owner/{experiment_id}/sessions.csv")
     def research_owner_sessions_csv(request: Request, experiment_id: str):

@@ -2,7 +2,7 @@
 
 Amazon Reviews 2023（McAuley Lab）から2商品を選び，商品情報とレビューの一部を
 日本語に翻訳したものを使う（`demo_data/amazon2023_ja.json`）．質問項目と模擬課題，
-言及の範囲，研究1の回答の選択肢（二つの文）と採否，条件の語彙はデモのために手で書いたもので，モデルの出力ではない．レビューの要約と特徴は，
+言及の範囲，研究1の回答の選択肢（二つの文）と採否，研究2の必須情報と採点の例，条件の語彙はデモのために手で書いたもので，モデルの出力ではない．レビューの要約と特徴は，
 研究室のサーバの qwen3.8 で作った出力を元に，レビュー本文と照らして直したものである
 （直した点は要約の note に書いてある）．
 
@@ -19,7 +19,7 @@ from functools import cache
 from importlib import resources
 from typing import Any
 
-from . import answer, db, owner, participation, targets, trial
+from . import answer, db, owner, participation, scoring, targets, trial
 from . import digest as digest_mod
 from .generate import publish
 from .ids import content_id
@@ -224,6 +224,15 @@ def setup(conn: sqlite3.Connection, *, max_span_chars: int = 120) -> dict[str, A
         answer.create_answer_invite(
             conn, within_id, slot_ord=0, label="デモ（使用経験者の回答）", code=DEMO_WITHIN_ANSWER_CODE, reusable=True
         )
+    if scoring.uses_mapping(conn, within_id) and not scoring.rubric(conn, within_id) \
+            and not scoring.rubric_frozen(conn, within_id):
+        # 必須情報と採点の例は登録だけ行い，固定は研究者の画面か study score freeze で試せるようにする．
+        product_ids = [m["productId"] for m in data["materials"]]
+        scoring.import_rubric(conn, within_id, [
+            {"need_id": n["id"], **data["rubrics"][product_ids[n["slot_ord"]]][n["key"]]}
+            for n in scoring.experiment_needs(conn, within_id)
+            if n["key"] in data["rubrics"].get(product_ids[n["slot_ord"]], {})
+        ])
     a1_id = content_id("exp", DEMO_OWNER_A1_EXPERIMENT)
     if not conn.execute("SELECT 1 FROM owner_plan WHERE experiment_id = ?", (a1_id,)).fetchone():
         a1_id = owner.create_owner_plan(

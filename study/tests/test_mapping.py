@@ -10,27 +10,11 @@ from __future__ import annotations
 
 import csv
 import json
-from datetime import UTC, datetime, timedelta
 
 import pytest
 from conftest import map_questions
 
 from review_study import analysis, answer, cli, db, demo, scoring, trial
-
-
-@pytest.fixture
-def clock(monkeypatch):
-    """記録の時刻を1回ごとに1秒進める（確定の順を決めるため）．offset を足すと時計を進められる."""
-    start = datetime(2026, 11, 5, tzinfo=UTC)
-    ticks = iter(range(10**6))
-    state = {"offset": 0}
-
-    def now() -> str:
-        at = start + timedelta(seconds=next(ticks) + state["offset"])
-        return at.isoformat(timespec="milliseconds").replace("+00:00", "Z")
-
-    monkeypatch.setattr(db, "now", now)
-    return state
 
 
 def _slots(conn) -> list[trial.SlotSpec]:
@@ -316,7 +300,7 @@ def test_a_version_16_database_opens_with_empty_attributes_and_old_plans_keep_th
     old.commit()
     old.close()
     conn = db.open_db(path)
-    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "17"
+    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "18"
     assert dict(conn.execute("SELECT id, key, topic FROM scenario_need").fetchone()) == {"id": "snd_old", "key": "n1", "topic": ""}
     assert conn.execute("SELECT COUNT(*) FROM frame_mapping").fetchone()[0] == 0
     triggers = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
