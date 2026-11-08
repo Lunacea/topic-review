@@ -326,6 +326,13 @@ def cmd_score_import(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_score_mapping(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    saved = scoring.import_mapping(conn, args.experiment, args.pass_, _read_rows(args.path))
+    _out({"saved": saved, "mapping": scoring.mapping_agreement(conn, args.experiment)})
+    return 0
+
+
 def cmd_score_summary(args, settings: Settings) -> int:
     _out(scoring.summary(_conn(settings), args.experiment))
     return 0
@@ -724,7 +731,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     score_parser = sub.add_parser("score", help="研究2（参加者内比較）の採点表と主要な集計")
     score_sub = score_parser.add_subparsers(dest="score_command", required=True)
-    p = score_sub.add_parser("table", help="採点表（question-sheet，answer-sheet）か集計表（frames，phases）をCSVに書く")
+    p = score_sub.add_parser("table", help="採点表（question-sheet，answer-sheet），対応づけの判定表（mapping-sheet-1，mapping-sheet-2，mapping-final）か集計表（frames，phases，mapping）をCSVに書く")
     p.add_argument("--experiment", required=True)
     p.add_argument("--name", required=True, choices=list(scoring.TABLES))
     p.add_argument("--out", required=True)
@@ -736,6 +743,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--coder", required=True)
     p.add_argument("path")
     p.set_defaults(func=cmd_score_import)
+    p = score_sub.add_parser(
+        "mapping",
+        help="質問と知りたい情報の対応づけの判定表を取り込む（判定表は score table --name mapping-sheet-1 / "
+        "mapping-sheet-2 / mapping-final で書き出す）",
+    )
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--pass", dest="pass_", required=True, choices=scoring.MAPPING_PASSES,
+                   help="1＝1回目，2＝1回目を伏せ順序を改めた2回目，final＝2回の判定が異なった質問の決め直し")
+    p.add_argument("path")
+    p.set_defaults(func=cmd_score_mapping)
     p = score_sub.add_parser("summary", help="方式ごとの記述統計と採点者間の一致")
     p.add_argument("--experiment", required=True)
     p.set_defaults(func=cmd_score_summary)

@@ -21,11 +21,14 @@
 経験していない・分からない）を選んでもらい，使用条件を尋ねる計画では自分の使用条件の確認の欄を
 出した．回答者の使用条件は，元のレビューの条件や，購入検討者が知りたい場合とは別の欄に持つ．
 
-参加者内比較の計画（design = within）では，回答を求めるのは回答枠
-（answer_frame）に一致すると採点された最終質問だけである（scoring.linked_requests）．前半・
-後半のどちらの質問も対象にし，方式（条件）ごとに順に一件ずつ取り出して割り付ける．同じ
-質問内容に結びついた質問を，別の方式から同じ人に割り付けない．使用条件の入力は求めない
-（D47．研究1の一致・不一致で回答者を選び分けない）．
+参加者内比較の計画（design = within）では，回答を求めるのは回答枠（answer_frame）に結びついた
+質問だけである（scoring.linked_requests）．新しい計画では，筆者が商品属性で知りたい情報に対応づけた
+質問のうち，知りたい情報ごとに最初に確定した質問を一つだけ回す（D84(4)，D92）．どれにも対応しない質問と，
+同じ知りたい情報の2件目以降の質問は回さない．割り付けは，対応づけの2回の判定と食い違いの決め直しを
+終えてから行う（scoring.require_mapping．終えていなければ割り付けずに止める）．以前の計画では，一致と
+採点された最終質問を回す．前半・後半のどちらの質問も対象にし，方式（条件）ごとに順に一件ずつ取り出して
+割り付ける．同じ知りたい情報に結びついた質問を，別の方式から同じ人に割り付けない．使用条件の入力は
+求めない（D47．研究1の一致・不一致で回答者を選び分けない）．
 
 研究1と研究2をまとめた1回の参加（participation.py）では，商品ごとの回答のセッションを同じ参加の
 まとまりとして扱う．割り付けは両商品の質問を合わせて一度だけ行い，上限も両商品の合計に置く．質問は
@@ -341,12 +344,17 @@ def assign(conn: sqlite3.Connection, session_id: str, *, limit: int | None = Non
 
     同じ参加のまとまりでは，両商品の質問を合わせて割り付け，上限（limit．省くと計画の answer_max）も
     両商品の合計に置く．割り付けた質問は，その商品のセッションの行に，まとまりの中で通した順（ord）で残す．
+    質問を商品属性で対応づける計画では，対応づけを終えるまで割り付けない（scoring.MappingNotReady）．
     """
+    from .scoring import require_mapping
+
     sessions = group(conn, session_id)
     existing = _existing_assignment(conn, sessions)
     if existing:
         return existing
     experiment_id = sessions[0]["experiment_id"]
+    if any(not s["ended_at"] for s in sessions):
+        require_mapping(conn, experiment_id)
     limit = answer_limit(conn, experiment_id) if limit is None else limit
     pool: list[dict[str, Any]] = []
     load: dict[str, int] = {}

@@ -15,6 +15,7 @@ import sqlite3
 from collections import Counter
 
 import pytest
+from conftest import legacy_plan, map_questions
 from fastapi.testclient import TestClient
 
 from review_study import answer, db, demo, owner, prompts, requests, scoring, trial
@@ -206,8 +207,10 @@ def _score_all(conn, exp: str, rule, coders=("A", "B")) -> None:
         scoring.import_scores(conn, exp, coder=coder, unit="question", rows=rows)
 
 
-def test_question_sheet_is_blind_and_scores_are_consolidated(conn):
+def test_question_sheet_is_blind_and_scores_are_consolidated_in_a_legacy_plan(conn):
     exp = _within_plan(conn)
+    legacy_plan(conn, exp)  # 以前の計画は，採点で一致とされた質問を枠に結びつける規則で読む
+    assert trial.plan(conn, exp)["ui"]["frame_link"] == "score" and not scoring.uses_mapping(conn, exp)
     sid = _start(conn, exp, ["role", "free_text"])
     record = trial.set_buyer_detail(conn, sid, 1, _mention(conn, sid, 1, "モーターのうなり"), [], cases={}, forms=[])
     trial.confirm_request(conn, sid, 1, record, 0)
@@ -256,8 +259,9 @@ def _answer_all(conn, session_id: str, gate: str = "can") -> list[dict]:
     return done
 
 
-def test_frames_link_scored_questions_and_owners_get_balanced_independent_assignments(conn):
+def test_a_legacy_plan_links_scored_questions_and_owners_get_balanced_independent_assignments(conn):
     exp = _within_plan(conn)  # 不足・記述なしの全件が枠
+    legacy_plan(conn, exp)
     a = _start(conn, exp, ["role", "free_text"], first_slot=0)
     rec = trial.set_buyer_detail(conn, a, 1, _mention(conn, a, 1, "モーターのうなり"), [], cases={}, forms=[])
     trial.confirm_request(conn, a, 1, rec, 0)  # 送る質問は本人が確認して決める（D65）
@@ -331,7 +335,7 @@ def test_an_owner_session_that_ends_without_answering_is_counted_as_not_collecte
     trial.add_free_text(conn, a, 1, "タイマーで自動で止められますか")
     _next_phase(conn, a)
     _finish(conn, a)
-    _score_all(conn, exp, lambda coder, row: "match" if "タイマー" in row["need"] else "none")
+    map_questions(conn, exp, lambda row: "n5" if "タイマー" in row["question"] else "none")
     owner_session = answer.start_answer_session(conn, answer.create_answer_invite(conn, exp, slot_ord=0))["id"]
     assert len(answer.queue(conn, owner_session)) == 1
     answer.finish(conn, owner_session)
@@ -481,7 +485,8 @@ def test_demo_within_codes_walk_through_both_orders_and_the_research_tables(sett
     research = TestClient(app)
     exp = result["within_experiment_id"]
     page = research.get(f"/research/experiments/{exp}").text
-    assert "質問を採点する" in page and "question-sheet.csv" in page and "answer-sheet.csv" in page
+    assert "質問を知りたい情報に対応づける" in page and "mapping-sheet-1.csv" in page and "answer-sheet.csv" in page
+    assert "κ係数" in page and "質問を採点する" not in page  # 新しい計画は2名の採点で結びつけない
     for name in scoring.TABLES:
         response = research.get(f"/research/experiments/{exp}/{name}.csv")
         assert response.status_code == 200 and response.text.lstrip("﻿").startswith(scoring.TABLES[name][1][0])
@@ -493,10 +498,28 @@ def test_demo_within_codes_walk_through_both_orders_and_the_research_tables(sett
     task = owner_client.post("/o/conditions", data=OWNER_PROFILE, follow_redirects=True)
     assert str(task.url).endswith("/o/task")
     answer_client = TestClient(app)
+    waiting = answer_client.post("/a", data={"code": result["within_answer_code"]}, follow_redirects=True)
+    # 対応づけの前は割り当てない．参加者には研究の用語を出さない
+    assert waiting.status_code == 503 and "質問の準備中です" in waiting.text and "対応づけ" not in waiting.text
+    # 研究者の画面で1回目・2回目の判定表を書き出し，記入して取り込むと，回答に進める（デモで新しい流れを試せる）
+    for pass_ in ("1", "2"):
+        text = research.get(f"/research/experiments/{exp}/mapping-sheet-{pass_}.csv").text.lstrip("\ufeff")
+        rows = list(csv.DictReader(io.StringIO(text)))
+        assert {r["question"] for r in rows} == {"充電は何分もちますか", "音はどのくらいの大きさですか"}
+        filled = [{**r, "need_key": "n3" if "充電" in r["question"] else "n2"} for r in rows]
+        buffer = io.StringIO()
+        writer = csv.DictWriter(buffer, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(filled)
+        done = research.post(f"/research/experiments/{exp}/mapping", data={"pass": pass_},
+                             files={"file": ("m.csv", buffer.getvalue().encode("utf-8-sig"), "text/csv")},
+                             follow_redirects=False)
+        assert "done=" in done.headers["location"]
+    assert scoring.mapping_agreement(conn, exp)["ready"] and scoring.mapping_agreement(conn, exp)["kappa"] == 1.0
     gated = answer_client.post("/a", data={"code": result["within_answer_code"]}, follow_redirects=True)
     assert "この画面ですること" in gated.text and 'id="brief-go"' in gated.text  # 作業の前に指示を示す
     answered = answer_client.post("/a/brief", follow_redirects=True)
-    assert str(answered.url).endswith("/a/task") and "質問は以上です" in answered.text  # 採点前は枠に結びつく質問がない
+    assert answered.status_code == 200 and "音はどのくらいの大きさですか" in answered.text  # 商品1の質問だけ
 
 
 def test_every_demo_review_has_a_topic_and_plans_refuse_reviews_without_mentions(conn):

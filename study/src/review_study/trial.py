@@ -290,6 +290,7 @@ UI_OPTIONS = {
     "inference": ("template", "model"),
     "design": ("between", "within"),
     "on_failure": ("fail", "template"),
+    "frame_link": ("attribute", "score"),
 }
 """計画ごとの画面の設定．各タプルの先頭が既定値である.
 
@@ -309,6 +310,11 @@ UI_OPTIONS = {
 - `on_failure`    モデルが候補を作れなかったときに，失敗として残す（fail．候補なし，本人は
                   「どれでもない」で書ける）か，規則による候補に切り替える（template）か．
                   切り替えると条件によって生成器が混ざるので，本実験の既定は fail（D49）
+- `frame_link`    参加者内比較で，質問を回答枠（知りたい情報）に結びつける方法．attribute は，筆者が
+                  質問の尋ねている商品属性で対応づけ，2回の判定と決め直しを終えてから，一つの知りたい
+                  情報に最初に確定した質問を一つだけ回す（D84(4)，D90，D92．scoring.mapping_sheet）．
+                  score は以前の計画の規則（2名の採点で一致とされた最初の最終質問）で，この設定を持たない
+                  以前の計画を読むためだけに残す（LEGACY_UI）．新しい計画では受け付けない
 
 整数の設定は UI_NUMBERS にある．値は予備調査後に固定する未確定値（Q07）である.
 """
@@ -326,6 +332,9 @@ UI_NUMBERS = {
                     設定する（D84(4)，表4のD3）．この設定がない以前の計画も既定値の8で読む
 """
 
+LEGACY_UI = {"frame_link": "score"}
+"""保存した計画に項目がないときに使う値（以前の計画の動作）．新しい計画は既定値（UI_OPTIONS の先頭）で作る."""
+
 RETIRED_UI = ("frame_per_kind",)
 """使わなくなった画面の設定．以前の計画と固定したページに残る値は読むときに捨て，新しい計画では受け付けない.
 
@@ -342,6 +351,7 @@ UI_LABELS_JA = {
     "inference": {"template": "規則による", "model": "言語モデルによる"},
     "design": {"between": "参加者間（旧設計）", "within": "参加者内比較（提案の方式と自由記述）"},
     "on_failure": {"fail": "失敗として残す", "template": "規則による候補に切り替える"},
+    "frame_link": {"attribute": "商品属性による対応づけ（筆者の2回の判定）", "score": "採点による結びつけ（以前の計画）"},
 }
 
 UI_EVENTS = (
@@ -490,6 +500,9 @@ def import_scenario(conn: sqlite3.Connection, data: dict[str, Any]) -> str:
     - insufficient の要求は，related_text（関連する記述．商品ページの文の一部）と
       lack_type（欠けている情報の種類）を持つ．condition_value（条件の値，例：寝室で就寝中）
       を持てば，条件の水準でも採点する
+    - topic：知りたい情報の商品属性（例：モーターの音）．質問を知りたい情報に対応づける判定に使う．
+      参加者内比較の計画では，回答枠にする知りたい情報（FRAME_KINDS）に必ず付け，一つの商品の
+      知りたい情報どうしで重ねない（計画の作成時に確かめる．D92(1)）
 
     指定要求を状況の文に書き込むのは，研究者だけが知る「正解」を参加者に推測させない
     ためである．cue を必須にして，どの言葉で示したかを後から確かめられるようにする．
@@ -588,6 +601,7 @@ def import_scenario(conn: sqlite3.Connection, data: dict[str, Any]) -> str:
                     "lack_type": str(need.get("lack_type") or ""),
                     "related_text": str(need.get("related_text") or "").strip(),
                     "condition_value": str(need.get("condition_value") or "").strip(),
+                    "topic": str(need.get("topic") or "").strip(),
                 },
             )
     return scenario_id
@@ -874,10 +888,14 @@ def create_plan(
             raise TrialError("参加者内比較（within）では，方式は立場別の反応と自由記述だけにする")
         if ui["target_unit"] != "mention":
             raise TrialError("参加者内比較では，言及を反応の対象にする（指定情報は言及IDと原文の範囲）")
-    for slot in slots:
+        if ui["frame_link"] != "attribute":
+            raise TrialError("新しい計画では，質問を商品属性で知りたい情報に対応づける（frame_link = score は以前の計画を読むためだけに残す）")
+    for ord_, slot in enumerate(slots):
         scenario = load_scenario(conn, slot.scenario_id)
         if scenario["material_id"] != slot.material_id:
             raise TrialError("模擬課題が，その商品のものではない")
+        if ui["design"] == "within":
+            _check_frame_topics(scenario, ord_)
     if not 1 <= time_limit_minutes <= 60:
         raise TrialError("時間の目安は1〜60分にする")
 
@@ -949,6 +967,30 @@ def create_plan(
     return experiment_id
 
 
+def _check_frame_topics(scenario: dict[str, Any], ord_: int) -> None:
+    """回答枠にする知りたい情報が商品属性を持ち，一つの商品の中で商品属性が重ならないことを確かめる（D92(1)）.
+
+    質問は尋ねている商品属性で知りたい情報に対応づけるので，同じ商品属性の知りたい情報が二つあると，
+    どちらに対応するかを決められない．
+    """
+    frames = [n for n in scenario["needs"] if n["kind"] in FRAME_KINDS]
+    missing = [n["key"] for n in frames if not str(n.get("topic") or "").strip()]
+    if missing:
+        raise TrialError(
+            f"商品{ord_ + 1}の知りたい情報（{'，'.join(missing)}）に商品属性（topic）がない．"
+            "質問は商品属性で知りたい情報に対応づけるので，課題の取り込みで topic を指定する"
+        )
+    seen: dict[str, str] = {}
+    for n in frames:
+        topic = str(n["topic"]).strip()
+        if topic in seen:
+            raise TrialError(
+                f"商品{ord_ + 1}の知りたい情報 {seen[topic]} と {n['key']} が同じ商品属性（{topic}）である．"
+                "一つの商品の知りたい情報は異なる商品属性にする（D92(1)）"
+            )
+        seen[topic] = n["key"]
+
+
 def arms(conn: sqlite3.Connection, experiment_id: str) -> list[sqlite3.Row]:
     return list(
         conn.execute(
@@ -1015,7 +1057,7 @@ def plan(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any]:
     return {
         "experiment": dict(experiment),
         "settings": dict(settings),
-        "ui": normalize_ui(db.jload(settings["ui"], {})),
+        "ui": normalize_ui({**LEGACY_UI, **db.jload(settings["ui"], {})}),
         "slots": slots,
         "arms": [dict(a) for a in arms(conn, experiment_id)],
     }
@@ -1599,7 +1641,7 @@ def page(conn: sqlite3.Connection, session: sqlite3.Row, phase: int) -> dict[str
         "scenario": scenario,
         "digest": digest,
         "existing": payload.get("existing") or {},
-        "ui": normalize_ui(payload.get("ui")),
+        "ui": normalize_ui({**LEGACY_UI, **(payload.get("ui") or {})}),
     }
 
 

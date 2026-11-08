@@ -160,3 +160,26 @@ def caller_for(conn, settings: Settings, responses, *, model: str = "offline-scr
     という仕組みをそのまま利用している）。
     """
     return StructuredCaller(conn, settings, ScriptedChat(responses, model=model))
+
+
+def map_questions(conn, experiment_id: str, rule, second=None) -> None:
+    """質問と知りたい情報の対応づけの判定表を1回目と2回目に記入して取り込む（S10.6）.
+
+    rule（2回目は second．省くと rule）は判定表の行を受け取り，知りたい情報の鍵か none を返す.
+    """
+    from review_study import scoring
+
+    for pass_, judge in (("1", rule), ("2", second or rule)):
+        sheet = scoring.mapping_sheet(conn, experiment_id, pass_)
+        scoring.import_mapping(conn, experiment_id, pass_, [{**r, "need_key": judge(r)} for r in sheet])
+
+
+def legacy_plan(conn, experiment_id: str) -> None:
+    """版16までに作った計画（frame_link の設定を持たない計画）を模す．書き換えを禁じる仕掛けを外して戻す."""
+    from review_study import db
+
+    row = conn.execute("SELECT ui FROM trial_plan WHERE experiment_id = ?", (experiment_id,)).fetchone()
+    ui = {k: v for k, v in db.jload(row["ui"], {}).items() if k != "frame_link"}
+    conn.execute("DROP TRIGGER trial_plan_no_update")
+    conn.execute("UPDATE trial_plan SET ui = ? WHERE experiment_id = ?", (db.jdump(ui), experiment_id))
+    conn.executescript(db._frozen_triggers())

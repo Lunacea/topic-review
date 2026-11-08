@@ -14,6 +14,7 @@ import sqlite3
 from collections import Counter
 
 import pytest
+from conftest import map_questions
 from fastapi.testclient import TestClient
 
 from review_study import answer, cli, db, demo, owner, participation, scoring, trial
@@ -79,19 +80,15 @@ def _questions_ready(conn, exp: str) -> dict[str, dict]:
     _next_phase(conn, c)
     _finish(conn, c)
 
-    def rule(coder, row):
-        q, need = row["question"], row["need"]
-        if "モーター" in q or ("この記述" in q and "うなり" in need):
-            return "match" if "うなり" in need else "none"
+    def rule(row):  # 質問が尋ねている商品属性で対応づける（商品1の n2 はモーターの音，商品2の n2 は音の大きさ，n3 は電池）
+        q = row["question"]
         if "充電" in q:
-            return "match" if "充電" in need else "none"
-        if ("起動" in q or "この記述" in q) and "ポンプ" in need:
-            return "match"
+            return "n3"
+        if "モーター" in q or "起動" in q or "この記述" in q:
+            return "n2"
         return "none"
 
-    sheet = scoring.question_sheet(conn, exp, seed=0)
-    for coder in ("A", "B"):
-        scoring.import_scores(conn, exp, coder=coder, unit="question", rows=[{**r, "level": rule(coder, r)} for r in sheet])
+    map_questions(conn, exp, rule)
     linked = scoring.linked_requests(conn, exp)
     assert len(linked) == 4 and Counter(link["slot_ord"] for link in linked.values()) == {0: 1, 1: 3}
     return linked
@@ -329,20 +326,15 @@ def test_the_answer_screen_highlights_the_passage_or_names_the_attribute(setting
 
     # 画面：研究2の質問への回答で，起点ごとの示し方を確かめる（商品属性を起点にした質問を知りたい情報に対応づける）
     topic_question = trial.requests_of(conn, sid, 1)[topic_record["id"]]["text"]
-    sheet = scoring.question_sheet(conn, exp, seed=0)
-    needs_of: dict[str, list[str]] = {}
-    for r in sheet:
-        needs_of.setdefault(r["question_id"], []).append(r["need_id"])
 
-    def rule(coder, row):  # 一つの知りたい情報には最初の質問だけを回すので，二つの質問を別の知りたい情報に対応づける
+    def rule(row):  # 一つの知りたい情報には最初の質問だけを回すので，二つの質問を別の知りたい情報に対応づける
         if row["question"] == topic_question:
-            return "match" if row["need_id"] == needs_of[row["question_id"]][1] else "none"
+            return "n3"
         if "この記述" in row["question"] or "モーター" in row["question"]:
-            return "match" if row["need_id"] == needs_of[row["question_id"]][0] else "none"
+            return "n2"
         return "none"
 
-    for coder in ("A", "B"):
-        scoring.import_scores(conn, exp, coder=coder, unit="question", rows=[{**r, "level": rule(coder, r)} for r in sheet])
+    map_questions(conn, exp, rule)
     client = TestClient(create_app(settings))
     plans = _owner_plans(conn, exp)
     client.post("/u", data={"code": participation.create_invite(conn, exp, plans, study_order="answer_first")})
@@ -414,7 +406,7 @@ def test_a_version_15_database_is_migrated_and_old_sessions_stay_single(tmp_path
     old.commit()
     old.close()
     conn = db.open_db(path)
-    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "16"
+    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "17"
     assert dict(conn.execute("SELECT id, participation_id FROM answer_session").fetchone()) == {"id": "ass_old", "participation_id": ""}
     assert [s["id"] for s in answer.group(conn, "ass_old")] == ["ass_old"]  # 以前のセッションは単独のまま
     assert "participation_id" in {r[1] for r in conn.execute("PRAGMA table_info(owner_session)")}

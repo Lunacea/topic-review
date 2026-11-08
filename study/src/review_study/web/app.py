@@ -214,6 +214,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def redirect(url: str) -> RedirectResponse:
         return RedirectResponse(url, status_code=303)
 
+    @app.exception_handler(scoring.MappingNotReady)
+    def mapping_not_ready(request: Request, exc: scoring.MappingNotReady) -> HTMLResponse:
+        """質問の対応づけを終える前に使用経験者が質問への回答に進んだとき．参加者には研究の用語を出さない."""
+        return templates.TemplateResponse(request, "a_wait.html", {}, status_code=503)
+
     # --- 研究者・評価者・採点者 -----------------------------------------------
 
     def guard(request: Request) -> None:
@@ -476,6 +481,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "no_question": ("質問なし", "s-fail"),
         "answer_unscored": ("回答の採点待ち", "s-wait"),
         "question_unscored": ("質問の採点待ち", "s-wait"),
+        "unmapped": ("対応づけ待ち", "s-wait"),
         "pending": ("回答待ち", "s-active"),
         "not_assigned": ("割り付け漏れ（欠測）", "s-missing"),
         "not_collected": ("回収漏れ（欠測）", "s-missing"),
@@ -496,6 +502,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             {"label": "1名だけ採点", "value": pg["single"], "tone": "s-active"},
             {"label": "協議待ち", "value": pg["disagree"], "tone": "s-wait"},
             {"label": "未採点", "value": pg["unscored"], "tone": "s-empty"},
+        ]
+
+    def mapping_parts(m: dict[str, Any]) -> list[dict[str, Any]]:
+        agreed = m["questions"] - m["disagree"] - m["pass1_missing"] - m["pass2_missing"]
+        return [
+            {"label": "確定（2回の判定が一致）", "value": agreed, "tone": "s-done"},
+            {"label": "確定（決め直した）", "value": m["resolved"], "tone": "s-done"},
+            {"label": "決め直し待ち", "value": m["unresolved"], "tone": "s-wait"},
+            {"label": "2回目の判定待ち", "value": m["pass2_missing"], "tone": "s-active"},
+            {"label": "1回目の判定待ち", "value": m["pass1_missing"], "tone": "s-empty"},
         ]
 
     ORDER_LABELS = {0: "商品1が先", 1: "商品2が先"}
@@ -556,6 +572,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "candidates": "候補の数",
                 "attempts": "生成の試行回数",
                 "answer_max": "使用経験者一人あたりの質問の上限",
+                "frame_link": "質問と知りたい情報の結びつけ",
             },
             "undecided": {"candidates": "Q07", "attempts": "Q07"},
             "sentiment_labels": trial.SENTIMENT_LABELS_JA,
@@ -573,8 +590,18 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             a = scoring.progress(c, experiment_id, "answer")
             frames = scoring.frame_rows(c, experiment_id)
             outside = sum(f["status"] in ("not_started", "incomplete") for f in frames)
-            q_done = bool(q["targets"]) and q["done"] == q["targets"]
+            mapping = scoring.mapping_agreement(c, experiment_id) if scoring.uses_mapping(c, experiment_id) else None
+            q_done = mapping["ready"] if mapping else bool(q["targets"]) and q["done"] == q["targets"]
             a_done = bool(a["targets"]) and a["done"] == a["targets"]
+            link_step = (
+                _step("map", "質問を知りたい情報に対応づける",
+                      "方式名と作成の履歴を伏せた判定表で，質問が尋ねている商品属性によって，その相の知りたい情報に対応づけます．"
+                      "2週間以上あけて，1回目を伏せて順序を改めた2回目の判定表で判定し直し，食い違いを決め直します．",
+                      "done" if closed["buyer"] and q_done and mapping["questions"] else ("now" if closed["buyer"] else "todo"))
+                if mapping else
+                _step("score-q", "質問を採点する", "方式を伏せた採点表に2名が記入し，取り込みます．判定が異なる行は協議して取り込みます．",
+                      "done" if closed["buyer"] and q_done else ("now" if closed["buyer"] else "todo"))
+            )
             steps = [
                 _step("plan", "計画を確認する", "商品・課題文・質問内容と画面の設定を，招待の作成前に確認します．", "done"),
                 _step("invite", "購入検討者を招待する", "方式の順2通り × 商品の順2通りの4件を1まとまりとして招待を作成し，同じ層では番号の小さい順に配布します．",
@@ -583,8 +610,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                       "done" if closed["buyer"] else ("now" if buyers["invites"] else "todo")),
                 _step("close-buyer", "購入検討者の受付を締め切る", "予定の人数がそろったら締め切ります．採点の分母はここで確定します．",
                       "done" if closed["buyer"] else ("now" if buyers["finished"] else "todo")),
-                _step("score-q", "質問を採点する", "方式を伏せた採点表に2名が記入し，取り込みます．判定が異なる行は協議して取り込みます．",
-                      "done" if closed["buyer"] and q_done else ("now" if closed["buyer"] else "todo")),
+                link_step,
                 _step("answer", "使用経験者に回答を求める", "回答枠に対応づけた質問に，商品ごとの使用経験者が回答します．",
                       "done" if closed["answer"] else ("now" if q_done or answers else "todo")),
                 _step("close-answer", "使用経験者の受付を締め切る", "回答の収集を終了します．これで実験の実施は完了です．",
@@ -608,6 +634,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "frames_outside": outside,
                 "answer_active": sum(t["active"] for t in by_slot.values()),
                 "agreement": {u: scoring.agreement(c, experiment_id, u) for u in scoring.UNITS},
+                "mapping": mapping,
+                "mapping_parts": mapping_parts(mapping) if mapping else [],
             }
         else:
             steps = [
@@ -743,6 +771,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except (trial.TrialError, ValueError, KeyError) as exc:
             return back(f"/research/experiments/{experiment_id}", error=f"取り込めませんでした：{exc}", anchor=anchor)
         return back(f"/research/experiments/{experiment_id}", done=f"{coder.strip()}さんの採点を{saved}件取り込みました", anchor=anchor)
+
+    @app.post("/research/experiments/{experiment_id}/mapping")
+    def research_mapping(
+        request: Request,
+        experiment_id: str,
+        pass_: str = Form(..., alias="pass"),
+        file: UploadFile = File(...),
+    ):
+        guard(request)
+        c = conn()
+        try:
+            saved = scoring.import_mapping(c, experiment_id, pass_, read_upload(file))
+        except (trial.TrialError, ValueError, KeyError) as exc:
+            return back(f"/research/experiments/{experiment_id}", error=f"取り込めませんでした：{exc}", anchor="map")
+        label = "決め直し" if pass_ == "final" else f"{pass_}回目の判定"
+        return back(f"/research/experiments/{experiment_id}", done=f"{label}を{saved}件取り込みました", anchor="map")
 
     @app.get("/research/sessions/{session_id}", response_class=HTMLResponse)
     def research_session(request: Request, session_id: str):
@@ -2035,6 +2079,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/research/experiments/{experiment_id}/answer-sheet.csv")
     def research_answer_sheet(request: Request, experiment_id: str):
         return within_csv(request, experiment_id, "answer-sheet")
+
+    @app.get("/research/experiments/{experiment_id}/mapping-sheet-1.csv")
+    def research_mapping_sheet_1(request: Request, experiment_id: str):
+        return within_csv(request, experiment_id, "mapping-sheet-1")
+
+    @app.get("/research/experiments/{experiment_id}/mapping-sheet-2.csv")
+    def research_mapping_sheet_2(request: Request, experiment_id: str):
+        return within_csv(request, experiment_id, "mapping-sheet-2")
+
+    @app.get("/research/experiments/{experiment_id}/mapping-final.csv")
+    def research_mapping_final(request: Request, experiment_id: str):
+        return within_csv(request, experiment_id, "mapping-final")
+
+    @app.get("/research/experiments/{experiment_id}/mapping.csv")
+    def research_mapping_table(request: Request, experiment_id: str):
+        return within_csv(request, experiment_id, "mapping")
 
     @app.get("/research/experiments/{experiment_id}/frames.csv")
     def research_frames(request: Request, experiment_id: str):

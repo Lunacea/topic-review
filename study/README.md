@@ -40,13 +40,17 @@ study plan create --name 本実験 --design within --slot ... --slot ... \
 # 招待のまとまり（1まとまり＝方式の順2通り×商品の順2通りの4件）．回答枠（各相の知りたい情報のすべて）もここで登録する（D84）
 study plan invites --experiment <exp> --blocks 3 --seed 1
 
-# 採点表（方式・条件を伏せる）を書き出し，採点者ごとに level（match，partial，none）を記入して取り込む
-study score table --experiment <exp> --name question-sheet --out q.csv
-study score import --experiment <exp> --unit question --coder A q-A.csv
-study score import --experiment <exp> --unit question --coder B q-B.csv
-study score import --experiment <exp> --unit question --coder consensus q-agreed.csv   # 食い違いの協議後
+# 質問と知りたい情報の対応づけ（筆者1人．S10.6，D2）．方式名と履歴を伏せた判定表の need_key に，質問が尋ねている
+# 商品属性で知りたい情報の鍵か none を書く．2週間以上あけて，1回目を伏せ順序を改めた2回目の判定表で判定し直す
+study score table --experiment <exp> --name mapping-sheet-1 --out m1.csv
+study score mapping --experiment <exp> --pass 1 m1-filled.csv
+study score table --experiment <exp> --name mapping-sheet-2 --out m2.csv
+study score mapping --experiment <exp> --pass 2 m2-filled.csv        # 一致率とκ係数を出す
+study score table --experiment <exp> --name mapping-final --out mf.csv # 2回の判定が異なった質問
+study score mapping --experiment <exp> --pass final mf-filled.csv
+study score table --experiment <exp> --name mapping --out mapping.csv  # 質問ごとの判定と回すかどうか（方式つき）
 
-# 枠に一致した最終質問だけを使用経験者に割り付ける（使用条件は尋ねない．現在の試作の動作で，採用した設計ではトピックの単位で対応づける．S10.4）
+# 知りたい情報ごとに最初に確定した質問を一つだけ使用経験者に割り付ける（対応づけを終えるまで割り付けない．使用条件は尋ねない）
 study answer invites --experiment <exp> --slot 0 --count 10
 study score table --experiment <exp> --name answer-sheet --out a.csv     # 回答の採点表
 
@@ -58,7 +62,7 @@ study score summary --experiment <exp>
 study power --within --n 12 20 32 --p-spec 0.55 --p-blind 0.35 --insufficient 2 --frames 4
 ```
 
-　研究者の画面（`/research/experiments/<exp>`）からも，招待の作成と，同じ表のCSV（`question-sheet.csv`，`answer-sheet.csv`，`frames.csv`，`phases.csv`）の書き出しができます．検定は書き出した表で行います．
+　研究者の画面（`/research/experiments/<exp>`）からも，招待の作成と，同じ表のCSV（`mapping-sheet-1.csv`，`mapping-sheet-2.csv`，`mapping-final.csv`，`mapping.csv`，`answer-sheet.csv`，`frames.csv`，`phases.csv`）の書き出しと，対応づけの判定表の取り込みができます．課題の知りたい情報は商品属性（`topic`）を持ち，参加者内比較の計画を作るときに，一つの商品の知りたい情報の商品属性が重ならないことを確かめます．以前の計画（設定 `frame_link` を持たない計画）は，2名の採点（`question-sheet`）で一致とされた質問を結びつける以前の規則で読みます．検定は書き出した表で行います．
 
 ### 研究1：A1（直接依頼した回答と言及の集計）
 

@@ -66,6 +66,7 @@ TABLES = (
     "answer_decline",
     "answer_frame",
     "score",
+    "frame_mapping",
     "participation_invite",
     "participation",
     "owner_plan",
@@ -116,6 +117,11 @@ DICTIONARY = {
     "trial_invite.conditions": "前半・後半の方式のJSON配列（role，free_text）．以前の第二の群の記録には role_blind（role と同じ画面で，生成に指定した記述の原文を入力しない条件）がある",
     "answer_frame": "回答枠．招待を作る時点（生成の前）に登録した，回答を求める知りたい情報（各相のすべて）",
     "score.level": "match=一致（回答なら必須情報をすべて含む），partial=一部，none=当たらない．coder=consensus は協議後",
+    "scenario_need.topic": "知りたい情報の商品属性．質問を知りたい情報に対応づける判定に使う．空は版16までの行",
+    "frame_mapping": (
+        "質問と知りたい情報の対応づけ（筆者1人の判定）．pass=1 は1回目，2 は1回目を伏せ順序を改めた2回目，final は2回の判定が異なった質問の決め直し．"
+        "question_id は scoring.question_id，need_id が空ならどの知りたい情報にも対応しない．同じ pass・質問の最後の行を使う"
+    ),
     "score.unit_id": "unit=question なら質問文の識別子（scoring.question_id），answer なら answer.id",
     "posted_judgment.label": "same=同じ経験，different=異なる経験，undecidable=判断できない．coder=consensus は協議後",
     "mention_choice": (

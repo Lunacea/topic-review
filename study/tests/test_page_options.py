@@ -163,7 +163,7 @@ def test_the_default_screen_uses_the_accordion_and_hides_existing_statements(dem
     assert trial.normalize_ui({}) == {
         "topic_layout": "accordion", "show_digest": True, "show_existing": False,
         "target_unit": "sentence", "detail_fields": "lack_types", "confirm": True, "inference": "template",
-        "design": "between", "on_failure": "fail", "candidates": 3, "attempts": 1, "answer_max": 8,
+        "design": "between", "on_failure": "fail", "frame_link": "attribute", "candidates": 3, "attempts": 1, "answer_max": 8,
     }
     assert demo_plan["ui"] == trial.normalize_ui(demo.DEMO_UI)
     # 回答枠の抽出数は使わない設定：以前の計画に残る値は読むときに捨てる（D84）

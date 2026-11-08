@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = "16"
+SCHEMA_VERSION = "17"
 
 # 書き換えを禁じる表．実験の記録そのものであり，訂正は新しい行の追加で表す．
 FROZEN_TABLES = (
@@ -87,6 +87,7 @@ FROZEN_TABLES = (
     "owner_profile",
     "participation_invite",
     "answer_decline",
+    "frame_mapping",
 )
 
 REQUEST_INPUTS = ("free_text", "reactions", "items")
@@ -511,6 +512,7 @@ CREATE TABLE IF NOT EXISTS scenario (
 -- 採点者は text と key_points で判断する．answered は，商品ページ（説明，要約，レビュー）で
 -- 十分に答えられると人手で確かめたもの．主の再現率の分母からは外し，対照として別に数える．
 -- in_items は，実験で見せる質問項目の一覧にその事柄があるか．
+-- topic は知りたい情報の商品属性（D92(1)）．質問を知りたい情報に対応づける判定に使う．空は版16までの行．
 CREATE TABLE IF NOT EXISTS scenario_need (
   id          TEXT PRIMARY KEY,
   scenario_id TEXT NOT NULL REFERENCES scenario(id),
@@ -526,6 +528,7 @@ CREATE TABLE IF NOT EXISTS scenario_need (
   lack_type   TEXT NOT NULL DEFAULT '',
   related_text    TEXT NOT NULL DEFAULT '',
   condition_value TEXT NOT NULL DEFAULT '',
+  topic       TEXT NOT NULL DEFAULT '',
   UNIQUE (scenario_id, key)
 );
 
@@ -879,6 +882,20 @@ CREATE TABLE IF NOT EXISTS score (
 );
 CREATE INDEX IF NOT EXISTS score_unit ON score(experiment_id, unit, unit_id);
 
+-- 質問と知りたい情報の対応づけ（D2，D90，D92(1)(2)）．筆者1人が，質問が尋ねている商品属性によって，質問
+-- （question_id は scoring.question_id）がその相のどの知りたい情報に対応するかを判定する．need_id が空なら
+-- どれにも対応しない．pass は 1（1回目），2（1回目を伏せ，順序を改めた2回目），final（2回の判定が異なった
+-- 質問の決め直し）．訂正は行の追加で表し，同じ pass・質問の最後の行を使う．
+CREATE TABLE IF NOT EXISTS frame_mapping (
+  id            TEXT PRIMARY KEY,
+  experiment_id TEXT NOT NULL REFERENCES experiment(id),
+  pass          TEXT NOT NULL CHECK (pass IN ('1','2','final')),
+  question_id   TEXT NOT NULL,
+  need_id       TEXT NOT NULL DEFAULT '',
+  created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS frame_mapping_question ON frame_mapping(experiment_id, question_id);
+
 -- 研究1：投稿済みレビューの言及の判定（A1の比較対象）．対象の言及ごとに，ほかのレビューの
 -- 同じトピックの記述を採点者が抽出し，同じ経験（same）・異なる経験（different）・判断できない
 -- （undecidable）を判定する．レビュー1件を1件の報告として数える．協議後は coder = consensus．
@@ -1216,10 +1233,13 @@ _MIGRATIONS = {
         "ALTER TABLE owner_session ADD COLUMN participation_id TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE answer_session ADD COLUMN participation_id TEXT NOT NULL DEFAULT ''",
     ),
+    # 版16 → 17：知りたい情報の商品属性（scenario_need.topic）と，質問と知りたい情報の対応づけ（frame_mapping）．
+    # 既存の知りたい情報の topic は空のまま残り，以前の計画は採点による結びつけで読む．
+    "16": ("ALTER TABLE scenario_need ADD COLUMN topic TEXT NOT NULL DEFAULT ''",),
 }
 """前の版から次の版へ移す操作．列の追加と表の新設だけにし，既存の行は書き換えない．古い版から順に適用する."""
 
-_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16"}
+_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16", "16": "17"}
 
 
 def _column_exists(conn: sqlite3.Connection, statement: str) -> bool:

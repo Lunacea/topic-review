@@ -284,7 +284,7 @@ def test_a_version_14_database_is_migrated_without_rewriting_rows(tmp_path):
     old.commit()
     old.close()
     conn = db.open_db(path)
-    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "16"
+    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "17"
     assert {"route", "relation"} <= {r[1] for r in conn.execute("PRAGMA table_info(owner_invite)")}
     assert "choice_order" in {r[1] for r in conn.execute("PRAGMA table_info(owner_reaction)")}
     assert conn.execute("SELECT name FROM experiment WHERE id = 'exp_old'").fetchone()[0] == "旧"

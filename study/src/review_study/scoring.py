@@ -10,6 +10,16 @@
 採点者2名の判定がそろえばその値を，食い違えば協議後の判定（coder = consensus）を使う．
 どちらもなければ未確定とし，成功にも失敗にも数えない（件数を示す）．
 
+質問を回答枠に結びつける方法は計画の設定（frame_link）で決まる．新しい計画（attribute）では，
+筆者1人が，確定した質問が尋ねている商品属性によって，その相のどの知りたい情報に対応するか
+（どれにも対応しないか）を判定する（D84(4)，D90，D92(1)(2)）．必要な情報や条件を十分に表していない
+質問も対象にする．判定表は両方式の質問を無作為な順に並べ，方式名と作成の履歴を伏せる
+（mapping_sheet）．1回目を伏せ，順序を改めた2回目の判定表で判定し直し，一致率と Cohen のκ係数を
+求め（mapping_agreement），2回の判定が異なった質問を決め直す（pass = final）．使用経験者への割り当ては，
+これを終えてから行う（require_mapping）．一つの知りたい情報には，対応づけた質問のうち最初に確定した
+質問を一つだけ回し，残りは記録に残して回さない．どれにも対応しない質問は回さない．以前の計画
+（score）は，採点で一致とされた最初の最終質問を結びつける．
+
 集計は二つである．
 
 - H3：招待を作る時点で登録した枠（answer_frame．各相の知りたい情報のすべて）ごとに，一致する
@@ -33,7 +43,7 @@ from collections import Counter
 from typing import Any
 
 from . import db, trial
-from .ids import content_id, random_id
+from .ids import checksum, content_id, random_id
 from .trial import TrialError
 
 UNITS = ("question", "answer")
@@ -42,6 +52,16 @@ LEVEL_LABELS_JA = {"match": "一致（必須情報をすべて含む）", "parti
 CONSENSUS = "consensus"
 REQUIRED_CODERS = 2
 
+
+
+MAPPING_PASSES = ("1", "2", "final")
+"""対応づけの判定の回．1 と 2 は同じ判定表の1回目と2回目（2回目は1回目を伏せ，順序を改める），final は決め直し."""
+NO_NEED = "none"
+"""判定表で，どの知りたい情報にも対応しないことを表す値．保存するときは need_id を空にする."""
+
+
+class MappingNotReady(TrialError):
+    """対応づけの判定（2回）と決め直しが終わっていないので，使用経験者に質問を割り当てられない."""
 
 
 UNCONFIRMED = ("pending", "unconfirmed")
@@ -116,6 +136,8 @@ def question_units(conn: sqlite3.Connection, experiment_id: str) -> list[dict[st
                         "inference": req["inference"],
                         "failed": req["inference"].startswith("failed"),
                         "created_at": first_rows[record_id]["created_at"],
+                        # 最終質問を確定した時刻（確認した依頼，または書いた文の行の時刻）
+                        "confirmed_at": req["created_at"],
                         "first_text": first_text,
                         "final_text": final_text,
                         "first_qid": question_id(s["id"], phase, first_text) if first_text else "",
@@ -285,6 +307,281 @@ def agreement(conn: sqlite3.Connection, experiment_id: str, unit: str) -> dict[s
     return {"pairs": len(pairs), "exact": exact / len(pairs), "binary": binary / len(pairs), "pending": pending}
 
 
+# --- 質問と知りたい情報の対応づけ（新しい計画） ----------------------------------------
+
+
+def uses_mapping(conn: sqlite3.Connection, experiment_id: str) -> bool:
+    """質問を商品属性で知りたい情報に対応づける計画か（参加者内比較で frame_link = attribute）."""
+    ui = trial.plan(conn, experiment_id)["ui"]
+    return ui["design"] == "within" and ui["frame_link"] == "attribute"
+
+
+def mapping_units(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
+    """対応づけの対象の質問．終えた相（終了のボタンでも制限時間でも）で本人が確定した最終質問である.
+
+    同じ相の同じ文は一つの質問（question_id）にまとめ，最初に確定した依頼（request_id）と時刻を使う．
+    確認しなかった候補（質問なし）は含めない．
+    """
+    by_id: dict[str, dict[str, Any]] = {}
+    for u in question_units(conn, experiment_id):
+        if not u["final_qid"] or u["origin"] in UNCONFIRMED:
+            continue
+        unit = {
+            **{k: u[k] for k in (*_BASE, "scenario_id")},
+            "end": trial.task_end(conn, u["session_id"], u["phase"]),
+            "question_id": u["final_qid"],
+            "question": u["final_text"],
+            "request_id": u["final_request_id"],
+            "confirmed_at": u["confirmed_at"],
+        }
+        current = by_id.get(u["final_qid"])
+        if current is None or (unit["confirmed_at"], unit["request_id"]) < (current["confirmed_at"], current["request_id"]):
+            by_id[u["final_qid"]] = unit
+    return sorted(by_id.values(), key=lambda x: (x["confirmed_at"], x["request_id"]))
+
+
+def _frame_needs(conn: sqlite3.Connection, scenario_id: str) -> list[dict[str, Any]]:
+    return sorted(_needs(conn, scenario_id), key=lambda n: n["ord"])
+
+
+def _choices_text(needs: list[dict[str, Any]]) -> str:
+    parts = [f"{n['key']}：［{n['topic'] or '商品属性なし'}］{n['text']}" for n in needs]
+    return "／".join([*parts, f"{NO_NEED}：どの知りたい情報にも対応しない"])
+
+
+def _mapping_rng(experiment_id: str, pass_: str) -> random.Random:
+    """判定表の並びの乱数．回ごとに種を変え，同じ回は何度書き出しても同じ並びにする."""
+    return random.Random(int(checksum(f"frame-mapping:{experiment_id}:{pass_}")[:12], 16))
+
+
+def mapping_sheet(conn: sqlite3.Connection, experiment_id: str, pass_: str = "1") -> list[dict[str, Any]]:
+    """対応づけの判定表（1回目か2回目）．質問ごとに，商品と，その相の知りたい情報（商品属性つき）を選択肢として並べる.
+
+    方式名，購入検討者，相，作成の履歴（候補，起点，確定の時刻），ほかの回の判定は出さない．両方式の質問を
+    回ごとに異なる種で無作為に並べる．判定者は need_key に知りたい情報の鍵か none を書く．
+    """
+    if pass_ not in ("1", "2"):
+        raise TrialError("判定表の回は 1 か 2")
+    if not uses_mapping(conn, experiment_id):
+        raise TrialError("この計画は，質問を商品属性で知りたい情報に対応づける計画ではない（以前の計画は採点表を使う）")
+    units = sorted(mapping_units(conn, experiment_id), key=lambda u: u["question_id"])
+    _mapping_rng(experiment_id, pass_).shuffle(units)
+    return [
+        {
+            "pass": pass_,
+            "question_id": u["question_id"],
+            "product": u["product"],
+            "question": u["question"],
+            "choices": _choices_text(_frame_needs(conn, u["scenario_id"])),
+            "need_key": "",
+        }
+        for u in units
+    ]
+
+
+def _latest_mapping(conn: sqlite3.Connection, experiment_id: str) -> dict[str, dict[str, str]]:
+    """回ごとの，質問 → 判定（need_id．空はどれにも対応しない）．同じ回・質問の最後の行を使う."""
+    out: dict[str, dict[str, str]] = {p: {} for p in MAPPING_PASSES}
+    for r in conn.execute(
+        "SELECT * FROM frame_mapping WHERE experiment_id = ? ORDER BY rowid", (experiment_id,)
+    ):
+        out[r["pass"]][r["question_id"]] = r["need_id"]
+    return out
+
+
+def _mapping_status(latest: dict[str, dict[str, str]], qid: str) -> tuple[str, str | None]:
+    """質問の判定の状態と確定した判定（未確定なら None）."""
+    first, second = latest["1"].get(qid), latest["2"].get(qid)
+    if first is None:
+        return "pass1_missing", None
+    if second is None:
+        return "pass2_missing", None
+    if first == second:
+        return "agreed", first
+    if qid in latest["final"]:
+        return "resolved", latest["final"][qid]
+    return "disagree", None
+
+
+def mapping_decisions(conn: sqlite3.Connection, experiment_id: str) -> dict[str, str | None]:
+    """質問ごとの確定した対応づけ（need_id，空はどれにも対応しない，None は未確定）."""
+    latest = _latest_mapping(conn, experiment_id)
+    return {u["question_id"]: _mapping_status(latest, u["question_id"])[1] for u in mapping_units(conn, experiment_id)}
+
+
+def mapping_disagreements(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
+    """1回目と2回目の判定が異なった質問の決め直しの表．両方の判定を示し，need_key に決め直した値を書く."""
+    if not uses_mapping(conn, experiment_id):
+        raise TrialError("この計画は，質問を商品属性で知りたい情報に対応づける計画ではない")
+    latest = _latest_mapping(conn, experiment_id)
+    rows = []
+    for u in sorted(mapping_units(conn, experiment_id), key=lambda x: x["question_id"]):
+        status, _ = _mapping_status(latest, u["question_id"])
+        if status not in ("disagree", "resolved"):
+            continue
+        keys = {n["id"]: n["key"] for n in _frame_needs(conn, u["scenario_id"])}
+        rows.append(
+            {
+                "pass": "final",
+                "question_id": u["question_id"],
+                "product": u["product"],
+                "question": u["question"],
+                "choices": _choices_text(_frame_needs(conn, u["scenario_id"])),
+                "pass1": keys.get(latest["1"][u["question_id"]], NO_NEED),
+                "pass2": keys.get(latest["2"][u["question_id"]], NO_NEED),
+                "need_key": keys.get(latest["final"].get(u["question_id"], ""), NO_NEED) if status == "resolved" else "",
+            }
+        )
+    _mapping_rng(experiment_id, "final").shuffle(rows)
+    return rows
+
+
+def import_mapping(conn: sqlite3.Connection, experiment_id: str, pass_: str, rows: list[dict[str, Any]]) -> int:
+    """記入した対応づけの判定表を取り込む．need_key が空の行は飛ばす．戻り値は保存した行数.
+
+    need_key は，その質問の商品の知りたい情報の鍵（need_id も可）か none．2回目は1回目を判定した質問だけ，
+    決め直し（final）は2回の判定が異なった質問だけを受け付ける．
+    """
+    if pass_ not in MAPPING_PASSES:
+        raise TrialError(f"判定の回は {', '.join(MAPPING_PASSES)} のいずれか")
+    if not uses_mapping(conn, experiment_id):
+        raise TrialError("この計画は，質問を商品属性で知りたい情報に対応づける計画ではない")
+    units = {u["question_id"]: u for u in mapping_units(conn, experiment_id)}
+    latest = _latest_mapping(conn, experiment_id)
+    out = []
+    for i, row in enumerate(rows, start=2):
+        value = str(row.get("need_key", "")).strip()
+        if not value:
+            continue
+        marked = str(row.get("pass", "")).strip()
+        if marked and marked != pass_:
+            raise TrialError(f"{i}行目：{marked}回目の判定表の行を {pass_} として取り込もうとしている")
+        qid = str(row.get("question_id", "")).strip()
+        unit = units.get(qid)
+        if unit is None:
+            raise TrialError(f"{i}行目：この実験の対応づけの対象ではない（{qid}）")
+        needs = _frame_needs(conn, unit["scenario_id"])
+        if value == NO_NEED:
+            need_id = ""
+        else:
+            need_id = next((n["id"] for n in needs if value in (n["key"], n["id"])), None)
+            if need_id is None:
+                keys = "，".join(n["key"] for n in needs)
+                raise TrialError(f"{i}行目：need_key は {keys} か {NO_NEED}（{value}）")
+        if pass_ == "2" and qid not in latest["1"]:
+            raise TrialError(f"{i}行目：1回目の判定がない質問である（{qid}）")
+        if pass_ == "final" and _mapping_status(latest, qid)[0] not in ("disagree", "resolved"):
+            raise TrialError(f"{i}行目：決め直すのは1回目と2回目の判定が異なった質問だけである（{qid}）")
+        out.append(
+            {
+                "id": random_id("fmp"),
+                "experiment_id": experiment_id,
+                "pass": pass_,
+                "question_id": qid,
+                "need_id": need_id,
+                "created_at": db.now(),
+            }
+        )
+    with db.transaction(conn):
+        db.insert_many(conn, "frame_mapping", out)
+    return len(out)
+
+
+def mapping_agreement(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any]:
+    """対応づけの1回目と2回目の一致（評定者内の一致）と，決め直しの進み具合.
+
+    一致率とκ係数は，両方の回で判定した質問で求める．カテゴリは知りたい情報ごととどれにも対応しない．
+    ready は，すべての質問の対応づけが確定し，使用経験者に割り当てられる状態か.
+    """
+    from .analysis import cohen_kappa
+
+    latest = _latest_mapping(conn, experiment_id)
+    units = mapping_units(conn, experiment_id)
+    status = Counter(_mapping_status(latest, u["question_id"])[0] for u in units)
+    both = [u["question_id"] for u in units if u["question_id"] in latest["1"] and u["question_id"] in latest["2"]]
+    a = [latest["1"][q] or NO_NEED for q in both]
+    b = [latest["2"][q] or NO_NEED for q in both]
+    kappa = cohen_kappa(a, b, labels=tuple(sorted(set(a) | set(b)))) if both else None
+    agree = sum(x == y for x, y in zip(a, b, strict=True))
+    return {
+        "questions": len(units),
+        "pass1": sum(u["question_id"] in latest["1"] for u in units),
+        "pass2": sum(u["question_id"] in latest["2"] for u in units),
+        "pairs": len(both),
+        "agree": agree,
+        "percent": round(agree / len(both), 4) if both else None,
+        "kappa": round(kappa, 4) if kappa is not None else None,
+        "disagree": status["disagree"] + status["resolved"],
+        "resolved": status["resolved"],
+        "unresolved": status["disagree"],
+        "pass1_missing": status["pass1_missing"],
+        "pass2_missing": status["pass2_missing"],
+        "ready": status["agreed"] + status["resolved"] == len(units),
+    }
+
+
+def require_mapping(conn: sqlite3.Connection, experiment_id: str) -> None:
+    """使用経験者に割り当てる前に，対応づけの2回の判定と決め直しを終えたかを確かめる（D92(2)）.
+
+    以前の計画と参加者間の計画では何もしない．対象の質問がなければ割り当てるものもないので止めない．
+    """
+    if not uses_mapping(conn, experiment_id):
+        return
+    m = mapping_agreement(conn, experiment_id)
+    if m["ready"]:
+        return
+    raise MappingNotReady(
+        "質問と知りたい情報の対応づけが終わっていないので，使用経験者に質問を割り当てられない"
+        f"（質問 {m['questions']}件のうち，1回目の判定なし {m['pass1_missing']}件，2回目の判定なし "
+        f"{m['pass2_missing']}件，決め直していない食い違い {m['unresolved']}件）．"
+        "1回目と2回目の判定表を取り込み，食い違いを決め直してから割り当てる"
+    )
+
+
+def mapping_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
+    """質問ごとの対応づけの記録（分析用．方式と履歴を含む）.
+
+    status は MAPPING_STATUS_JA のキー．sent は，使用経験者に回す質問（知りたい情報ごとに最初に確定した
+    質問）なら1，対応づけたが回さない質問とどれにも対応しない質問は0，未確定は空.
+    """
+    if not uses_mapping(conn, experiment_id):
+        raise TrialError("この計画は，質問を商品属性で知りたい情報に対応づける計画ではない")
+    latest = _latest_mapping(conn, experiment_id)
+    sent = {link["question_id"] for link in frame_links(conn, experiment_id) if link["status"] == "linked"}
+    out = []
+    for u in mapping_units(conn, experiment_id):
+        qid = u["question_id"]
+        needs = {n["id"]: n for n in _frame_needs(conn, u["scenario_id"])}
+        status, decided = _mapping_status(latest, qid)
+
+        def key(value: str | None) -> str:
+            return "" if value is None else (needs[value]["key"] if value in needs else NO_NEED)
+
+        out.append(
+            {
+                **{k: v for k, v in u.items() if k != "scenario_id"},
+                "pass1": key(latest["1"].get(qid)),
+                "pass2": key(latest["2"].get(qid)),
+                "final": key(latest["final"].get(qid)),
+                "need_id": decided or "",
+                "need_key": key(decided),
+                "need_topic": needs[decided]["topic"] if decided else "",
+                "status": status,
+                "sent": "" if decided is None else int(qid in sent),
+            }
+        )
+    return out
+
+
+MAPPING_STATUS_JA = {
+    "agreed": "確定（1回目と2回目が一致）",
+    "resolved": "確定（食い違いを決め直した）",
+    "disagree": "未確定：食い違いの決め直し待ち",
+    "pass2_missing": "未確定：2回目の判定待ち",
+    "pass1_missing": "未確定：1回目の判定待ち",
+}
+
+
 # --- H3：回答枠と回答 ---------------------------------------------------------
 
 
@@ -298,7 +595,8 @@ FRAME_STATUS_JA = {
     "not_assigned": "欠測：回答者への割り付け漏れ",
     "not_collected": "欠測：回収漏れ（割り付け後に未回答で終了）",
     "pending": "未確定：回答待ち",
-    "question_unscored": "未確定：質問の採点待ち",
+    "question_unscored": "未確定：質問の採点待ち（以前の計画）",
+    "unmapped": "未確定：質問と知りたい情報の対応づけ待ち",
     "answer_unscored": "未確定：回答の採点待ち",
     "incomplete": "対象外：購入検討者がその相を確定していない",
     "not_started": "対象外：招待が使われていない",
@@ -308,10 +606,17 @@ FRAME_MISSING = ("not_assigned", "not_collected")
 
 
 def frame_links(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
-    """回答枠ごとの，一致する最終質問（依頼）．複数あれば最も早く作った記録を使う."""
-    scores = consolidated(conn, experiment_id, "question")
+    """回答枠ごとの，回答を求める質問（依頼）.
+
+    新しい計画（frame_link = attribute）では，その知りたい情報に対応づけた質問のうち最初に確定した
+    質問である．その相に対応づけの決まっていない質問があれば unmapped（未確定）にする．以前の計画では，
+    一致と採点された最終質問のうち最も早く作った記録を使う.
+    """
+    mapped = uses_mapping(conn, experiment_id)
+    scores = {} if mapped else consolidated(conn, experiment_id, "question")
+    decisions = mapping_decisions(conn, experiment_id) if mapped else {}
     units: dict[tuple[str, int], list[dict[str, Any]]] = {}
-    for u in question_units(conn, experiment_id):
+    for u in (mapping_units if mapped else question_units)(conn, experiment_id):
         units.setdefault((u["session_id"], u["phase"]), []).append(u)
     out = []
     for f in conn.execute(
@@ -325,12 +630,34 @@ def frame_links(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, 
             "JOIN trial_invite i ON i.id = s.invite_id WHERE s.invite_id = ? ORDER BY s.rowid DESC LIMIT 1",
             (f["invite_id"],),
         ).fetchone()
-        row: dict[str, Any] = {"frame_id": f["id"], "need_id": f["need_id"], "phase": f["phase"], "seq": f["seq"]}
+        row: dict[str, Any] = {"frame_id": f["id"], "need_id": f["need_id"], "phase": f["phase"], "seq": f["seq"],
+                               "question_id": "", "mapped_questions": ""}
         if session is None:
             out.append({**row, "status": "not_started", "session": None, "request_id": "", "question": ""})
             continue
         if not _confirmed(conn, session["id"], f["phase"]):
             out.append({**row, "status": "incomplete", "session": session, "request_id": "", "question": ""})
+            continue
+        if mapped:
+            mine = units.get((session["id"], f["phase"]), [])
+            hits = [u for u in mine if decisions.get(u["question_id"]) == f["need_id"]]
+            if any(decisions.get(u["question_id"]) is None for u in mine):
+                hit, status = None, "unmapped"
+            else:
+                # 一つの知りたい情報には，最初に確定した質問を一つだけ回す．質問の内容の良さでは選ばない．
+                hit = hits[0] if hits else None
+                status = "linked" if hit else "no_question"
+            out.append(
+                {
+                    **row,
+                    "status": status,
+                    "session": session,
+                    "request_id": hit["request_id"] if hit else "",
+                    "question": hit["question"] if hit else "",
+                    "question_id": hit["question_id"] if hit else "",
+                    "mapped_questions": len(hits),
+                }
+            )
             continue
         mine = sorted(units.get((session["id"], f["phase"]), []), key=lambda u: u["created_at"])
         levels = [(u, (scores.get((u["final_qid"], f["need_id"])) or {}).get("level")) for u in mine if u["final_qid"]]
@@ -348,6 +675,8 @@ def frame_links(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, 
                 "session": session,
                 "request_id": hit["final_request_id"] if hit else "",
                 "question": hit["final_text"] if hit else "",
+                "question_id": hit["final_qid"] if hit else "",
+                "mapped_questions": "",
             }
         )
     return out
@@ -406,8 +735,11 @@ def frame_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
             "need": need["text"],
             "key_points": need["key_points"],
             "condition_value": need["condition_value"],
+            "need_topic": need["topic"],
             "request_id": link["request_id"],
+            "question_id": link["question_id"],
             "question": link["question"],
+            "mapped_questions": link["mapped_questions"],
             "owner_session_id": "",
             "answer_id": "",
             "gate": "",
@@ -545,6 +877,8 @@ def summary(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any]:
             "unconfirmed_phases": sum(1 for r in phases if r["condition"] == condition and not r["confirmed"]),
         }
     out["agreement"] = {unit: agreement(conn, experiment_id, unit) for unit in UNITS}
+    if uses_mapping(conn, experiment_id):
+        out["mapping"] = mapping_agreement(conn, experiment_id)
     return out
 
 
@@ -628,11 +962,28 @@ TABLES = {
         ["answer_id", "product", "question", "answer_choice", "answer_number", "answer_text",
          "need_id", "need", "key_points", "condition_value", "level"],
     ),
+    "mapping-sheet-1": (
+        lambda conn, experiment_id: mapping_sheet(conn, experiment_id, "1"),
+        ["pass", "question_id", "product", "question", "choices", "need_key"],
+    ),
+    "mapping-sheet-2": (
+        lambda conn, experiment_id: mapping_sheet(conn, experiment_id, "2"),
+        ["pass", "question_id", "product", "question", "choices", "need_key"],
+    ),
+    "mapping-final": (
+        mapping_disagreements,
+        ["pass", "question_id", "product", "question", "choices", "pass1", "pass2", "need_key"],
+    ),
     "frames": (
         frame_rows,
-        [*_BASE, "frame_id", "need_id", "need_key", "need_kind", "status", "success", "success_partial_ok",
-         "success_missing_as_fail", "request_id", "question", "owner_session_id", "answer_id", "gate",
-         "answer_level"],
+        [*_BASE, "frame_id", "need_id", "need_key", "need_kind", "need_topic", "status", "success",
+         "success_partial_ok", "success_missing_as_fail", "request_id", "question_id", "question",
+         "mapped_questions", "owner_session_id", "answer_id", "gate", "answer_level"],
+    ),
+    "mapping": (
+        lambda conn, experiment_id: mapping_rows(conn, experiment_id),
+        [*_BASE, "end", "question_id", "request_id", "question", "confirmed_at", "pass1", "pass2", "final",
+         "need_id", "need_key", "need_topic", "status", "sent"],
     ),
     "phases": (
         phase_rows,
