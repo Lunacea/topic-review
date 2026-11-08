@@ -614,13 +614,15 @@ def test_the_analysis_shows_the_comparison_only_after_closing(conn, settings, mo
     _finish(conn, sid)
     research = TestClient(create_app(settings))
     before = research.get(f"/research/experiments/{exp}/analysis").text
-    assert "締め切ると，条件の比較を表示します" in before and "課題時間の中央値" not in before
-    assert "分析の手順" in before and "phases.csv" in before
+    assert "締め切ると，条件の比較を表示します" in before and "作成時間の中央値" not in before
+    assert "分析の手順" in before and "phases.csv" in before and "analysis-time.csv" in before
     assert "h2.csv" not in before and "トピックだけ" not in before  # 以前の第二の群の比較は出さない
+    assert "協議前の一致率" not in before and "1名だけ採点" not in before  # 2名の採点の表示は新しい計画に出さない
     trial.close_recruitment(conn, exp, "buyer")
     after = research.get(f"/research/experiments/{exp}/analysis").text
-    assert "課題時間の中央値" in after and "購入検討者ごとの時間の比" in after
-    assert after.count("締め切ると，条件の比較を表示します") == 1  # H3 は使用経験者を締め切るまで隠す
+    assert "作成時間の中央値" in after and "購入検討者ごとの時間の比" in after and "完了した課題の割合" in after
+    # 必要な情報，回答時間，判断，補助指標は使用経験者を締め切るまで隠す
+    assert after.count("締め切ると，条件の比較を表示します") == 4
     paired = scoring.paired(conn, exp)
     assert set(paired) == {"h4"} and paired["h4"]["n"] == 1
 

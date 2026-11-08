@@ -57,6 +57,8 @@ from .. import (
     reference,
     requests,
     scoring,
+    study1,
+    study2,
     survey,
     targets,
     trial,
@@ -350,7 +352,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "subjects": [f"使用経験者：完了 {owners['finished']}人，実施中 {owners['active']}人", "判定者：" + ("，".join(coders) if coders else "取り込みなし")],
             "dataset": [f"レビュー {reviews}件，対象の言及 {len(page['mentions'])}件"],
             "analysis": ["A1：" + ("表示中（締め切り済み）" if closed else "使用経験者を締め切ると表示する"),
-                         f"情報が得られたとする件数：直接の回答 1件以上，投稿済みの判定 {owner.A1_MIN_POSTED}件以上（後者は未確定，Q16）"],
+                         "情報が得られたとする件数：回答，投稿済みのレビューとも1件以上（D85(2)）"],
         }
 
 
@@ -971,22 +973,40 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if ov["within"]:
             summary = scoring.summary(c, experiment_id)
             frames = scoring.frame_rows(c, experiment_id)
-            by_condition = {
-                cond: frame_parts([f for f in frames if f["condition"] == cond and f["status"] not in ("not_started", "incomplete")])
-                for cond in ("role", "free_text")
-            }
-            phases = scoring.phase_rows(c, experiment_id)
+            mapping = scoring.uses_mapping(c, experiment_id)
             ctx |= {
                 "summary": summary,
-                "paired": scoring.paired(c, experiment_id),
-                "q_progress": scoring.progress(c, experiment_id, "question"),
-                "a_progress": scoring.progress(c, experiment_id, "answer"),
-                "frame_by_condition": by_condition,
+                "mapping": mapping,
                 "frames_outside": sum(f["status"] in ("not_started", "incomplete") for f in frames),
                 "facts": study2_facts(c, ov, frames),
-                "unconfirmed_phases": sum(1 for r in phases if not r["confirmed"]),
-                "phases_total": len(phases),
             }
+            if mapping:
+                # 新しい計画（S10.8）：三つの条件と補助指標．2名の採点の表示は出さない
+                ctx |= {
+                    "analysis": study2.analyze(c, experiment_id),
+                    "method_names": study2.METHOD_LABELS,
+                    "failure_labels": study2.FAILURE_LABELS,
+                    "missing_labels": study2.MISSING_LABELS,
+                    "start_labels": study2.START_LABELS,
+                    "sensitivity_labels": study2.SENSITIVITY_LABELS,
+                    "order_labels": study2.ORDER_LABELS,
+                    "ok": study2.CONDITION_LABELS,
+                }
+            else:
+                # 以前の計画（採点による結びつけ，2名の採点）の記録を読む
+                by_condition = {
+                    cond: frame_parts([f for f in frames if f["condition"] == cond and f["status"] not in ("not_started", "incomplete")])
+                    for cond in ("role", "free_text")
+                }
+                phases = scoring.phase_rows(c, experiment_id)
+                ctx |= {
+                    "paired": scoring.paired(c, experiment_id),
+                    "q_progress": scoring.progress(c, experiment_id, "question"),
+                    "a_progress": scoring.progress(c, experiment_id, "answer"),
+                    "frame_by_condition": by_condition,
+                    "unconfirmed_phases": sum(1 for r in phases if not r["completed"]),
+                    "phases_total": len(phases),
+                }
         else:
             try:
                 summary = trial.comparison_summary(
@@ -2267,7 +2287,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return route
 
     for _name in ("rubric", "answer-sheet-1", "answer-sheet-2", "answer-final", "answer-scores", "adequacy-sheet",
-                  "adequacy", "feedback"):
+                  "adequacy", "feedback", *study2.TABLES):
         app.get(f"/research/experiments/{{experiment_id}}/{_name}.csv")(within_csv_route(_name))
 
     @app.get("/research/experiments/{experiment_id}/frames.csv")
@@ -2715,7 +2735,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                   if posted["mode"] == "single" else
                   "以前の記録：対象の言及ごとに，ほかのレビューの同じトピックの記述を2名が抽出・判定し，取り込みます．",
                   "done" if posted["pairs"] and not posted["pending"] else ("now" if closed else "todo")),
-            _step("analyze", "A1を分析する", "締め切った後に，記述ごとの回答と投稿済みレビューの判定の件数，情報が得られた記述の数を確認します．",
+            _step("analyze", "A1を分析する", "締め切った後に，同じ経験をしたと回答した人の割合，投稿済みのレビューの集計との差，"
+                  "情報が得られた記述箇所の割合を確認します．",
                   "now" if closed else "todo"),
         ]
         return render(
@@ -2730,6 +2751,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "owners": owners,
                 "status": "完了" if closed else "受付中",
                 "a1": a1,
+                "a1_tables": list(study1.TABLES),
                 "posted": posted,
                 "posted_parts": pass_parts(posted) if posted["mode"] == "single" else [],
                 "legacy": legacy,
@@ -2846,6 +2868,21 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     for _name in owner.POSTED_TABLES:
         app.get(f"/research/owner/{{experiment_id}}/{_name}.csv")(posted_csv_route(_name))
+
+    def a1_csv_route(name: str):
+        def route(request: Request, experiment_id: str) -> Response:
+            guard(request)
+            c = conn()
+            try:
+                columns, rows = study1.table(owner.a1_analysis(c, experiment_id), name)
+            except trial.TrialError as exc:
+                raise HTTPException(404, str(exc)) from exc
+            return csv_response(columns, rows, f"{name}.csv")
+
+        return route
+
+    for _name in study1.TABLES:
+        app.get(f"/research/owner/{{experiment_id}}/{_name}.csv")(a1_csv_route(_name))
 
     @app.get("/research/owner/{experiment_id}/sessions.csv")
     def research_owner_sessions_csv(request: Request, experiment_id: str):

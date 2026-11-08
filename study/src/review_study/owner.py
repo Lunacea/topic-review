@@ -2113,74 +2113,24 @@ def a1_analysis(
     experiment_id: str,
     *,
     min_posted: int = A1_MIN_POSTED,
+    replicates: int | None = None,
 ) -> dict[str, Any]:
-    """A1：記述ごとの，使用経験者の直接の回答と，投稿済みレビューの言及の判定の件数.
+    """A1（表4のA4）：一つの商品の計画の，記述箇所ごとの回答と投稿済みのレビューの集計（study1.analyze）.
 
-    直接の回答は一致・異なる・経験していない（覚えていない）の件数を数える．経験していない回答は
-    分母から外して数を示す．言及の集計は，対象の言及を含むレビュー以外の同じ商品属性の記述について，
-    筆者が2回判定して一致したか決め直した判定（以前の記録は2名の判定がそろったか協議した判定）での，
-    同じ経験の割合である．対象の経験について述べていない（unrelated）レビューは数えない．情報源ごとに情報が得られた記述の数を，計画で固定した
-    全記述の数を分母にして示す．一人を除いた照合（予測の誤差）は求めない（D77，D79）．
+    記述箇所ごとの同じ経験をしたと回答した人の割合（Wilson の区間），投稿済みのレビューの集計との差，
+    情報が得られた記述箇所の数（両方の情報源とも1件以上），主な結果の二つの数，分布，研究1と研究2の順で
+    分けた割合を返す．一人を除いた照合（予測の誤差）は求めない（D77，D79）．両商品をまとめた集計は
+    study1.analyze に両方の計画を渡す．
     """
+    from . import stats, study1
+
     plan = owner_plan(conn, experiment_id)
-    page = _page_from_snapshot(conn, plan["snapshot_id"])
-    if page["target_unit"] != "mention":
-        raise TrialError("A1は言及を対象にした計画で行う")
-    posted = posted_consolidated(conn, plan["material_id"])
-    reports: dict[str, list[int]] = {m: [] for m in page["mentions"]}
-    not_experienced: Counter[str] = Counter()
-    sessions = 0
-    for s in conn.execute(
-        "SELECT * FROM owner_session WHERE experiment_id = ? AND method = 'role' AND ended_at IS NOT NULL",
-        (experiment_id,),
-    ):
-        sessions += 1
-        for mention_id, r in current_reactions(conn, s["id"]).items():
-            if mention_id not in reports:
-                continue
-            if r["consistency"] == "not_experienced":
-                not_experienced[mention_id] += 1
-            else:
-                reports[mention_id].append(int(r["consistency"] == "consistent"))
-    mention_rows = []
-    for mention_id, m in page["mentions"].items():
-        labels = [p for (mid, _), p in posted.items() if mid == mention_id]
-        same = sum(p["label"] == "same" for p in labels)
-        different = sum(p["label"] == "different" for p in labels)
-        posted_n = same + different
-        observed = reports[mention_id]
-        mention_rows.append(
-            {
-                "mention_id": mention_id,
-                "mention_key": m["key"],
-                "topic": m["topic"],
-                "reports": len(observed),
-                "consistent": sum(observed),
-                "inconsistent": len(observed) - sum(observed),
-                "not_experienced": not_experienced[mention_id],
-                "direct_available": bool(observed),
-                "posted_same": same,
-                "posted_different": different,
-                "posted_undecidable": sum(p["label"] == "undecidable" for p in labels),
-                "posted_unrelated": sum(p["label"] == "unrelated" for p in labels),
-                "posted_pending": sum(p["label"] is None for p in labels),
-                "posted_share": same / posted_n if posted_n >= min_posted and posted_n else None,
-                "posted_available": bool(posted_n) and posted_n >= min_posted,
-            }
-        )
+    result = study1.analyze(conn, [experiment_id], min_posted=min_posted,
+                            replicates=stats.BOOTSTRAP_REPLICATES if replicates is None else replicates)
     return {
+        **result,
         "experiment_id": experiment_id,
         "material_id": plan["material_id"],
-        "settings": {"min_posted": min_posted},
-        "owners": sessions,
-        "mentions_total": len(mention_rows),
-        "mentions_excluded": len(page["excluded_mentions"]),
-        "coverage": {
-            "direct": sum(r["direct_available"] for r in mention_rows),
-            "posted": sum(r["posted_available"] for r in mention_rows),
-            "both": sum(r["direct_available"] and r["posted_available"] for r in mention_rows),
-            "posted_no_mention": sum(r["posted_same"] + r["posted_different"] + r["posted_undecidable"] == 0 for r in mention_rows),
-        },
-        "posted_agreement": posted_agreement(conn, plan["material_id"]),
-        "mentions": mention_rows,
+        "owners": result["sessions"],
+        "posted_agreement": result["posted_agreements"][plan["material_id"]],
     }

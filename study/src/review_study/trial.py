@@ -1441,6 +1441,34 @@ def task_end(conn: sqlite3.Connection, session_id: str, phase: int) -> str:
     return str(db.jload(row["payload"], {}).get("end") or "finished")
 
 
+def deadline_passed(conn: sqlite3.Connection, session_id: str, phase: int) -> bool:
+    """商品ページを表示した相で，制限時間の終わりの時刻を過ぎたか（記録は書かない）."""
+    deadline = task_deadline(conn, session_id, phase)
+    return bool(deadline) and datetime.fromisoformat(db.now()) >= datetime.fromisoformat(deadline)
+
+
+def effective_end(conn: sqlite3.Connection, session_id: str, phase: int) -> str:
+    """分析で使う相の終わり方（TASK_ENDS のキーか空）.
+
+    終わり方を記録した相はその値．記録がなくても，商品ページを表示した後に制限時間を過ぎた相は，参加者が
+    画面を閉じるなどしてサーバで打ち切る機会がなかった相であり，制限時間で終えた相（time_limit，未完了）と読む．
+    制限時間までに確定した質問を使う（制限時間を過ぎた後の要求はまず相を終えるので，それより後の記録はない）．
+    どちらでもなければ空（未開始か実施中）．記録は書かない.
+    """
+    end = task_end(conn, session_id, phase)
+    if end:
+        return end
+    return "time_limit" if deadline_passed(conn, session_id, phase) else ""
+
+
+def effective_end_time(conn: sqlite3.Connection, session_id: str, phase: int) -> str | None:
+    """分析で使う相の終わりの時刻．記録した終わりの時刻か，記録のない time_limit の相では制限時間の終わり."""
+    at = _event_time(conn, session_id, "task_confirmed", phase)
+    if at:
+        return at
+    return task_deadline(conn, session_id, phase) if deadline_passed(conn, session_id, phase) else None
+
+
 def current_step(conn: sqlite3.Connection, session_id: str) -> str:
     """いまどの画面にいるべきか．記録から導く．制限時間を過ぎた相は，ここで終える."""
     step = _derive_step(conn, session_id)
@@ -2969,8 +2997,11 @@ def add_interview_note(conn: sqlite3.Connection, session_id: str, text: str, aut
 
 
 def confirmed_records(conn: sqlite3.Connection, session_id: str, phase: int) -> list[dict[str, Any]]:
-    """確定した時点の記録．確定の後に記録は変えられないので，現在の記録と同じになる."""
-    if not _event_time(conn, session_id, "task_confirmed", phase):
+    """確定した時点の記録．確定の後に記録は変えられないので，現在の記録と同じになる.
+
+    終わり方の記録がなくても制限時間を過ぎた相（effective_end が time_limit）は，制限時間の時点の記録を使う.
+    """
+    if not effective_end(conn, session_id, phase):
         return []
     return current_records(conn, session_id, phase)
 

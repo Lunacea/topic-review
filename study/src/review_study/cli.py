@@ -26,6 +26,9 @@ from . import (
     participation,
     power,
     scoring,
+    stats,
+    study1,
+    study2,
     survey,
     targets,
     trial,
@@ -389,6 +392,15 @@ def cmd_score_summary(args, settings: Settings) -> int:
     return 0
 
 
+def cmd_score_analysis(args, settings: Settings) -> int:
+    result = study2.analyze(_conn(settings), args.experiment, replicates=args.replicates, seed=args.seed)
+    for key in ("tasks", "frames"):
+        result.pop(key)
+    result["burden"].pop("frames", None)
+    _out(result)
+    return 0
+
+
 def cmd_owner_posted(args, settings: Settings) -> int:
     conn = _conn(settings)
     if bool(args.pass_) == bool(args.coder):
@@ -426,10 +438,16 @@ def cmd_owner_choices(args, settings: Settings) -> int:
 
 def cmd_owner_a1(args, settings: Settings) -> int:
     conn = _conn(settings)
-    result = owner.a1_analysis(conn, args.experiment, min_posted=args.min_posted)
+    result = study1.analyze(conn, args.experiment, min_posted=args.min_posted, replicates=args.replicates, seed=args.seed)
     if args.mentions_out:
-        _write_csv(args.mentions_out, list(result["mentions"][0]) if result["mentions"] else [], result["mentions"])
-    _out({k: v for k, v in result.items() if k != "mentions" or not args.mentions_out})
+        _write_csv(args.mentions_out, study1.MENTION_COLUMNS, result["mentions"])
+    if args.table:
+        if not args.out:
+            raise trial.TrialError("--table には --out を指定する")
+        columns, rows = study1.table(result, args.table)
+        _write_csv(args.out, columns, rows)
+    result.pop("responses")
+    _out({k: v for k, v in result.items() if k != "mentions" or not (args.mentions_out or args.table)})
     return 0
 
 
@@ -798,10 +816,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = score_sub.add_parser(
         "table",
         help="判定表・採点表（mapping-sheet-1／2，mapping-final，rubric，answer-sheet-1／2，answer-final，adequacy-sheet．"
-        "以前の計画は question-sheet，answer-sheet）か記録と集計表（mapping，answer-scores，adequacy，feedback，frames，phases）をCSVに書く",
+        "以前の計画は question-sheet，answer-sheet）か記録と集計表（mapping，answer-scores，adequacy，feedback，frames，phases），"
+        "分析の表（analysis-time，analysis-info，analysis-burden，analysis-decision など．S10.8）をCSVに書く",
     )
     p.add_argument("--experiment", required=True)
-    p.add_argument("--name", required=True, choices=list(scoring.TABLES))
+    p.add_argument("--name", required=True, choices=scoring.table_names())
     p.add_argument("--out", required=True)
     p.add_argument("--seed", type=int, default=None, help="採点表の並びの乱数の種")
     p.set_defaults(func=cmd_score_table)
@@ -854,6 +873,15 @@ def build_parser() -> argparse.ArgumentParser:
     p = score_sub.add_parser("summary", help="方式ごとの記述統計と採点者間の一致")
     p.add_argument("--experiment", required=True)
     p.set_defaults(func=cmd_score_summary)
+    p = score_sub.add_parser(
+        "analysis",
+        help="研究2の分析（作成時間の検定と打ち切りの感度分析，必要な情報が得られた割合と回答時間の差と区間，三つの条件による判断，"
+        "補助指標）．表は score table --name analysis-* で書き出す",
+    )
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--replicates", type=int, default=stats.BOOTSTRAP_REPLICATES, help="ブートストラップの反復回数")
+    p.add_argument("--seed", type=int, default=stats.BOOTSTRAP_SEED, help="ブートストラップの乱数の種")
+    p.set_defaults(func=cmd_score_analysis)
 
     survey_parser = sub.add_parser("survey", help="研究2：すべての回答が得られた後の，購入検討者への回答の提示（入口は /f）")
     survey_sub = survey_parser.add_subparsers(dest="survey_command", required=True)
@@ -967,10 +995,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--coder", default="", help="以前の2名の判定の採点者（行に coder がなければ使う．協議後は consensus）")
     p.add_argument("path")
     p.set_defaults(func=cmd_owner_posted)
-    p = owner_sub.add_parser("a1", help="A1：記述ごとの直接の回答と言及の判定の件数，情報が得られた記述の数")
-    p.add_argument("--experiment", required=True)
-    p.add_argument("--min-posted", type=int, default=owner.A1_MIN_POSTED, help="未確定（Q16）")
-    p.add_argument("--mentions-out", help="記述ごとの行をCSVに書く")
+    p = owner_sub.add_parser(
+        "a1",
+        help="研究1の集計（A4）：同じ経験をしたと回答した人の割合と区間，投稿済みのレビューの集計との差，情報が得られた"
+        "記述箇所の割合，主な結果の二つの数，分布，研究1と研究2の順で分けた割合．両商品の計画は --experiment を二つ指定する",
+    )
+    p.add_argument("--experiment", required=True, action="append", help="研究1の計画（商品ごと）．繰り返して指定できる")
+    p.add_argument("--min-posted", type=int, default=owner.A1_MIN_POSTED,
+                   help="投稿済みのレビューで情報が得られたとする件数（既定は回答と同じ1件．D85(2)）")
+    p.add_argument("--mentions-out", help="記述箇所ごとの行をCSVに書く")
+    p.add_argument("--table", choices=list(study1.TABLES), help="書き出す集計の表（--out と使う）")
+    p.add_argument("--out", help="--table の書き出し先")
+    p.add_argument("--replicates", type=int, default=stats.BOOTSTRAP_REPLICATES, help="ブートストラップの反復回数")
+    p.add_argument("--seed", type=int, default=stats.BOOTSTRAP_SEED, help="ブートストラップの乱数の種")
     p.set_defaults(func=cmd_owner_a1)
 
     judge_parser = sub.add_parser("judge", help="研究1の第二段階（購入検討者による当てはまりの判断）")

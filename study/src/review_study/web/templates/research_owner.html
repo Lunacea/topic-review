@@ -125,34 +125,64 @@
   <div class="r-step-body">
     <div class="table-wrap"><table class="r-plan">
     <thead><tr><th scope="col">示す内容</th><th scope="col">分母</th><th scope="col">方法</th></tr></thead>
-    <tbody><tr>
-      <td>記述ごとの，使用経験者の直接の回答（同じ経験・異なる経験・経験していない）と，投稿済みレビューの言及の判定の件数</td>
-      <td>事前に固定した全記述．情報源ごとに，情報が得られた記述（直接の回答，または同じ経験か異なる経験の判定が1件以上）の数を示す．経験していない回答は除いて件数を示す</td>
-      <td>件数と区間を示す記述的な評価．割合と区間の計算法は予備調査後に固定する（Q16）</td>
-    </tr></tbody>
+    <tbody>
+    <tr><td>同じ経験をしたと回答した人の割合（記述箇所ごと）</td>
+      <td>記述の内容を表す文か反対の内容を表す文を選んだ人．「経験していない・覚えていない」は分母に含めず，人数を別に示す</td>
+      <td>Wilson の95%信頼区間．全体の割合は，使用経験者と記述箇所を独立に復元抽出するブートストラップの区間．検定は行わない</td></tr>
+    <tr><td>投稿済みのレビューの集計との差</td>
+      <td>同じ経験か異なる経験を述べたレビューがある記述箇所（同じ経験を述べたレビューの割合 − 同じ経験をしたと回答した人の割合）</td>
+      <td>記述箇所の間の分布</td></tr>
+    <tr><td>情報が得られた記述箇所の割合</td>
+      <td>採用した記述箇所のすべて．投稿済みのレビューは同じ経験か異なる経験を述べたレビュー，回答は「経験していない・覚えていない」を除く回答が，それぞれ1件以上</td>
+      <td>二つの情報源を同じ基準で比べる．主な結果として，投稿済みのレビューでは得られず回答では得られた記述箇所の数と，反対の内容を表す文を選んだ人が一人以上いた記述箇所の数を示す</td></tr>
+    </tbody>
     </table></div>
     {% if not a1 %}<p class="muted">言及を対象にした計画ではないので，A1は計算しません．</p>
     {% elif not closed %}{{ locked("使用経験者") }}
     {% else %}
     {% set total = a1.mentions_total %}
+    <div class="r-stats">
+      {{ stat("投稿済みのレビューでは得られず，回答では得られた記述箇所", a1.main.no_posted_but_answer ~ "件", "全" ~ total ~ "件のうち") }}
+      {{ stat("反対の内容を表す文を選んだ人が一人以上いた記述箇所", a1.main.opposite_any ~ "件", "全" ~ total ~ "件のうち") }}
+      {{ stat("同じ経験をしたと回答した人の割合（全体）", pct(a1.pooled.share), "95%区間 " ~ pct(a1.pooled.low) ~ "〜" ~ pct(a1.pooled.high) ~ "（" ~ a1.pooled.n ~ "件）") }}
+    </div>
     <div class="r-grid-2">
-      <figure class="r-shares"><figcaption class="r-fig-title">情報が得られた記述（全{{ total }}件のうち）</figcaption>
-      {% for label, value in [("直接の回答", a1.coverage.direct), ("投稿済みレビュー", a1.coverage.posted), ("両方", a1.coverage.both)] %}
+      <figure class="r-shares"><figcaption class="r-fig-title">情報が得られた記述箇所の割合（全{{ total }}件のうち）</figcaption>
+      {% for label, value in [("投稿済みのレビュー", a1.coverage.posted), ("この機能で得た回答", a1.coverage.direct), ("両方", a1.coverage.both)] %}
         <div class="r-share-row"><span class="r-share-label">{{ label }}</span><span class="r-share-track" title="{{ label }}：{{ value }} / {{ total }}件">{% if total %}<span class="r-share-fill c1" style="width: {{ (value / total * 100)|round(1) }}%"></span>{% endif %}</span><span class="r-share-value">{{ value }}<span class="r-share-n">/ {{ total }}件</span></span></div>
       {% endfor %}
       </figure>
       <div class="r-stats">
         {{ stat("使用経験者", a1.owners ~ "人") }}
-        {{ stat("投稿済みレビューに言及がない記述", a1.coverage.posted_no_mention ~ "件") }}
+        {{ stat("「経験していない・覚えていない」", a1.not_experienced ~ "件", "分母に含めない") }}
         {{ stat("除外した言及", a1.mentions_excluded ~ "件", "分母に含めない") }}
       </div>
     </div>
-    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}記述ごとの値<span class="r-count">{{ a1.mentions|length }}件</span></summary>
+    <h3>研究2の回答より先か後かで分けた割合</h3>
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">研究1と研究2の順</th><th scope="col" class="num">同じ経験をしたと回答した人の割合</th><th scope="col" class="num">95%区間</th><th scope="col" class="num">回答 / 使用経験者</th></tr></thead>
+    <tbody>{% for order, v in a1.by_order.items() %}<tr><td>{{ v.label }}</td><td class="num">{{ pct(v.share) }}</td><td class="num">{{ pct(v.low) }}〜{{ pct(v.high) }}</td><td class="num">{{ v.n }}件 / {{ v.owners }}人</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <h3>記述箇所の間の分布</h3>
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">値</th><th scope="col" class="num">記述箇所</th><th scope="col" class="num">最小</th><th scope="col" class="num">第1四分位</th><th scope="col" class="num">中央値</th><th scope="col" class="num">第3四分位</th><th scope="col" class="num">最大</th></tr></thead>
+    <tbody>
+    {% for key, label, f in [("same_share", "同じ経験をしたと回答した人の割合", pct), ("difference", "投稿済みのレビューの集計との差", signed_pt)] %}{% set d = a1.distribution[key] %}
+    <tr><td>{{ label }}</td><td class="num">{{ d.n }}</td><td class="num">{{ f(d.min) }}</td><td class="num">{{ f(d.q1) }}</td><td class="num">{{ f(d.median) }}</td><td class="num">{{ f(d.q3) }}</td><td class="num">{{ f(d.max) }}</td></tr>
+    {% endfor %}
+    {% for key, label in [("posted_n", "レビューの件数（同じ経験か異なる経験）"), ("answers", "回答の件数（経験していないを除く）")] %}{% set d = a1.distribution[key] %}
+    <tr><td>{{ label }}</td><td class="num">{{ d.n }}</td><td class="num">{{ num(d.min, 0) }}</td><td class="num">{{ num(d.q1, 1) }}</td><td class="num">{{ num(d.median, 1) }}</td><td class="num">{{ num(d.q3, 1) }}</td><td class="num">{{ num(d.max, 0) }}</td></tr>
+    {% endfor %}
+    </tbody>
+    </table></div>
+    <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}記述箇所ごとの値<span class="r-count">{{ a1.mentions|length }}件</span></summary>
       <div class="table-wrap"><table>
-      <thead><tr><th scope="col">言及</th><th scope="col" class="num">直接の回答（同じ / 異なる）</th><th scope="col" class="num">経験なし</th><th scope="col" class="num">投稿済み（同じ / 異なる / 判断できない）</th><th scope="col" class="num">判定待ち</th></tr></thead>
-      <tbody>{% for m in a1.mentions %}<tr><td>{{ m.mention_key }}　{{ m.topic }}</td><td class="num">{{ m.consistent }} / {{ m.inconsistent }}</td><td class="num">{{ m.not_experienced }}</td><td class="num">{{ m.posted_same }} / {{ m.posted_different }} / {{ m.posted_undecidable }}</td><td class="num">{{ m.posted_pending }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th scope="col">言及</th><th scope="col" class="num">回答（同じ / 反対）</th><th scope="col" class="num">経験なし</th><th scope="col" class="num">同じ経験をしたと回答した人の割合（95%区間）</th><th scope="col" class="num">投稿済み（同じ / 異なる / 判断できない）</th><th scope="col" class="num">差</th><th scope="col" class="num">判定待ち</th></tr></thead>
+      <tbody>{% for m in a1.mentions %}<tr><td>{{ m.mention_key }}　{{ m.topic }}</td><td class="num">{{ m.consistent }} / {{ m.inconsistent }}</td><td class="num">{{ m.not_experienced }}</td><td class="num">{{ pct(m.same_share) }}（{{ pct(m.same_low) }}〜{{ pct(m.same_high) }}）</td><td class="num">{{ m.posted_same }} / {{ m.posted_different }} / {{ m.posted_undecidable }}</td><td class="num">{{ signed_pt(m.difference) }}</td><td class="num">{{ m.posted_pending }}</td></tr>{% endfor %}</tbody>
       </table></div>
     </details>
+    <p class="row">{% for name in a1_tables %}<a class="button secondary small" href="/research/owner/{{ eid }}/{{ name }}.csv">{{ icon("download") }}{{ name }}.csv</a>{% endfor %}</p>
+    <p class="r-help">両商品をまとめた集計（同じ使用経験者の回答を一人の回答として扱う）は，端末で <code>study owner a1 --experiment 商品1の計画 --experiment 商品2の計画</code> を実行します．</p>
     {% endif %}
     <p class="row"><a class="button secondary small" href="/research/owner/{{ eid }}/reactions.csv">{{ icon("download") }}反応の表</a></p>
     {% if legacy and h1 %}

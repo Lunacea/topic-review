@@ -12,7 +12,160 @@
 </header>
 
 {{ logic_map(logic.STUDY2, logic.COLUMNS, facts, compact=true) }}
-{% if within %}
+{% if within and mapping %}
+<section class="r-section" aria-labelledby="how-title">
+  <h2 id="how-title">分析の手順</h2>
+  <div class="table-wrap"><table class="r-plan">
+  <thead><tr><th scope="col">指標</th><th scope="col">分母と欠測</th><th scope="col">方法と判断の条件</th><th scope="col">表</th></tr></thead>
+  <tbody>
+  <tr><th scope="row">質問の作成時間<span class="r-role">検定</span></th>
+    <td>完了した課題（終了のボタン）．制限時間で終えた課題は未完了として，方式ごとの完了した課題の割合を示す</td>
+    <td>対数時間の混合効果モデル（方式・商品・順序を固定効果，購入検討者を変量効果）．購入検討者ごとの差を商品と順序で回帰し，切片を両側5%で検定する．未完了の課題を制限時間で打ち切った値とする分析でも短縮が有意なら条件(1)を満たす</td>
+    <td><a href="/research/experiments/{{ eid }}/analysis-time.csv">{{ icon("download") }}analysis-time.csv</a><br><a href="/research/experiments/{{ eid }}/analysis-time-buyers.csv">{{ icon("download") }}analysis-time-buyers.csv</a><br><a href="/research/experiments/{{ eid }}/phases.csv">{{ icon("download") }}phases.csv</a></td></tr>
+  <tr><th scope="row">必要な情報が得られた割合<span class="r-role">推定</span></th>
+    <td>知りたい情報のすべて（未完了の課題を含む）．筆者の手続きの漏れは欠測として除き，理由を示す</td>
+    <td>差（提案 − 自由記述）と95%区間（購入検討者と使用経験者の二元のクラスタ・ブートストラップ）．下限が{{ signed_pt(analysis.settings.margin_information) }}を上回れば条件(2)を満たす．欠測の扱いを変えた四つの感度分析を併記</td>
+    <td><a href="/research/experiments/{{ eid }}/analysis-info.csv">{{ icon("download") }}analysis-info.csv</a><br><a href="/research/experiments/{{ eid }}/analysis-info-frames.csv">{{ icon("download") }}analysis-info-frames.csv</a><br><a href="/research/experiments/{{ eid }}/frames.csv">{{ icon("download") }}frames.csv</a></td></tr>
+  <tr><th scope="row">知りたい情報1件あたりの回答時間<span class="r-role">推定</span></th>
+    <td>課題ごとに，示した質問の回答時間（回答できない・回答しないを含む）の合計 ÷ 知りたい情報の件数．記録のない時間は同じ方式の平均で補う</td>
+    <td>差（提案 − 自由記述）と95%区間（同じブートストラップ）．上限が{{ analysis.settings.margin_burden|int }}秒を下回れば条件(3)を満たす</td>
+    <td><a href="/research/experiments/{{ eid }}/analysis-burden.csv">{{ icon("download") }}analysis-burden.csv</a><br><a href="/research/experiments/{{ eid }}/analysis-burden-tasks.csv">{{ icon("download") }}analysis-burden-tasks.csv</a></td></tr>
+  </tbody>
+  </table></div>
+  <p class="r-help">区間は購入検討者と使用経験者をそれぞれ復元抽出するブートストラップ（{{ analysis.settings.replicates }}回，乱数の種 {{ analysis.settings.seed }}，パーセンタイル法）で求めます．割合ごとの区間は Wilson の95%区間です．</p>
+</section>
+
+<section class="r-section" aria-labelledby="data-title">
+  <h2 id="data-title">データの状態</h2>
+  <div class="r-grid-2">
+    <div class="r-card"><h3>質問と知りたい情報の対応づけ</h3>
+      <div class="r-stats">{{ stat("2回の判定の一致率", pct(summary.mapping.percent), summary.mapping.pairs ~ "問．κ = " ~ (summary.mapping.kappa if summary.mapping.kappa is not none else "—")) }}{{ stat("決め直し待ち", summary.mapping.unresolved ~ "件") }}</div>
+    </div>
+    <div class="r-card"><h3>回答の採点</h3>
+      <div class="r-stats">{{ stat("2回の採点の一致率", pct(summary.answer_scores.percent), summary.answer_scores.pairs ~ "件．κ = " ~ (summary.answer_scores.kappa if summary.answer_scores.kappa is not none else "—")) }}{{ stat("未確定の知りたい情報", analysis.information.undetermined ~ "件", "採点などの待ち．集計に含めない") }}{{ stat("分母に含めない知りたい情報", frames_outside ~ "件", "招待が未使用か，課題が未開始か実施中") }}</div>
+    </div>
+  </div>
+</section>
+
+<section class="r-section r-panel" aria-labelledby="time-title">
+  <h2 id="time-title">条件(1)　質問の作成時間</h2>
+  {% if not closed.buyer %}{{ locked("購入検討者") }}{% else %}
+  {% set t = analysis.time %}
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">方式</th><th scope="col" class="num">完了した課題の割合</th><th scope="col" class="num">未完了（制限時間）/ 実施中</th><th scope="col" class="num">作成した質問の件数（平均）</th><th scope="col" class="num">作成時間の中央値</th></tr></thead>
+  <tbody>{% for m in ("role", "free_text") %}{% set v = t.by_method[m] %}
+  <tr><td>{{ method_names[m] }}</td><td class="num">{{ pct(v.completed.share) }}（{{ v.completed.k }} / {{ v.completed.n }}）</td><td class="num">{{ v.incomplete.get("time_limit", 0) }} / {{ v.in_progress }}</td><td class="num">{{ num(v.questions_mean) }}（計 {{ v.questions_total }}件）</td><td class="num">{{ num(v.median_sec, 0) }}秒</td></tr>
+  {% endfor %}</tbody>
+  </table></div>
+  <div class="r-grid-2">
+    {{ interval({"mean": t.main.estimate, "low": t.main.low, "high": t.main.high, "n": t.main.buyers}, t.buyers|map(attribute="d")|list, -1.0986, 1.0986, 0, times,
+       "購入検討者ごとの時間の比（提案 / 自由記述）と，方式の効果の95%区間（完了した課題）", "提案が短い", "提案が長い") }}
+    <div class="r-stats">
+      {{ stat("方式の効果（完了した課題）", times(t.main.estimate), "両側 p = " ~ num(t.main.p, 3) ~ "，自由度 " ~ t.main.df) }}
+      {{ stat("未完了を制限時間で打ち切った分析", times(t.censored.estimate), "両側 p = " ~ num(t.censored.p, 3) ~ "，" ~ t.censored.buyers ~ "人") }}
+      {{ stat("条件(1)", ok[t.condition], "両方の分析で提案の方式が有意に短い") }}
+    </div>
+  </div>
+  {% if t.main.dropped %}<p class="r-help">値が一定のため除いた説明変数：{{ t.main.dropped|join("，") }}（商品か順序の割り付けが偏っています）．</p>{% endif %}
+  {% endif %}
+</section>
+
+<section class="r-section r-panel" aria-labelledby="info-title">
+  <h2 id="info-title">条件(2)　必要な情報が得られた割合</h2>
+  {% if not closed.answer %}{{ locked("使用経験者") }}{% else %}
+  {% set i = analysis.information %}
+  <div class="r-grid-2">
+    {{ share_bars([
+      {"label": "提案の方式", "share": i.by_method.role.share, "known": i.by_method.role.n, "tone": "c1"},
+      {"label": "自由記述", "share": i.by_method.free_text.share, "known": i.by_method.free_text.n, "tone": "c2"},
+    ], "必要な情報が得られた割合（欠測を除く）") }}
+    <div class="r-stats">
+      {{ stat("差（提案 − 自由記述）", signed_pt(i.main.difference), "95%区間 " ~ signed_pt(i.main.low) ~ "〜" ~ signed_pt(i.main.high)) }}
+      {{ stat("条件(2)", ok[i.condition], "区間の下限が " ~ signed_pt(i.margin) ~ " を上回る") }}
+      {{ stat("欠測（提案 / 自由記述）", i.by_method.role.missing ~ " / " ~ i.by_method.free_text.missing ~ "件", "割り付けと回収の漏れ．分母から除く") }}
+    </div>
+  </div>
+  <h3>知りたい情報の種類ごと</h3>
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">種類</th>{% for m in ("role", "free_text") %}<th scope="col" class="num">{{ method_names[m] }}：件数 / 分母</th><th scope="col" class="num">割合（95%区間）</th>{% endfor %}</tr></thead>
+  <tbody>{% for kind in ("insufficient", "unwritten") %}<tr><td>{{ need_kind(kind) }}</td>{% for m in ("role", "free_text") %}{% set s = i.by_method[m].by_kind[kind] %}<td class="num">{{ s.k }} / {{ s.n }}</td><td class="num">{{ pct(s.share) }}（{{ pct(s.low) }}〜{{ pct(s.high) }}）</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="r-grid-2">
+    <div><h3>必要な情報が得られなかった理由</h3>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">理由</th><th scope="col" class="num">提案の方式</th><th scope="col" class="num">自由記述</th></tr></thead>
+      <tbody>{% for key, label in failure_labels.items() %}<tr><td>{{ label }}</td><td class="num">{{ i.by_method.role.failures[key] }}</td><td class="num">{{ i.by_method.free_text.failures[key] }}</td></tr>{% endfor %}
+      {% for key, label in missing_labels.items() %}<tr><td>{{ label }}</td><td class="num">{{ i.by_method.role.missing_reasons[key] }}</td><td class="num">{{ i.by_method.free_text.missing_reasons[key] }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    <div><h3>提案の方式の質問の起点</h3>
+      <div class="table-wrap"><table>
+      <thead><tr><th scope="col">起点</th><th scope="col" class="num">知りたい情報</th><th scope="col" class="num">必要な情報が得られた</th></tr></thead>
+      <tbody>{% for key, label in start_labels.items() %}<tr><td>{{ label }}</td><td class="num">{{ i.starts[key].n }}</td><td class="num">{{ i.starts[key].k }}</td></tr>{% endfor %}
+      <tr><td>質問が作成されなかった</td><td class="num">{{ i.starts.no_question.n }}</td><td class="num">—</td></tr></tbody>
+      </table></div>
+    </div>
+  </div>
+  <details class="r-fold"><summary>{{ icon("chevron-down", "disclosure") }}感度分析</summary>
+    <div class="table-wrap"><table>
+    <thead><tr><th scope="col">扱い</th><th scope="col" class="num">提案</th><th scope="col" class="num">自由記述</th><th scope="col" class="num">差と95%区間</th></tr></thead>
+    <tbody>{% for key, label in sensitivity_labels.items() %}{% set s = i.sensitivity[key] %}<tr><td>{{ label }}</td><td class="num">{{ pct(s.role) }}</td><td class="num">{{ pct(s.free_text) }}</td><td class="num">{{ signed_pt(s.difference) }}（{{ signed_pt(s.low) }}〜{{ signed_pt(s.high) }}）</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  {% endif %}
+</section>
+
+<section class="r-section r-panel" aria-labelledby="burden-title">
+  <h2 id="burden-title">条件(3)　知りたい情報1件あたりの回答時間</h2>
+  {% if not closed.answer %}{{ locked("使用経験者") }}{% else %}
+  {% set b = analysis.burden %}
+  <div class="r-stats">
+    {{ stat("提案の方式", num(b.role, 1) ~ "秒", (b.by_method.role.tasks if b.by_method.role else 0) ~ "課題") }}
+    {{ stat("自由記述", num(b.free_text, 1) ~ "秒", (b.by_method.free_text.tasks if b.by_method.free_text else 0) ~ "課題") }}
+    {{ stat("差（提案 − 自由記述）", num(b.difference, 1) ~ "秒", "95%区間 " ~ num(b.low, 1) ~ "〜" ~ num(b.high, 1) ~ "秒") }}
+    {{ stat("条件(3)", ok[b.condition], "区間の上限が " ~ b.margin|int ~ "秒を下回る") }}
+  </div>
+  {% if b.sensitivity %}<p class="r-help">感度分析（提案の方式の欠測を観測した最大の回答時間 {{ num(b.sensitivity.role_imputed_with, 0) }}秒で補う）：差 {{ num(b.sensitivity.difference, 1) }}秒，95%区間 {{ num(b.sensitivity.low, 1) }}〜{{ num(b.sensitivity.high, 1) }}秒．</p>{% endif %}
+  {% endif %}
+</section>
+
+<section class="r-section r-panel" aria-labelledby="decision-title">
+  <h2 id="decision-title">方式全体の判断</h2>
+  {% if not (closed.buyer and closed.answer) %}{{ locked("購入検討者と使用経験者") }}{% else %}
+  {% set d = analysis.decision %}
+  <div class="r-stats">
+    {{ stat("条件(1)　作成時間", ok[d.conditions.time]) }}{{ stat("条件(2)　必要な情報", ok[d.conditions.information]) }}{{ stat("条件(3)　回答時間", ok[d.conditions.burden]) }}
+    {{ stat("判断", d.label, "三つの条件をすべて満たした場合だけ改善を確認とする") }}
+  </div>
+  <p class="row"><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-decision.csv">{{ icon("download") }}analysis-decision.csv</a></p>
+  {% endif %}
+</section>
+
+<section class="r-section" aria-labelledby="aux-title">
+  <h2 id="aux-title">補助指標</h2>
+  {% if not closed.answer %}{{ locked("使用経験者") }}{% else %}
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">指標</th><th scope="col" class="num">提案の方式</th><th scope="col" class="num">自由記述</th></tr></thead>
+  <tbody>
+  {% if analysis.adequacy %}{% set a = analysis.adequacy %}
+  <tr><td>必要な情報と条件を表す質問が一つ以上確定した知りたい情報の割合</td>{% for m in ("role", "free_text") %}<td class="num">{{ pct(a[m].share) }}（{{ a[m].k }} / {{ a[m].n }}）</td>{% endfor %}</tr>
+  <tr><td>うち，回答してもらった最初の質問が表していた / 後から確定した質問だけが表していた</td>{% for m in ("role", "free_text") %}<td class="num">{{ a[m].first }} / {{ a[m].later_only }}</td>{% endfor %}</tr>
+  {% endif %}
+  {% set sv = analysis.survey %}
+  <tr><td>購入検討者が「得られた」を選んだ割合（判断を回収できた知りたい情報）</td>{% for m in ("role", "free_text") %}<td class="num">{{ pct(sv[m].share) }}（{{ sv[m].k }} / {{ sv[m].n }}）</td>{% endfor %}</tr>
+  <tr><td>回答を示せる / 示した / 回収した件数</td>{% for m in ("role", "free_text") %}<td class="num">{{ sv[m].eligible }} / {{ sv[m].shown }} / {{ sv[m].judged }}</td>{% endfor %}</tr>
+  {% for order, label in order_labels.items() %}
+  <tr><td>必要な情報が得られた割合と質問ごとの回答時間（使用経験者が{{ label }}）</td>{% for m in ("role", "free_text") %}{% set o = analysis.order[m][order] %}<td class="num">{{ pct(o.share) }}（{{ o.k }} / {{ o.n }}），{{ num(o.seconds_mean, 0) }}秒</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+  </table></div>
+  <p class="r-help">購入検討者の判断と筆者の採点の一致率（「一部だけ得られた」と「得られなかった」をまとめる）：{{ pct(sv.agreement.share) }}（{{ sv.agreement.agree }} / {{ sv.agreement.n }}件，κ = {{ num(sv.agreement.kappa, 2) }}）．</p>
+  <p class="row"><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-auxiliary.csv">{{ icon("download") }}analysis-auxiliary.csv</a><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-info-types.csv">{{ icon("download") }}analysis-info-types.csv</a><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-info-reasons.csv">{{ icon("download") }}analysis-info-reasons.csv</a><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-info-starts.csv">{{ icon("download") }}analysis-info-starts.csv</a></p>
+  {% endif %}
+</section>
+
+{% elif within %}
+{# ---- 以前の計画（採点による結びつけ，2名の採点）．記録を読めるように残す ---- #}
 <section class="r-section" aria-labelledby="how-title">
   <h2 id="how-title">分析の手順</h2>
   <div class="table-wrap"><table class="r-plan">

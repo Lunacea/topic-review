@@ -37,7 +37,8 @@
 以前の第二の群（g2）の記録は読み込めるが，採点表にも集計にも含めない（D76）．指定情報の寄与
 （以前のH2）は，参加者なしに生成し直す補助分析で扱う．
 
-検定とモデルは書き出した表を統計の道具に読み込んで行う．ここでは分母と分類を固定する．
+ここでは分母と分類を固定する．検定と区間，三つの条件による判断は study2（S10.8）で行い，表（analysis-*）に書き出す．
+制限時間で終えた課題は未完了であり，作成時間の集計（summary，paired）に含めない．
 """
 
 from __future__ import annotations
@@ -90,7 +91,8 @@ def within_sessions(conn: sqlite3.Connection, experiment_id: str) -> list[sqlite
 
 
 def _confirmed(conn: sqlite3.Connection, session_id: str, phase: int) -> bool:
-    return bool(trial._event_time(conn, session_id, "task_confirmed", phase))
+    """相を終えたか（終了のボタン，制限時間，記録がなくても制限時間を過ぎた相．trial.effective_end）."""
+    return bool(trial.effective_end(conn, session_id, phase))
 
 
 def _phase_base(conn: sqlite3.Connection, session: sqlite3.Row, phase: int) -> dict[str, Any]:
@@ -340,7 +342,7 @@ def mapping_units(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str
             continue
         unit = {
             **{k: u[k] for k in (*_BASE, "scenario_id")},
-            "end": trial.task_end(conn, u["session_id"], u["phase"]),
+            "end": trial.effective_end(conn, u["session_id"], u["phase"]),
             "question_id": u["final_qid"],
             "question": u["final_text"],
             "request_id": u["final_request_id"],
@@ -966,7 +968,7 @@ FRAME_STATUS_JA = {
     "question_unscored": "未確定：質問の採点待ち（以前の計画）",
     "unmapped": "未確定：質問と知りたい情報の対応づけ待ち",
     "answer_unscored": "未確定：回答の採点待ち",
-    "incomplete": "対象外：購入検討者がその相を確定していない",
+    "incomplete": "対象外：課題が未開始か実施中（制限時間に達していない）",
     "not_started": "対象外：招待が使われていない",
 }
 FRAME_SUCCESS = {"success": 1, "partial": 0, "answer_none": 0, "unable": 0, "declined": 0, "no_question": 0}
@@ -1167,8 +1169,31 @@ def frame_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
 # --- H4：相ごとの時間と内訳 ---------------------------------------------------
 
 
+TASK_STATUS_JA = {
+    "completed": "完了（終了のボタン）",
+    "time_limit": "未完了：制限時間に達した",
+    "in_progress": "実施中：商品ページを表示し，制限時間に達していない（分析から除き，件数を示す）",
+    "not_started": "未開始：商品ページを表示していない",
+}
+"""課題（相）の状態（修士論文8.4．S10.8）．制限時間で終えた課題は未完了であり，作成時間の主な分析に含めない．
+終わり方の記録がなくても制限時間を過ぎた課題（参加者が画面を閉じた場合など）は time_limit とする（trial.effective_end）."""
+
+
+def task_status(end: str, shown: bool) -> str:
+    """課題の状態（TASK_STATUS_JA のキー）．end は trial.effective_end の値."""
+    if end == "finished":
+        return "completed"
+    if end == "time_limit":
+        return "time_limit"
+    return "in_progress" if shown else "not_started"
+
+
 def phase_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
-    """購入検討者・相ごとの課題時間と内訳．未確定の相も行に残し，task_sec を空にする."""
+    """購入検討者・相ごとの課題時間と内訳．未確定の相も行に残し，task_sec を空にする.
+
+    completed は終了のボタンで終えた課題だけを1にする．制限時間で終えた課題（end = time_limit）は未完了であり，
+    task_sec は制限時間になる（作成時間の主な分析には含めず，打ち切りの感度分析で使う）.
+    """
     units: dict[tuple[str, int], list[dict[str, Any]]] = {}
     for u in question_units(conn, experiment_id):
         units.setdefault((u["session_id"], u["phase"]), []).append(u)
@@ -1177,7 +1202,8 @@ def phase_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
         for phase in (1, 2):
             base = _phase_base(conn, s, phase)
             shown = trial._event_time(conn, s["id"], "task_shown", phase)
-            confirmed = trial._event_time(conn, s["id"], "task_confirmed", phase)
+            # 終わりの時刻．記録がなくても制限時間を過ぎた相は制限時間の終わり（trial.effective_end_time）
+            confirmed = trial.effective_end_time(conn, s["id"], phase)
             brief = trial._event_time(conn, s["id"], "brief_shown", phase)
             task_sec = trial._seconds(shown, confirmed)
             hidden = trial._hidden_seconds(conn, s["id"], phase)
@@ -1190,12 +1216,18 @@ def phase_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
             ]
             mine = units.get((s["id"], phase), [])
             ratings = trial.rating_values(conn, s["id"], phase)
+            end = trial.effective_end(conn, s["id"], phase)
             out.append(
                 {
                     **{k: v for k, v in base.items() if k != "scenario_id"},
+                    # confirmed は課題を終えたか（終了のボタンでも制限時間でも．記録がなくても制限時間を過ぎた相を含む）．
+                    # 完了は completed（終了のボタン）だけ
                     "confirmed": int(bool(confirmed)),
                     # finished＝終了のボタン，time_limit＝制限時間で打ち切った（未完了．task_sec は制限時間）
-                    "end": trial.task_end(conn, s["id"], phase),
+                    "end": end,
+                    "started": int(bool(shown or confirmed)),
+                    "completed": int(end == "finished"),
+                    "task_status": task_status(end, bool(shown)),
                     "task_sec": task_sec,
                     "hidden_sec": hidden,
                     "active_sec": round(task_sec - (hidden or 0.0), 1) if task_sec is not None else None,
@@ -1238,11 +1270,14 @@ def summary(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any]:
             "missing_as_fail": _share([r["success_missing_as_fail"] for r in counted]),
             "partial_ok": _share([r["success_partial_ok"] for r in counted]),
         }
-        times = [r["task_sec"] for r in phases if r["condition"] == condition and r["task_sec"] is not None]
+        # 作成時間は完了した課題（終了のボタン）だけ．制限時間で終えた課題は未完了として数える
+        times = [r["task_sec"] for r in phases
+                 if r["condition"] == condition and r["completed"] and r["task_sec"] is not None]
         out["h4"][condition] = {
             "n": len(times),
             "median_sec": statistics.median(times) if times else None,
-            "unconfirmed_phases": sum(1 for r in phases if r["condition"] == condition and not r["confirmed"]),
+            "unconfirmed_phases": sum(1 for r in phases if r["condition"] == condition and not r["completed"]),
+            "time_limit_phases": sum(1 for r in phases if r["condition"] == condition and r["end"] == "time_limit"),
         }
     out["agreement"] = {unit: agreement(conn, experiment_id, unit) for unit in UNITS}
     if uses_mapping(conn, experiment_id):
@@ -1306,7 +1341,7 @@ def paired(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any]:
     """
     times: dict[str, dict[str, float]] = {}
     for r in phase_rows(conn, experiment_id):
-        if r["task_sec"]:
+        if r["task_sec"] and r["completed"]:  # 制限時間で終えた課題（未完了）は含めない
             times.setdefault(r["session_id"], {})[r["condition"]] = r["task_sec"]
     h4 = []
     for session_id, by in times.items():
@@ -1401,7 +1436,7 @@ TABLES = {
     ),
     "phases": (
         phase_rows,
-        [*_BASE, "confirmed", "task_sec", "hidden_sec", "active_sec", "brief_sec", "wait_sec", "generations",
+        [*_BASE, "confirmed", "end", "started", "completed", "task_status", "task_sec", "hidden_sec", "active_sec", "brief_sec", "wait_sec", "generations",
          "records", "questions", "failed", "unconfirmed", "confirmed_choice", "own_text",
          *(f"rating_{k}" for k in trial.RATING_QUESTIONS)],
     ),
@@ -1409,10 +1444,22 @@ TABLES = {
 """書き出す表の名前，行を作る関数，列．画面（/research/experiments/<exp>/<名前>.csv）と CLI で共通に使う."""
 
 
+def table_names() -> list[str]:
+    """書き出せる表の名前．採点表と記録の表（TABLES）と，分析の表（study2.TABLES）."""
+    from . import study2
+
+    return [*TABLES, *study2.TABLES]
+
+
 def table(conn: sqlite3.Connection, experiment_id: str, name: str) -> tuple[list[str], list[dict[str, Any]]]:
-    if name not in TABLES:
-        raise TrialError(f"表の名前は {', '.join(TABLES)} のいずれか")
+    from . import study2
+
+    if name not in TABLES and name not in study2.TABLES:
+        raise TrialError(f"表の名前は {', '.join(table_names())} のいずれか")
     if trial.plan(conn, experiment_id)["ui"]["design"] != "within":
         raise TrialError("参加者内比較（design = within）の計画ではない")
+    if name in study2.TABLES:
+        rows_of, columns = study2.TABLES[name]
+        return columns, rows_of(study2.analyze(conn, experiment_id))
     rows_of, columns = TABLES[name]
     return columns, rows_of(conn, experiment_id)
