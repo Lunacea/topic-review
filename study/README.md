@@ -70,6 +70,17 @@ study score table --experiment <exp> --name adequacy-sheet --out q.csv   # adequ
 study score adequacy --experiment <exp> q-filled.csv
 study score table --experiment <exp> --name adequacy --out adequacy.csv  # 回答枠ごとの最初の質問と後から確定した質問の判定
 
+# 補助分析（D76，D93．修士論文8.5）．提案の方式で最初の生成の起点が記述箇所だった課題の最初の記述箇所を，記述箇所の情報を
+# 入力する・入力しない入力で，設定した生成の接続を使って3回ずつ再度生成する（記録済みの分は飛ばす．接続に失敗したら止まる）
+study score regenerate --experiment <exp>
+study score table --experiment <exp> --name regeneration-sheet --out g.csv  # 条件を伏せて無作為に並べた表．asks に yes／no
+study score regeneration --experiment <exp> g-filled.csv                   # 1回だけ判定する
+study score auxiliary --experiment <exp>                                   # 条件ごとの割合と，記述箇所ごとの差の平均と区間
+study score table --experiment <exp> --name regeneration-runs --out runs.csv   # 生成ごとの条件・入力のハッシュ・モデル・判定
+
+# 分析（三つの条件による判断と補助指標．表は analysis-time，analysis-info，analysis-burden，analysis-decision など）
+study score analysis --experiment <exp>
+
 # 購入検討者への回答の提示（F1）．使用経験者の受付を締め切った後に開く．購入検討者は /f で実験のときの招待コードを入力し，
 # 回答が得られた知りたい情報ごとに「得られた」「一部だけ得られた」「得られなかった」を選ぶ
 study survey open --experiment <exp>
@@ -81,11 +92,11 @@ study survey close --experiment <exp>
 study score table --experiment <exp> --name frames --out frames.csv
 study score summary --experiment <exp>
 
-# 人数の試算（仮定はすべて予備調査前の仮の値．--n は各群の人数）
-study power --within --n 12 20 32 --p-spec 0.55 --p-blind 0.35 --insufficient 2 --frames 4
+# 規模の試算（G2．仮定はすべて予備実験の前の仮の値．--n は購入検討者の数．既定は12，16，20，24名）
+study power --n 12 16 20 24 --p-role 0.55 --p-free 0.55 --time-ratio 0.75 --answer-diff 0
 ```
 
-　研究者の画面（`/research/experiments/<exp>`）からも，招待の作成と，同じ表のCSV（`mapping-sheet-1.csv`，`mapping-sheet-2.csv`，`mapping-final.csv`，`mapping.csv`，`rubric.csv`，`answer-sheet-1.csv`，`answer-sheet-2.csv`，`answer-final.csv`，`answer-scores.csv`，`adequacy-sheet.csv`，`adequacy.csv`，`feedback.csv`，`frames.csv`，`phases.csv`）の書き出しと，判定表・採点表・必須情報の取り込み，必須情報の固定，アンケートの開閉ができます．以前の計画の回答は2名の採点（`answer-sheet.csv`，`study score import --unit answer`）で読みます．課題の知りたい情報は商品属性（`topic`）を持ち，参加者内比較の計画を作るときに，一つの商品の知りたい情報の商品属性が重ならないことを確かめます．以前の計画（設定 `frame_link` を持たない計画）は，2名の採点（`question-sheet`）で一致とされた質問を結びつける以前の規則で読みます．検定は書き出した表で行います．
+　研究者の画面（`/research/experiments/<exp>`）からも，招待の作成と，同じ表のCSV（`mapping-sheet-1.csv`，`mapping-sheet-2.csv`，`mapping-final.csv`，`mapping.csv`，`rubric.csv`，`answer-sheet-1.csv`，`answer-sheet-2.csv`，`answer-final.csv`，`answer-scores.csv`，`adequacy-sheet.csv`，`adequacy.csv`，`feedback.csv`，`frames.csv`，`phases.csv`）の書き出しと，判定表・採点表・必須情報の取り込み，必須情報の固定，アンケートの開閉ができます．補助分析の判定表（`regeneration-sheet.csv`）の書き出しと取り込み，結果は分析の画面（`/research/experiments/<exp>/analysis`）の「補助分析」で扱います．以前の計画の回答は2名の採点（`answer-sheet.csv`，`study score import --unit answer`）で読みます．課題の知りたい情報は商品属性（`topic`）を持ち，参加者内比較の計画を作るときに，一つの商品の知りたい情報の商品属性が重ならないことを確かめます．以前の計画（設定 `frame_link` を持たない計画）は，2名の採点（`question-sheet`）で一致とされた質問を結びつける以前の規則で読みます．検定は書き出した表で行います．
 
 ### 研究1：A1（直接依頼した回答と言及の集計）
 
@@ -308,11 +319,11 @@ study answer invites --experiment <exp> --slot 0 --count 3
 
 　使用経験者は，最初に使用条件に回答し，その商品を前半に見た購入検討者の質問に一件ずつ回答します．方式名は表示しません．質問の割り付けは，最初に質問を受け取る時点で一度だけ決定します（`answer_assignment`）．一つの質問に回答する人数は一人にそろえ，方式ごとに順に配置し，一人あたりの上限は計画の設定（`answer_max`．既定8，両商品の合計）とします．同じトピックの質問を別の方式から同じ人に割り付けません．終了したセッションの未回答の質問は，ほかの人に割り付け直します．本実験では，知りたい人の数と，条件一致のメッセージは表示しません．質問と回答は，集計の画面のURLの末尾を `requests.csv`，`answers.csv` にするとエクスポートできます．採点（質問が事前に設定した質問内容に一致するか，回答が事前に設定した質問内容を満たすか）は，予備調査ではエクスポートした表で行います．
 
-　本実験の規模と検出力は，割り付けの構造を再現したシミュレーションで試算します（データベースは使用しません）．仮定は [研究2の手法](../docs/supplements/study2-procedure.md#method) ではなく，[研究2の分析計画](../docs/supplements/study2-analysis.md#analysis)の仮定を使用し，予備調査の結果で更新します．
+　本実験の規模は，割り付けと反復の構造を再現したシミュレーションで試算します（データベースは使用しません．G2，D84，D86，D87）．購入検討者 n 名が方式と商品の順序の4通りに割り当てられ，課題ごとに知りたい情報を2件（一人4件）持ち，使用経験者（既定は一人約6問になる人数．12名なら8名）が両商品の質問に回答します．同じ知りたい情報の二つの方式の質問は同じ使用経験者に回しません．作成時間の検定（購入検討者ごとの対数時間の差を商品と順序で回帰し，切片を両側5%で検定．未完了の課題を除く分析と制限時間で打ち切る分析）と，二つの差の区間（購入検討者と使用経験者の二元のクラスタ・ブートストラップ．各反復では回数を `--boot` 回に減らす）は `study2.py` と同じ式で求め，許容幅（−10ポイント，30秒）と比べて，三つの条件がそれぞれ・すべてそろう確率と区間の半幅の期待値を示します．仮定（作成時間，必要な情報が得られる確率と変量効果，回答時間の分布）はすべて予備実験の前の仮の値で，`study power --help` に既定値を示します．以前の参加者間の設計の試算（`power.Scenario`，`power.simulate`）は `study/scripts/` の再現のために関数だけを残しています．
 
 ```shell
-study power                                    # 既定の仮定と三つの代替の仮定，Holm 法と固定順序
-study power --n 12 20 --delta 0.15 --paired --insufficient 3 --unwritten 3 --procedure sequence
+study power                                    # 既定の仮定で12，16，20，24名（500回）
+study power --n 12 --reps 1000 --p-role 0.50 --answer-diff 20
 ```
 
 ## 研究1の試作（条件別の旧評価案）

@@ -1,36 +1,17 @@
-"""研究2の本実験の必要人数を，割り付けの構造を再現したシミュレーションで見積もる.
+"""研究2の本実験の規模を，割り付けと反復の構造を再現したシミュレーションで見積もる.
 
-本実験の構造は次のとおりである．
+現在の設計（D76，D84，D86，D87．`WithinScenario`，`simulate_within`）
+  購入検討者 n 名が，提案の方式（role）と自由記述（free_text）を2商品で一つずつ使う（方式と商品の順序の4通りを
+  購入検討者の番号で順に回す）．課題ごとに知りたい情報は2件（書かれているが足りない1件，書かれていない1件）で，
+  一人4件．知りたい情報1件につき1問に回答を求める．使用経験者 m 名は両商品の質問に答え（一人約6問），同じ知りたい
+  情報の二つの方式の質問は同じ使用経験者に回さない．三つの条件（作成時間の短縮，必要な情報が得られた割合の差の下限
+  が −10ポイントを上回る，知りたい情報1件あたりの回答時間の差の上限が30秒を下回る）がそれぞれ，またすべてそろう
+  確率と，二つの差の95%区間の半幅の期待値を求める．分析は study2.py と同じ式で行う（詳しくは `simulate_within`）．
 
-- 購入検討者は三つの方式のどれか一つで記録する（参加者間）．一人の前半の課題に，
-  書かれているが足りない要求と書かれていない要求（答えの出ない指定要求）がある
-- 指定要求ごとに，依頼が作られ，割り付けた使用経験者一人が答える．依頼が作られなかった
-  場合と，回答が要求を満たさなかった場合は未充足とする（分母は指定要求）
-- 使用経験者は一人あたり ANSWER_MAX 件まで答える．回答者による違いを変量効果で入れる
+以前の設計（参加者間の三つの方式．`Scenario`，`simulate`，`grid`）
+  記録として残す試算（study/scripts/ の再現）であり，`study power` では使わない．仮説2を含む．
 
-充足の確率は，方式と要求の種類ごとの基準の確率に，購入検討者，指定要求，回答者の
-変量効果を足したロジットで決める．基準の確率は，変量効果が0の（典型的な）購入検討者・
-要求・回答者での値である．全体の充足の割合は変量効果の分だけ0.5に寄るので，結果には
-シミュレーションで得た全体の割合（rate_*）も示す．非劣性の許容幅は全体の割合の差に
-対して判定する．時間は課題時間の対数を正規分布で生成する．
-
-検定は，計画の混合モデルの代わりに，購入検討者ごとの充足の割合を単位とする Welch の
-t 検定で近似する．購入検討者の中の相関を集約で扱うので，混合モデルより検出力は低めに
-出る（保守的な見積もり）．多重性の扱いは二つを比べる．
-
-- `holm`      三つの片側 p 値（仮説2の優越，仮説3の非劣性，仮説4の時間）を Holm 法で調整し，
-              片側2.5%で判定する
-- `sequence`  主な主張（仮説3と仮説4がともに成り立つ）を先に検定し，成り立ったときだけ
-              仮説2を検定する（固定順序）．主な主張は両方の成立を求めるので（交差-合併検定），
-              仮説3と仮説4はそれぞれ片側2.5%で判定する．この手順でも，誤って一つ以上を
-              主張する確率は2.5%以下に保たれる
-
-`paired` の仮定では，提案と自由記述を同じ購入検討者が二つの商品で使う（参加者内，順序を
-入れ替える）．購入検討者の違いが差から消える代わりに，順序と持ち越しの影響が入る．
-持ち越しはこのシミュレーションでは表さない．汎用の反応は別の購入検討者のままとする．
-
-既定の値は，予備調査の前に置いた仮定である．予備調査の結果で確率と分散を置き換え，
-見積もりを更新する．
+既定の値は，予備実験の前に置いた仮の値である．予備実験の結果で確率と分散を置き換え，見積もりを更新する．
 """
 
 from __future__ import annotations
@@ -40,6 +21,8 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 import numpy as np
+
+from . import stats
 
 ALPHA = 0.025
 
@@ -291,125 +274,305 @@ def grid(
     ]
 
 
-def with_overrides(sc: Scenario, **values: Any) -> Scenario:
+def with_overrides(sc: Any, **values: Any) -> Any:
+    """仮定（Scenario か WithinScenario）の一部を置き換える．None の値は置き換えない."""
     return replace(sc, **{k: v for k, v in values.items() if v is not None})
 
 
-# --- 二群の参加者内比較（現在の設計．D42・D46・D49・D50） -----------------------------
+# --- 現在の設計：一つの群の参加者内比較（D76，D84，D86，D87） ---------------------------------
 
 
 @dataclass(frozen=True)
 class WithinScenario:
-    """二群の参加者内比較の仮定．値はすべて予備調査前の仮の値であり，予備調査の結果で置き換える（Q18）.
+    """現在の設計の仮定．値はすべて予備実験の前に置いた仮の値であり，予備実験の結果で置き換える.
 
-    第二の群（H2）は，購入検討者が指定情報を渡す条件と渡さない条件を別々の商品で使う．主要指標は
-    「不足」の質問内容ごとの最初の候補の一致である．第一の群（H3，H4）は提案と自由記述を別々の
-    商品で使う．条件の順と商品の順の四通りを均衡化する．持ち越しは表さない．
+    作成時間：自由記述の課題の作成時間の幾何平均 free_time_sec，提案の方式の比 time_ratio（対数の平均の差は
+    log(time_ratio)），対数の購入検討者による標準偏差 sd_time_buyer と残差の標準偏差 sd_time_resid．制限時間
+    time_limit_sec を超えた課題は未完了とする（主な分析では除き，打ち切りの分析では制限時間に置き換える）．
+    必要な情報が得られる確率：典型的な購入検討者・使用経験者・知りたい情報での方式ごとの確率 p_role，p_free と，
+    ロジットの尺度の購入検討者・使用経験者・知りたい情報の変量効果の標準偏差 sd_buyer，sd_owner，sd_item．
+    質問が作成されない場合と回答できない場合も失敗に含める．
+    回答時間：自由記述の質問1問の回答時間の平均 answer_mean_sec，提案の方式との差 answer_diff_sec（秒），
+    対数の残差の標準偏差 answer_sd_log と使用経験者による標準偏差 sd_owner_time（対数正規分布．平均が上の値になる
+    よう対数の平均を定める）．
     """
 
-    name: str = "二群・仮の基準"
-    insufficient: int = 2
-    """一つの商品の課題にある「不足」の質問内容の数（H2の分母．デモでは商品により1〜2）."""
-    p_spec: float = 0.55
-    """第二の群：指定情報を渡すときの最初の候補の一致（典型的な購入検討者・質問内容）．仮の値."""
-    p_blind: float = 0.35
-    """第二の群：指定情報を渡さないときの最初の候補の一致．仮の値."""
-    sd_buyer: float = 0.8
-    sd_need: float = 0.5
-    period: float = 0.0
-    """後半の相のロジットへの加算（順序の影響）．四通りの均衡化で差からは打ち消される."""
+    name: str = "仮の基準"
+    items_per_task: int = 2
+    """一つの課題の知りたい情報の数（書かれているが足りない1件，書かれていない1件．D84(4)）."""
+    owners: int | None = None
+    """使用経験者の数．None なら ceil(質問の総数 / questions_per_owner)（購入検討者12名で8名）."""
+    questions_per_owner: int = 6
+    free_time_sec: float = 300.0
     time_ratio: float = 0.75
-    """第一の群：提案の課題時間の自由記述に対する比（生成待ちを含む）．仮の値."""
-    sd_log_time: float = 0.35
-    sd_log_time_buyer: float = 0.25
-    frames: int = 4
-    """第一の群：一つの相で回答を求める枠の数（Q17）."""
+    sd_time_buyer: float = 0.25
+    sd_time_resid: float = 0.25
+    time_limit_sec: float = 480.0
+    """制限時間（8分．計画の既定）."""
     p_role: float = 0.55
     p_free: float = 0.55
+    sd_buyer: float = 0.8
     sd_owner: float = 0.5
-    answers_per_owner: int = 12
+    sd_item: float = 0.5
+    answer_mean_sec: float = 120.0
+    answer_diff_sec: float = 0.0
+    answer_sd_log: float = 0.6
+    sd_owner_time: float = 0.3
 
 
 WITHIN_ALPHA = 0.05
-"""H2とH4は両側5%を一つの検定群として Holm 法で調整する（D49）."""
+"""作成時間の検定は両側5%（D76）."""
+MARGIN_INFO = -0.10
+MARGIN_BURDEN = 30.0
+"""許容幅（D87．study2.MARGIN_INFO，study2.MARGIN_BURDEN と同じ値）."""
+WITHIN_NS = (12, 16, 20, 24)
+"""既定で示す購入検討者の数（12名と，4名ずつの追加．D84(4)，G2）."""
+WITHIN_NOTE = (
+    "仮定は予備実験の前に置いた仮の値．区間は本分析と同じ二元のクラスタ・ブートストラップ（反復の回数だけを減らす）．"
+    "人数は負担と募集できる範囲から置いたものであり，この試算で増やさない（D86(2)）"
+)
 
 
-def _two_sided(d: np.ndarray) -> np.ndarray:
-    upper = paired_upper(d)
-    return np.minimum(1.0, 2 * np.minimum(upper, 1 - upper))
-
-
-def _within_pair(
-    rng: np.random.Generator, reps: int, n: int, k: int, p_x: float, p_y: float,
-    sc: WithinScenario, buyer: np.ndarray, owner: np.ndarray | None = None,
-) -> tuple[np.ndarray, np.ndarray]:
-    """（実験，購入検討者）ごとの，条件 x と y の一致（成功）の割合.
-
-    購入検討者の番号で四通り（x が前半か後半か × x が商品Aか商品Bか）を順に回す．商品ごとの
-    質問内容の効果と，後半の相の効果（sc.period）を入れる．
-    """
+def _orders(n: int) -> tuple[np.ndarray, np.ndarray]:
+    """購入検討者ごとの，提案の方式の商品（0か1）と，提案の方式が後半か．4通りを番号で順に回す."""
     cell = np.arange(n) % 4
-    x_first = (cell < 2)[None, :, None]
-    x_on_a = (cell % 2 == 0)[None, :, None]
-    need_a = rng.normal(0, sc.sd_need, (reps, 1, k))
-    need_b = rng.normal(0, sc.sd_need, (reps, 1, k))
+    return (cell % 2).astype(int), (cell >= 2)
 
-    def draw(p: float, on_a: np.ndarray, later: np.ndarray) -> np.ndarray:
-        eta = _logit(p) + np.where(on_a, need_a, need_b) + buyer + sc.period * later
-        if owner is not None:
-            who = rng.integers(0, owner.shape[1], (reps, n, k))
-            eta = eta + np.take_along_axis(owner[:, None, :].repeat(n, axis=1), who, axis=2)
-        return (rng.random((reps, n, k)) < 1 / (1 + np.exp(-eta))).mean(axis=2)
 
-    x = draw(p_x, x_on_a, (~x_first).astype(float))
-    y = draw(p_y, ~x_on_a, x_first.astype(float))
-    return x, y
+def _assign_owners(rng: np.random.Generator, reps: int, n: int, owners: int, role_product: np.ndarray,
+                   items: int) -> np.ndarray:
+    """（実験，購入検討者，方式，知りたい情報）ごとの回答する使用経験者の番号.
+
+    知りたい情報（商品 × 番号）ごとに使用経験者を無作為に二つに分け，一方に提案の方式の質問，もう一方に自由記述の
+    質問を回す（同じ知りたい情報の二つの方式の質問を同じ人に回さない）．各質問は，回せる人のうち担当の少ない人に回す
+    （同じなら無作為）．質問の順も無作為にする．
+    """
+    out = np.zeros((reps, n, 2, items), dtype=int)
+    questions = [(i, m, k) for i in range(n) for m in range(2) for k in range(items)]
+    product = np.where(np.arange(2)[None, :] == 0, role_product[:, None], 1 - role_product[:, None])  # (n, 方式)
+    for r in range(reps):
+        halves = {}
+        for prod in range(2):
+            for k in range(items):
+                perm = rng.permutation(owners)
+                cut = owners // 2 if rng.random() < 0.5 else owners - owners // 2
+                halves[(prod, k)] = (perm[:cut], perm[cut:]) if owners > 1 else (perm, perm)
+        load = np.zeros(owners)
+        for q in rng.permutation(len(questions)):
+            i, m, k = questions[q]
+            allowed = halves[(int(product[i, m]), k)][m]
+            least = allowed[load[allowed] == load[allowed].min()]
+            o = int(least[rng.integers(len(least))])
+            out[r, i, m, k] = o
+            load[o] += 1
+    return out
+
+
+def simulate_dataset(sc: WithinScenario, n: int, reps: int, rng: np.random.Generator) -> dict[str, Any]:
+    """reps 回分の実験の記録を作る．方式の軸は 0 = 提案の方式，1 = 自由記述."""
+    k = sc.items_per_task
+    owners = sc.owners or max(2, math.ceil(2 * n * k / sc.questions_per_owner))
+    role_product, role_later = _orders(n)
+    # 作成時間
+    u = rng.normal(0, sc.sd_time_buyer, (reps, n, 1))
+    log_t = math.log(sc.free_time_sec) + u + rng.normal(0, sc.sd_time_resid, (reps, n, 2))
+    log_t[:, :, 0] += math.log(sc.time_ratio)
+    t = np.exp(log_t)
+    # 必要な情報が得られたか
+    owner = _assign_owners(rng, reps, n, owners, role_product, k)
+    product = np.stack([role_product, 1 - role_product], axis=1)  # (n, 方式)
+    item_effect = rng.normal(0, sc.sd_item, (reps, 2, k))
+    item = item_effect[:, product, :]  # (reps, n, 方式, k)
+    buyer = rng.normal(0, sc.sd_buyer, (reps, n, 1, 1))
+    owner_effect = rng.normal(0, sc.sd_owner, (reps, owners))
+    w = np.take_along_axis(owner_effect, owner.reshape(reps, -1), axis=1).reshape(owner.shape)
+    base = np.array([_logit(sc.p_role), _logit(sc.p_free)])[None, None, :, None]
+    eta = base + item + buyer + w
+    success = rng.random(eta.shape) < 1 / (1 + np.exp(-eta))
+    # 回答時間
+    means = np.array([sc.answer_mean_sec + sc.answer_diff_sec, sc.answer_mean_sec])
+    var_log = sc.answer_sd_log**2 + sc.sd_owner_time**2
+    owner_time = rng.normal(0, sc.sd_owner_time, (reps, owners))
+    wt = np.take_along_axis(owner_time, owner.reshape(reps, -1), axis=1).reshape(owner.shape)
+    log_s = np.log(means)[None, None, :, None] - var_log / 2 + wt + rng.normal(0, sc.answer_sd_log, owner.shape)
+    return {"n": n, "owners": owners, "items": k, "role_product": role_product, "role_later": role_later,
+            "time": t, "success": success, "seconds": np.exp(log_s), "owner": owner}
+
+
+def _time_condition(data: dict[str, Any], limit: float) -> dict[str, np.ndarray]:
+    """study2.method_effect と同じ回帰（d を提案の方式の商品と順の±1で回帰し，切片を両側5%で検定）を実験ごとに行う.
+
+    censored では未完了の課題の時間を制限時間に置き換える．説明変数が一次従属になる実験（除く購入検討者が偏った場合）は
+    stats.ols で個別に計算する（一定の列を除く）．
+    """
+    t = data["time"]
+    n = data["n"]
+    X = np.column_stack([np.ones(n), np.where(data["role_product"] == 1, 1.0, -1.0), np.where(data["role_later"], 1.0, -1.0)])
+    out = {}
+    for key, censor in (("main", False), ("censored", True)):
+        tt = np.minimum(t, limit) if censor else t
+        mask = np.ones(t.shape[:2]) if censor else (t <= limit).all(axis=2).astype(float)
+        d = np.log(tt[:, :, 0]) - np.log(tt[:, :, 1])
+        xtx = np.einsum("rn,ni,nj->rij", mask, X, X)
+        xty = np.einsum("rn,ni,rn->ri", mask, X, d)
+        rank = np.linalg.matrix_rank(xtx)
+        m = mask.sum(axis=1)
+        est = np.full(len(d), np.nan)
+        se = np.full(len(d), np.nan)
+        full = (rank == 3) & (m > 3)
+        if full.any():
+            inv = np.linalg.inv(xtx[full])
+            beta = np.einsum("rij,rj->ri", inv, xty[full])
+            resid = (d[full] - beta @ X.T) * mask[full]
+            s2 = (resid**2).sum(axis=1) / (m[full] - 3)
+            est[full], se[full] = beta[:, 0], np.sqrt(s2 * inv[:, 0, 0])
+        df = m - rank
+        for r in np.where(~full)[0]:
+            keep = mask[r] > 0
+            fit = stats.ols(d[r, keep], {"product": X[keep, 1], "order": X[keep, 2]})
+            if "intercept" in fit["coef"] and fit["se"].get("intercept") is not None:
+                est[r], se[r], df[r] = fit["coef"]["intercept"], fit["se"]["intercept"], fit["df"]
+        ok = np.isfinite(se) & (se > 0) & (df > 0)
+        tval = np.where(ok, est / np.where(ok, se, 1.0), 0.0)
+        upper = t_upper(tval, np.where(ok, df, 1.0))
+        p = np.where(ok, 2 * np.minimum(upper, 1 - upper), 1.0)
+        out[key] = ok & (p < WITHIN_ALPHA) & (est < 0)
+        out[f"{key}_estimate"] = est
+    out["condition"] = out["main"] & out["censored"]
+    return out
+
+
+BOOT_REPLICATES = 200
+"""シミュレーションの各実験で回すブートストラップの反復回数（本分析は stats.BOOTSTRAP_REPLICATES 回）.
+
+半幅の期待値と条件の確率を求めるには，各実験の区間の端がおおよそ求まればよい．反復を減らした分の区間の端の
+ばらつきは実験の間のばらつきに比べて小さい（試験で本分析の区間と比べて確認する）．
+"""
+
+
+def bootstrap_intervals(
+    data: dict[str, Any], rng: np.random.Generator, *, replicates: int = BOOT_REPLICATES, chunk: int = 50,
+) -> dict[str, np.ndarray]:
+    """二つの差（必要な情報が得られた割合，知りたい情報1件あたりの回答時間．提案 − 自由記述）と95%区間.
+
+    study2 と同じ二元のクラスタ・ブートストラップ（stats.two_way_bootstrap．購入検討者と使用経験者をそれぞれ
+    復元抽出し，パーセンタイル法で区間を求める）を，実験の軸をまとめて配列で計算する．
+    割合の差（study2._info_diff）：観測の重みは二つの抽出回数の積で，方式ごとに重みつきの割合を求める．
+    回答時間の差（study2._burden_estimate）：課題の中では使用経験者の抽出回数で質問を重みづけて課題の値（知りたい情報
+    1件あたり）を求め，購入検討者の抽出回数で課題を重みづけて方式ごとに平均する．重みが0になった課題は除く．
+    """
+    y = data["success"].astype(float)
+    sec = data["seconds"]
+    owner = data["owner"]
+    reps, n = y.shape[:2]
+    m = data["owners"]
+    out = {key: np.full(reps, np.nan) for key in ("info_low", "info_high", "burden_low", "burden_high")}
+    for lo in range(0, reps, chunk):
+        hi = min(reps, lo + chunk)
+        c = hi - lo
+        wa = rng.multinomial(n, np.full(n, 1.0 / n), size=(c, replicates)).astype(float)  # (c, B, n)
+        wb = rng.multinomial(m, np.full(m, 1.0 / m), size=(c, replicates)).astype(float)  # (c, B, m)
+        own = owner[lo:hi].reshape(c, 1, -1)
+        wb_obs = np.take_along_axis(wb, np.broadcast_to(own, (c, replicates, own.shape[2])), axis=2)
+        wb_obs = wb_obs.reshape(c, replicates, *owner.shape[1:])  # (c, B, n, 方式, k)
+        wa_obs = wa[:, :, :, None, None]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            w = wa_obs * wb_obs
+            share = (w * y[lo:hi, None]).sum(axis=(2, 4)) / w.sum(axis=(2, 4))  # (c, B, 方式)
+            info = share[..., 0] - share[..., 1]
+            per_task = (wb_obs * sec[lo:hi, None]).sum(axis=4) / wb_obs.sum(axis=4)  # (c, B, n, 方式)
+            ok = np.isfinite(per_task)
+            bw = np.where(ok, wa[:, :, :, None], 0.0)
+            mean = (np.where(ok, per_task, 0.0) * bw).sum(axis=2) / bw.sum(axis=2)  # (c, B, 方式)
+            burden = mean[..., 0] - mean[..., 1]
+        for key, values in (("info", info), ("burden", burden)):
+            out[f"{key}_low"][lo:hi] = np.nanquantile(values, 0.025, axis=1)
+            out[f"{key}_high"][lo:hi] = np.nanquantile(values, 0.975, axis=1)
+    p = y.mean(axis=(1, 3))
+    per_task = sec.mean(axis=3).mean(axis=1)
+    return {**out, "info": p[:, 0] - p[:, 1], "info_role": p[:, 0], "info_free": p[:, 1],
+            "burden": per_task[:, 0] - per_task[:, 1], "burden_role": per_task[:, 0], "burden_free": per_task[:, 1]}
 
 
 def simulate_within(
-    sc: WithinScenario, n1: int, n2: int, *, reps: int = 2000, seed: int = 7
+    sc: WithinScenario, n: int, *, reps: int = 500, seed: int = 7, boot: int = BOOT_REPLICATES,
 ) -> dict[str, Any]:
-    """二群の参加者内比較の検出力と区間の幅.
+    """現在の設計で，三つの条件がそれぞれ・すべてそろう確率と，二つの差の95%区間の半幅の期待値.
 
-    H2：第二の群の購入検討者ごとの一致の割合の差（指定あり−なし）．H4：第一の群の課題時間の対数の
-    差．どちらも両側の対応のある t 検定で近似し，Holm 法で調整する（混合モデルの結果との違いは確認していない）．
-    H3：第一の群の回答枠の成功の割合の差の95%区間の半幅（中央値．正規近似）．条件の割り付けは
-    購入検討者の番号で四通りを順に回すので，n が4の倍数でないと均衡しない．時間の差は購入検討者
-    ごとの対数の差だけで表し，商品・順の効果は入れない．
+    条件(1)：study2 と同じく，購入検討者ごとの d = log t(提案) − log t(自由記述) を提案の方式の商品と順（±1）で
+    最小二乗法で回帰し，切片が負で両側5%で有意であること．完了した課題だけの分析と，未完了の課題を制限時間で
+    打ち切った分析の両方で満たすこと．
+    条件(2)：必要な情報が得られた割合の差の95%区間の下限が −10ポイントを上回ること．
+    条件(3)：知りたい情報1件あたりの回答時間の差の95%区間の上限が30秒を下回ること．
+    区間は本分析と同じ二元のクラスタ・ブートストラップで求め，反復の回数だけを boot 回に減らす（bootstrap_intervals）．
+    持ち越しと順序の効果は表さない．未完了の課題の知りたい情報も，制限時間までに確定した質問で判定する本分析に合わせて
+    すべて数える（未完了と質問の確定の関係は表さない）．
     """
-    if n1 < 4 or n2 < 4:
-        raise ValueError("各群4人以上（四通りの順を一巡させる）")
+    if n < 4:
+        raise ValueError("購入検討者は4人以上（4通りの順序を一巡させる）")
     rng = np.random.default_rng(seed)
-    buyer2 = rng.normal(0, sc.sd_buyer, (reps, n2, 1))
-    spec, blind = _within_pair(rng, reps, n2, sc.insufficient, sc.p_spec, sc.p_blind, sc, buyer2)
-    p_h2 = _two_sided(spec - blind)
-
-    own = rng.normal(0, sc.sd_log_time_buyer, (reps, n1))
-    rest = math.sqrt(max(sc.sd_log_time**2 - sc.sd_log_time_buyer**2, 1e-6))
-    p_h4 = _two_sided(
-        (own + rng.normal(0, rest, (reps, n1))) - (own + rng.normal(math.log(sc.time_ratio), rest, (reps, n1)))
-    )
-    rejected = holm(np.stack([p_h2, p_h4], axis=1), alpha=WITHIN_ALPHA)
-
-    answers = 2 * n1 * sc.frames
-    owners = max(2, math.ceil(answers / 2 / sc.answers_per_owner))  # 商品ごとの使用経験者
-    owner = rng.normal(0, sc.sd_owner, (reps, owners))
-    buyer1 = rng.normal(0, sc.sd_buyer, (reps, n1, 1))
-    role, free = _within_pair(rng, reps, n1, sc.frames, sc.p_role, sc.p_free, sc, buyer1, owner)
-    diff = role - free
-    half = 1.96 * diff.std(axis=1, ddof=1) / math.sqrt(n1)
+    data = simulate_dataset(sc, n, reps, rng)
+    time = _time_condition(data, sc.time_limit_sec)
+    ci = bootstrap_intervals(data, rng, replicates=boot)
+    c2 = ci["info_low"] > MARGIN_INFO
+    c3 = ci["burden_high"] < MARGIN_BURDEN
+    c1 = time["condition"]
+    completed = (data["time"] <= sc.time_limit_sec).mean(axis=(0, 1))
     return {
         "scenario": sc.name,
-        "group1_buyers": n1,
-        "group2_buyers": n2,
-        "power_h2": round(float(rejected[:, 0].mean()), 3),
-        "power_h4": round(float(rejected[:, 1].mean()), 3),
-        "power_h2_and_h4": round(float(rejected.all(axis=1).mean()), 3),
-        "h3_half_width": round(float(np.median(half)), 3),
-        "answers_needed": answers,
-        "owners_per_product": owners,
-        "rate_spec": round(float(spec.mean()), 3),
-        "rate_blind": round(float(blind.mean()), 3),
-        "assumptions": {k: v for k, v in asdict(sc).items() if k != "name"},
-        "note": "仮定は予備調査前の仮の値．人数の決定に使う前に予備調査の値で置き換える",
+        "buyers": n,
+        "owners": data["owners"],
+        "questions": 2 * n * data["items"],
+        "questions_per_owner": round(2 * n * data["items"] / data["owners"], 2),
+        "balanced_orders": n % 4 == 0,
+        "p_time": round(float(c1.mean()), 3),
+        "p_time_main": round(float(time["main"].mean()), 3),
+        "p_time_censored": round(float(time["censored"].mean()), 3),
+        "p_information": round(float(c2.mean()), 3),
+        "p_burden": round(float(c3.mean()), 3),
+        "p_all": round(float((c1 & c2 & c3).mean()), 3),
+        "half_width_information": round(float(np.nanmean((ci["info_high"] - ci["info_low"]) / 2)), 4),
+        "half_width_burden": round(float(np.nanmean((ci["burden_high"] - ci["burden_low"]) / 2)), 2),
+        "rate_role": round(float(ci["info_role"].mean()), 3),
+        "rate_free": round(float(ci["info_free"].mean()), 3),
+        "burden_role_sec": round(float(ci["burden_role"].mean()), 1),
+        "burden_free_sec": round(float(ci["burden_free"].mean()), 1),
+        "completed_role": round(float(completed[0]), 3),
+        "completed_free": round(float(completed[1]), 3),
+        "margins": {"information": MARGIN_INFO, "burden_sec": MARGIN_BURDEN, "alpha_time": WITHIN_ALPHA},
+        "reps": reps,
+        "boot": boot,
+        "seed": seed,
+        "assumptions": {k_: v for k_, v in asdict(sc).items() if k_ != "name"},
+        "note": WITHIN_NOTE,
     }
+
+
+def frames_for_study2(
+    data: dict[str, Any], rep: int, limit: float
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """一つの実験の記録を study2 の行（課題の行と知りたい情報の行）にする．近似を本分析と比べる試験に使う."""
+    n, k = data["n"], data["items"]
+    methods = ("role", "free_text")
+    tasks, frames = [], []
+    for i in range(n):
+        for m, method in enumerate(methods):
+            later = bool(data["role_later"][i]) == (m == 0)
+            role_on_second = data["role_product"][i] == 1
+            slot = (1 if role_on_second else 0) if m == 0 else (0 if role_on_second else 1)
+            tt = float(data["time"][rep, i, m])
+            done = tt <= limit
+            tasks.append({"buyer": f"b{i}", "seq": i, "condition": method, "phase": 2 if later else 1, "slot_ord": slot,
+                          "product": f"p{slot}", "status": "completed" if done else "time_limit",
+                          "end": "finished" if done else "time_limit", "task_sec": tt if done else limit, "questions": k})
+            for j in range(k):
+                frames.append({
+                    "frame_id": f"f{i}-{m}-{j}", "buyer": f"b{i}", "seq": i, "condition": method,
+                    "phase": 2 if later else 1, "slot_ord": slot, "product": f"p{slot}", "need_key": f"n{j}",
+                    "need_kind": "insufficient" if j == 0 else "unwritten",
+                    "status": "success" if data["success"][rep, i, m, j] else "answer_none",
+                    "success": int(data["success"][rep, i, m, j]), "task_status": "completed",
+                    "request_id": f"q{i}-{m}-{j}", "start": "", "owner": f"o{data['owner'][rep, i, m, j]}",
+                    "study_order": "", "seconds": float(data["seconds"][rep, i, m, j]),
+                })
+    return tasks, frames

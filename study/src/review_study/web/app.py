@@ -55,6 +55,7 @@ from .. import (
     owner,
     participation,
     reference,
+    regeneration,
     requests,
     scoring,
     study1,
@@ -879,6 +880,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             lambda c: f"質問の適切さの判定を{scoring.import_adequacy(c, experiment_id, read_upload(file))}件取り込みました",
         )
 
+    @app.post("/research/experiments/{experiment_id}/regeneration")
+    def research_regeneration(request: Request, experiment_id: str, file: UploadFile = File(...)):
+        guard(request)
+        c = conn()
+        url = f"/research/experiments/{experiment_id}/analysis"
+        try:
+            saved = regeneration.import_judgments(c, experiment_id, read_upload(file))
+        except (trial.TrialError, ValueError, KeyError) as exc:
+            return back(url, error=f"取り込めませんでした：{exc}", anchor="regen-title")
+        return back(url, done=f"補助分析の判定を{saved}件取り込みました", anchor="regen-title")
+
     @app.post("/research/experiments/{experiment_id}/survey")
     def research_survey(request: Request, experiment_id: str, action: str = Form(...)):
         guard(request)
@@ -991,6 +1003,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "sensitivity_labels": study2.SENSITIVITY_LABELS,
                     "order_labels": study2.ORDER_LABELS,
                     "ok": study2.CONDITION_LABELS,
+                    "auxiliary": regeneration.analyze(c, experiment_id),
+                    "regen_labels": {"conditions": regeneration.CONDITION_LABELS,
+                                     "excluded": regeneration.EXCLUDED_LABELS, "links": regeneration.LINK_LABELS},
                 }
             else:
                 # 以前の計画（採点による結びつけ，2名の採点）の記録を読む
@@ -2287,7 +2302,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return route
 
     for _name in ("rubric", "answer-sheet-1", "answer-sheet-2", "answer-final", "answer-scores", "adequacy-sheet",
-                  "adequacy", "feedback", *study2.TABLES):
+                  "adequacy", "feedback", *study2.TABLES, *regeneration.TABLES):
         app.get(f"/research/experiments/{{experiment_id}}/{_name}.csv")(within_csv_route(_name))
 
     @app.get("/research/experiments/{experiment_id}/frames.csv")

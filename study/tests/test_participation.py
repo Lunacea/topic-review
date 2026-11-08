@@ -406,7 +406,7 @@ def test_a_version_15_database_is_migrated_and_old_sessions_stay_single(tmp_path
     old.commit()
     old.close()
     conn = db.open_db(path)
-    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "18"
+    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "19"
     assert dict(conn.execute("SELECT id, participation_id FROM answer_session").fetchone()) == {"id": "ass_old", "participation_id": ""}
     assert [s["id"] for s in answer.group(conn, "ass_old")] == ["ass_old"]  # 以前のセッションは単独のまま
     assert "participation_id" in {r[1] for r in conn.execute("PRAGMA table_info(owner_session)")}

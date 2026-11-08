@@ -253,7 +253,7 @@ def final_requests(conn: sqlite3.Connection, experiment_id: str, slot_ord: int) 
         if s["first_slot"] != slot_ord or not trial.confirmed_records(conn, s["id"], 1):
             continue
         records = {r["id"]: r for r in trial.confirmed_records(conn, s["id"], 1)}
-        for record_id, request in trial.requests_of(conn, s["id"], 1).items():
+        for record_id, request in trial.confirmed_requests(conn, s["id"], 1).items():
             if request["origin"] == "pending" or record_id not in records:
                 continue
             out.append({**request, "method": s["method"], "record": records[record_id]})

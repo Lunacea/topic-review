@@ -25,6 +25,7 @@ from . import (
     owner,
     participation,
     power,
+    regeneration,
     scoring,
     stats,
     study1,
@@ -310,12 +311,12 @@ def _read_rows(path: str) -> list[dict[str, Any]]:
 
 def cmd_score_table(args, settings: Settings) -> int:
     conn = _conn(settings)
-    if args.name.endswith("sheet"):
+    if args.name.endswith("sheet") and args.name in scoring.TABLES:
         rows_of, columns = scoring.TABLES[args.name]
         trial.plan(conn, args.experiment)
         rows = rows_of(conn, args.experiment, seed=args.seed)
     else:
-        columns, rows = scoring.table(conn, args.experiment, args.name)
+        columns, rows = scoring.table(conn, args.experiment, args.name, seed=args.seed)
     _write_csv(args.out, columns, rows)
     _out({"out": args.out, "rows": len(rows)})
     return 0
@@ -365,6 +366,26 @@ def cmd_score_adequacy(args, settings: Settings) -> int:
         if r["adequacy_class"]:
             classes[r["adequacy_class"]] = classes.get(r["adequacy_class"], 0) + 1
     _out({"saved": saved, "frames": classes})
+    return 0
+
+
+def cmd_score_regenerate(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    _out(regeneration.regenerate(conn, args.experiment, _caller(conn, settings, offline=args.offline), repeats=args.repeats))
+    return 0
+
+
+def cmd_score_regeneration(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    saved = regeneration.import_judgments(conn, args.experiment, _read_rows(args.path))
+    result = regeneration.analyze(conn, args.experiment)
+    _out({"saved": saved, "runs": result["runs"], "pending": result["pending"]})
+    return 0
+
+
+def cmd_score_auxiliary(args, settings: Settings) -> int:
+    result = regeneration.analyze(_conn(settings), args.experiment, replicates=args.replicates, seed=args.seed)
+    _out(result)
     return 0
 
 
@@ -459,44 +480,27 @@ def cmd_compare(args, settings: Settings) -> int:
 
 
 def cmd_power(args, settings: Settings) -> int:
-    """研究2の本実験の検出力を，割り付けの構造を再現したシミュレーションで見積もる."""
-    if args.within:
-        sc = power.with_overrides(
-            power.WithinScenario(),
-            insufficient=args.insufficient,
-            p_spec=args.p_spec,
-            p_blind=args.p_blind,
-            p_role=args.p_role,
-            p_free=args.p_free,
-            sd_buyer=args.sd_buyer,
-            time_ratio=args.time_ratio,
-            frames=args.frames,
-        )
-        _out([power.simulate_within(sc, n, n, reps=args.reps, seed=args.seed) for n in args.n])
-        return 0
-    base = power.with_overrides(
-        power.Scenario(name="指定"),
-        insufficient=args.insufficient,
-        unwritten=args.unwritten,
-        p_free=args.p_free,
-        p_role=args.p_role,
-        p_generic=args.p_generic,
-        sd_buyer=args.sd_buyer,
+    """研究2の本実験の規模を，割り付けと反復の構造を再現したシミュレーションで見積もる（現在の設計．データベースを使わない）."""
+    sc = power.with_overrides(
+        power.WithinScenario(),
+        owners=args.owners,
+        questions_per_owner=args.questions_per_owner,
+        free_time_sec=args.free_time,
         time_ratio=args.time_ratio,
-        paired=args.paired or None,
+        sd_time_buyer=args.sd_time_buyer,
+        sd_time_resid=args.sd_time_resid,
+        time_limit_sec=args.time_limit,
+        p_role=args.p_role,
+        p_free=args.p_free,
+        sd_buyer=args.sd_buyer,
+        sd_owner=args.sd_owner,
+        sd_item=args.sd_item,
+        answer_mean_sec=args.answer_mean,
+        answer_diff_sec=args.answer_diff,
+        answer_sd_log=args.answer_sd_log,
+        sd_owner_time=args.sd_owner_time,
     )
-    custom = any(v is not None for v in (
-        args.insufficient, args.unwritten, args.p_free, args.p_role, args.p_generic, args.sd_buyer, args.time_ratio
-    )) or args.paired
-    rows = power.grid(
-        args.n,
-        args.delta,
-        scenarios=(base,) if custom else power.SCENARIOS,
-        procedures=tuple(args.procedure),
-        reps=args.reps,
-        seed=args.seed,
-    )
-    _out([{k: v for k, v in r.__dict__.items() if k != "assumptions"} | {"assumptions": r.assumptions} for r in rows])
+    _out([power.simulate_within(sc, n, reps=args.reps, seed=args.seed, boot=args.boot) for n in args.n])
     return 0
 
 
@@ -817,7 +821,8 @@ def build_parser() -> argparse.ArgumentParser:
         "table",
         help="判定表・採点表（mapping-sheet-1／2，mapping-final，rubric，answer-sheet-1／2，answer-final，adequacy-sheet．"
         "以前の計画は question-sheet，answer-sheet）か記録と集計表（mapping，answer-scores，adequacy，feedback，frames，phases），"
-        "分析の表（analysis-time，analysis-info，analysis-burden，analysis-decision など．S10.8）をCSVに書く",
+        "分析の表（analysis-time，analysis-info，analysis-burden，analysis-decision など．S10.8），"
+        "補助分析の判定表と表（regeneration-sheet，regeneration-runs，regeneration-targets，analysis-regeneration）をCSVに書く",
     )
     p.add_argument("--experiment", required=True)
     p.add_argument("--name", required=True, choices=scoring.table_names())
@@ -883,6 +888,33 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--seed", type=int, default=stats.BOOTSTRAP_SEED, help="ブートストラップの乱数の種")
     p.set_defaults(func=cmd_score_analysis)
 
+    p = score_sub.add_parser(
+        "regenerate",
+        help="補助分析：提案の方式で最初の生成の起点が記述箇所だった課題の最初の記述箇所について，記述箇所の情報を入力する・"
+        "入力しない入力で，設定した生成の接続を使って候補を3回ずつ生成し直して記録する（記録済みの分は飛ばす）",
+    )
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--repeats", type=int, default=regeneration.REPEATS, help="条件ごとの生成の回数")
+    p.add_argument("--offline", action="store_true", help="外部に接続しない仮の生成を使う（動作の確認用）")
+    p.set_defaults(func=cmd_score_regenerate)
+    p = score_sub.add_parser(
+        "regeneration",
+        help="補助分析の判定表を取り込む（判定表は score table --name regeneration-sheet で書き出す．"
+        "条件を伏せて無作為に並べた表で，1位の候補が知りたい情報を尋ねているかを asks に yes／no．1回だけ判定する）",
+    )
+    p.add_argument("--experiment", required=True)
+    p.add_argument("path")
+    p.set_defaults(func=cmd_score_regeneration)
+    p = score_sub.add_parser(
+        "auxiliary",
+        help="補助分析の結果（条件ごとの割合と件数，対象ごとの差の平均と対象のブートストラップの区間）．"
+        "表は score table --name analysis-regeneration，regeneration-runs，regeneration-targets",
+    )
+    p.add_argument("--experiment", required=True)
+    p.add_argument("--replicates", type=int, default=stats.BOOTSTRAP_REPLICATES, help="ブートストラップの反復回数")
+    p.add_argument("--seed", type=int, default=stats.BOOTSTRAP_SEED, help="ブートストラップの乱数の種")
+    p.set_defaults(func=cmd_score_auxiliary)
+
     survey_parser = sub.add_parser("survey", help="研究2：すべての回答が得られた後の，購入検討者への回答の提示（入口は /f）")
     survey_sub = survey_parser.add_subparsers(dest="survey_command", required=True)
     for name, func, text in (
@@ -899,25 +931,30 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--all-methods", action="store_true", help="使わない設定の方式も含める")
     p.set_defaults(func=cmd_compare)
 
-    p = sub.add_parser("power", help="研究2の本実験の検出力をシミュレーションで見積もる（データベースを使わない）")
-    p.add_argument("--n", type=int, nargs="+", default=[8, 12, 16, 20, 30], help="1方式あたりの購入検討者の数")
-    p.add_argument("--delta", type=float, nargs="+", default=[0.10, 0.15, 0.20], help="非劣性の許容幅（割合の差）")
-    p.add_argument("--procedure", nargs="+", default=list(power.PROCEDURES), choices=power.PROCEDURES)
-    p.add_argument("--reps", type=int, default=2000)
+    power_help = ("研究2の本実験の規模の試算（購入検討者が2商品で提案の方式と自由記述を一つずつ使う設計．三つの条件がそろう確率と"
+                  "区間の半幅．データベースを使わない．仮定は予備実験の前の仮の値）")
+    p = sub.add_parser("power", help=power_help, description=power_help)
+    p.add_argument("--within", action="store_true", help="互換のための指定（現在の設計の試算は指定しなくても行う）")
+    p.add_argument("--n", type=int, nargs="+", default=list(power.WITHIN_NS), help="購入検討者の数（4の倍数で順序が釣り合う）")
+    p.add_argument("--reps", type=int, default=500, help="シミュレーションの反復回数")
+    p.add_argument("--boot", type=int, default=power.BOOT_REPLICATES, help="各反復のブートストラップの反復回数")
     p.add_argument("--seed", type=int, default=7)
-    p.add_argument("--insufficient", type=int, help="一人の課題にある，書かれているが足りない指定要求の数")
-    p.add_argument("--unwritten", type=int, help="書かれていない指定要求の数")
-    p.add_argument("--p-free", type=float, help="自由記述で指定要求が満たされる確率")
-    p.add_argument("--p-role", type=float, help="提案で指定要求が満たされる確率")
-    p.add_argument("--p-generic", type=float, help="汎用の反応で，書かれているが足りない要求が満たされる確率")
-    p.add_argument("--sd-buyer", type=float, help="購入検討者の変量効果の標準偏差（ロジット）")
-    p.add_argument("--time-ratio", type=float, help="提案の課題時間の，自由記述に対する比")
-    p.add_argument("--paired", action="store_true", help="提案と自由記述を同じ購入検討者が使う（参加者内）")
-    p.add_argument("--within", action="store_true",
-                   help="現在の二群の参加者内比較で試算する（--n は各群の人数．H2・H4は両側5%%・Holm．仮定は仮の値）")
-    p.add_argument("--p-spec", type=float, help="within：指定箇所をモデルに入力するときの最初の候補の一致")
-    p.add_argument("--p-blind", type=float, help="within：指定箇所をモデルに入力しないときの最初の候補の一致")
-    p.add_argument("--frames", type=int, help="within：第一の群の一つの相の回答枠の数")
+    p.add_argument("--owners", type=int, help="使用経験者の数（省くと質問の総数 ÷ 一人の質問数の切り上げ．12名で8名）")
+    p.add_argument("--questions-per-owner", type=int, help="使用経験者一人の質問数の目安（既定 6）")
+    p.add_argument("--free-time", type=float, help="自由記述の作成時間の幾何平均（秒．既定 300）")
+    p.add_argument("--time-ratio", type=float, help="提案の方式の作成時間の比（既定 0.75）")
+    p.add_argument("--sd-time-buyer", type=float, help="作成時間の対数の購入検討者の標準偏差（既定 0.25）")
+    p.add_argument("--sd-time-resid", type=float, help="作成時間の対数の残差の標準偏差（既定 0.25）")
+    p.add_argument("--time-limit", type=float, help="制限時間（秒．既定 480）")
+    p.add_argument("--p-role", type=float, help="提案の方式で必要な情報が得られる確率（既定 0.55）")
+    p.add_argument("--p-free", type=float, help="自由記述で必要な情報が得られる確率（既定 0.55）")
+    p.add_argument("--sd-buyer", type=float, help="必要な情報が得られるかの購入検討者の変量効果（ロジット．既定 0.8）")
+    p.add_argument("--sd-owner", type=float, help="同じく使用経験者の変量効果（既定 0.5）")
+    p.add_argument("--sd-item", type=float, help="同じく知りたい情報の変量効果（既定 0.5）")
+    p.add_argument("--answer-mean", type=float, help="自由記述の質問1問の回答時間の平均（秒．既定 120）")
+    p.add_argument("--answer-diff", type=float, help="提案の方式の回答時間の平均の差（秒．既定 0）")
+    p.add_argument("--answer-sd-log", type=float, help="回答時間の対数の残差の標準偏差（既定 0.6）")
+    p.add_argument("--sd-owner-time", type=float, help="回答時間の対数の使用経験者の標準偏差（既定 0.3）")
     p.set_defaults(func=cmd_power)
 
     p = sub.add_parser("analyze", help="集計する")

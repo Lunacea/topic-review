@@ -300,7 +300,7 @@ def test_a_version_16_database_opens_with_empty_attributes_and_old_plans_keep_th
     old.commit()
     old.close()
     conn = db.open_db(path)
-    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "18"
+    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "19"
     assert dict(conn.execute("SELECT id, key, topic FROM scenario_need").fetchone()) == {"id": "snd_old", "key": "n1", "topic": ""}
     assert conn.execute("SELECT COUNT(*) FROM frame_mapping").fetchone()[0] == 0
     triggers = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}

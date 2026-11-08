@@ -124,13 +124,14 @@ def question_units(conn: sqlite3.Connection, experiment_id: str) -> list[dict[st
             if not _confirmed(conn, s["id"], phase):
                 continue
             base = _phase_base(conn, s, phase)
+            # 相を終えた時刻より後の記録と依頼は使わない（trial.confirmed_records，confirmed_requests）
             records = {r["id"]: r for r in trial.confirmed_records(conn, s["id"], phase)}
             first_rows: dict[str, sqlite3.Row] = {}
             for r in conn.execute(
                 "SELECT * FROM request WHERE session_id = ? AND phase = ? ORDER BY rowid", (s["id"], phase)
             ):
                 first_rows.setdefault(r["record_id"], r)
-            for record_id, req in trial.requests_of(conn, s["id"], phase).items():
+            for record_id, req in trial.confirmed_requests(conn, s["id"], phase).items():
                 if record_id not in records:
                     continue
                 candidates = db.jload(first_rows[record_id]["candidates"], [])
@@ -1445,21 +1446,29 @@ TABLES = {
 
 
 def table_names() -> list[str]:
-    """書き出せる表の名前．採点表と記録の表（TABLES）と，分析の表（study2.TABLES）."""
-    from . import study2
+    """書き出せる表の名前．採点表と記録の表（TABLES）と，分析の表（study2.TABLES）と，補助分析の表（regeneration.TABLES）."""
+    from . import regeneration, study2
 
-    return [*TABLES, *study2.TABLES]
+    return [*TABLES, *study2.TABLES, *regeneration.TABLES]
 
 
-def table(conn: sqlite3.Connection, experiment_id: str, name: str) -> tuple[list[str], list[dict[str, Any]]]:
-    from . import study2
+def table(
+    conn: sqlite3.Connection, experiment_id: str, name: str, *, seed: int | None = None
+) -> tuple[list[str], list[dict[str, Any]]]:
+    """表の列と行．seed は判定表（名前が sheet で終わる表）の並びの乱数の種（省くと回ごとに決まった並び）."""
+    from . import regeneration, study2
 
-    if name not in TABLES and name not in study2.TABLES:
+    if name not in table_names():
         raise TrialError(f"表の名前は {', '.join(table_names())} のいずれか")
     if trial.plan(conn, experiment_id)["ui"]["design"] != "within":
         raise TrialError("参加者内比較（design = within）の計画ではない")
     if name in study2.TABLES:
         rows_of, columns = study2.TABLES[name]
         return columns, rows_of(study2.analyze(conn, experiment_id))
+    if name in regeneration.TABLES:
+        rows_of, columns = regeneration.TABLES[name]
+        if name.endswith("sheet"):
+            return columns, rows_of(conn, experiment_id, seed=seed)
+        return columns, rows_of(conn, experiment_id)
     rows_of, columns = TABLES[name]
     return columns, rows_of(conn, experiment_id)

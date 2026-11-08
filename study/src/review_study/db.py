@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = "18"
+SCHEMA_VERSION = "19"
 
 # 書き換えを禁じる表．実験の記録そのものであり，訂正は新しい行の追加で表す．
 FROZEN_TABLES = (
@@ -96,6 +96,8 @@ FROZEN_TABLES = (
     "buyer_survey",
     "buyer_feedback",
     "buyer_feedback_event",
+    "regeneration",
+    "regeneration_judgment",
 )
 
 REQUEST_INPUTS = ("free_text", "reactions", "items")
@@ -990,6 +992,41 @@ CREATE TABLE IF NOT EXISTS buyer_feedback_event (
 );
 CREATE INDEX IF NOT EXISTS buyer_feedback_event_session ON buyer_feedback_event(session_id, name);
 
+-- 補助分析（D76，D84(5)，D93．修士論文8.5）：提案の方式の課題のうち最初の生成の起点が記述箇所だった課題の，
+-- 最初に示された記述箇所（record_id）について，記述箇所の情報を入力する（with）・入力しない（without）入力で
+-- 参加者なしに候補を生成し直した記録．rep は1からの繰り返しの番号．spec は生成の入力から共通入力（商品情報・
+-- レビュー・言及・トピック一覧）を除いた部分，input_hash は共通入力を含む入力全体のハッシュ．run_id は llm_run．
+CREATE TABLE IF NOT EXISTS regeneration (
+  id             TEXT PRIMARY KEY,
+  experiment_id  TEXT NOT NULL REFERENCES experiment(id),
+  session_id     TEXT NOT NULL REFERENCES trial_session(id),
+  phase          INTEGER NOT NULL,
+  record_id      TEXT NOT NULL REFERENCES trial_record(id),
+  condition      TEXT NOT NULL CHECK (condition IN ('with','without')),
+  rep            INTEGER NOT NULL,
+  spec           TEXT NOT NULL,
+  input_hash     TEXT NOT NULL,
+  inference      TEXT NOT NULL,
+  run_id         TEXT,
+  model          TEXT NOT NULL DEFAULT '',
+  prompt_version TEXT NOT NULL DEFAULT '',
+  candidates     TEXT NOT NULL,
+  wait_ms        INTEGER,
+  created_at     TEXT NOT NULL,
+  UNIQUE (experiment_id, record_id, condition, rep)
+);
+
+-- 補助分析の判定：生成し直した候補の1位が，記述箇所に対応づけた知りたい情報を尋ねているか（asks = 1）．
+-- 条件を伏せて無作為に並べた判定表で，筆者が1回だけ判定する．同じ生成の最後の行を使う．
+CREATE TABLE IF NOT EXISTS regeneration_judgment (
+  id              TEXT PRIMARY KEY,
+  experiment_id   TEXT NOT NULL REFERENCES experiment(id),
+  regeneration_id TEXT NOT NULL REFERENCES regeneration(id),
+  asks            INTEGER NOT NULL CHECK (asks IN (0,1)),
+  created_at      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS regeneration_judgment_run ON regeneration_judgment(experiment_id, regeneration_id);
+
 -- 研究1：投稿済みレビューの言及の判定（A1の比較対象）．対象の言及ごとに，ほかのレビューの
 -- 同じトピックの記述を採点者が抽出し，同じ経験（same）・異なる経験（different）・判断できない
 -- （undecidable）を判定する．レビュー1件を1件の報告として数える．協議後は coder = consensus．
@@ -1350,10 +1387,12 @@ _MIGRATIONS = {
     # その固定（need_rubric，rubric_freeze），購入検討者への回答の提示（buyer_survey，buyer_feedback，
     # buyer_feedback_event）．表の新設だけで，既存の行は書き換えない（表は _SCHEMA で作る）．
     "17": (),
+    # 版18 → 19：補助分析の生成し直しとその判定（regeneration，regeneration_judgment）．表の新設だけ．
+    "18": (),
 }
 """前の版から次の版へ移す操作．列の追加と表の新設だけにし，既存の行は書き換えない．古い版から順に適用する."""
 
-_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16", "16": "17", "17": "18"}
+_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16", "16": "17", "17": "18", "18": "19"}
 
 
 def _column_exists(conn: sqlite3.Connection, statement: str) -> bool:

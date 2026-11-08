@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_research_ui.html" import logic_map, axis, stat, stacked, share_bars, interval, locked %}
+{% from "_research_ui.html" import logic_map, axis, stat, stacked, share_bars, interval, locked, pass_form %}
 {% block title %}分析：{{ plan.experiment.name }}{% endblock %}
 {% block nav %}{% include "_research_nav.html" %}{% endblock %}
 {% block main_class %}r-wide-main{% endblock %}
@@ -161,6 +161,35 @@
   </table></div>
   <p class="r-help">購入検討者の判断と筆者の採点の一致率（「一部だけ得られた」と「得られなかった」をまとめる）：{{ pct(sv.agreement.share) }}（{{ sv.agreement.agree }} / {{ sv.agreement.n }}件，κ = {{ num(sv.agreement.kappa, 2) }}）．</p>
   <p class="row"><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-auxiliary.csv">{{ icon("download") }}analysis-auxiliary.csv</a><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-info-types.csv">{{ icon("download") }}analysis-info-types.csv</a><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-info-reasons.csv">{{ icon("download") }}analysis-info-reasons.csv</a><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-info-starts.csv">{{ icon("download") }}analysis-info-starts.csv</a></p>
+  {% endif %}
+</section>
+
+<section class="r-section" aria-labelledby="regen-title">
+  <h2 id="regen-title">補助分析　記述箇所を示したことが質問の候補に与えた影響</h2>
+  {% set x = auxiliary %}
+  <p class="r-help">提案の方式の課題のうち，最初の生成の起点が記述箇所であった課題の最初の記述箇所について，記述箇所の情報をモデルに入力する場合と入力しない場合で，実験参加者を介さずに候補を{{ x.settings.repeats }}回ずつ再度生成します（<code>study score regenerate</code>）．条件を伏せて無作為に並べた判定表で，1位の候補が，シナリオの作成時にその記述箇所に対応づけた知りたい情報を尋ねているかを1回だけ判定します．{{ x.note }}．</p>
+  {% if not closed.buyer %}{{ locked("購入検討者") }}{% else %}
+  <div class="r-stats">
+    {{ stat("対象の記述箇所", x.targets ~ "件", "提案の方式の課題 " ~ x.role_tasks ~ "件のうち") }}
+    {% for key, label in regen_labels.excluded.items() %}{{ stat("除外：" ~ label, x.excluded[key] ~ "件") }}{% endfor %}
+    {{ stat("再度生成した記録", x.runs ~ " / " ~ x.runs_expected ~ "件", x.models|join("，") if x.models else "未生成") }}
+    {{ stat("判定待ち", x.pending ~ "件") }}
+  </div>
+  {% if x.links %}<p class="r-help">知りたい情報との対応づけの根拠：{% for key, n in x.links.items() %}{{ regen_labels.links.get(key, key) }} {{ n }}件{{ "，" if not loop.last }}{% endfor %}．</p>{% endif %}
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">入力</th><th scope="col" class="num">1位の候補が知りたい情報を尋ねていた / 判定済みの生成</th><th scope="col" class="num">割合</th><th scope="col" class="num">候補なし</th><th scope="col" class="num">判定待ち</th></tr></thead>
+  <tbody>{% for key, label in regen_labels.conditions.items() %}{% set v = x.by_condition[key] %}
+  <tr><td>{{ label }}</td><td class="num">{{ v.k }} / {{ v.n }}</td><td class="num">{{ pct(v.share) }}</td><td class="num">{{ v.no_candidate }}</td><td class="num">{{ v.pending }}</td></tr>
+  {% endfor %}</tbody>
+  </table></div>
+  <div class="r-stats">
+    {{ stat("記述箇所ごとの割合の差の平均（入力する − 入力しない）", signed_pt(x.paired.difference), "95%区間 " ~ signed_pt(x.paired.low) ~ "〜" ~ signed_pt(x.paired.high) ~ "，" ~ x.paired.targets ~ "件") }}
+    {{ stat("判定が済んでいない記述箇所", x.paired.incomplete ~ "件", "差の計算に含めない") }}
+  </div>
+  <div class="r-upload-row">
+    <p class="row"><a class="button secondary small" href="/research/experiments/{{ eid }}/regeneration-sheet.csv">{{ icon("download") }}補助分析の判定表</a><a class="button secondary small" href="/research/experiments/{{ eid }}/analysis-regeneration.csv">{{ icon("download") }}analysis-regeneration.csv</a><a class="button secondary small" href="/research/experiments/{{ eid }}/regeneration-runs.csv">{{ icon("download") }}regeneration-runs.csv</a><a class="button secondary small" href="/research/experiments/{{ eid }}/regeneration-targets.csv">{{ icon("download") }}regeneration-targets.csv</a></p>
+    {{ pass_form("/research/experiments/" ~ eid ~ "/regeneration", "", "判定を取り込む", "regeneration") }}
+  </div>
   {% endif %}
 </section>
 

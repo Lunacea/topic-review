@@ -2319,23 +2319,41 @@ def set_buyer_detail(
     )
     if remove:
         return None
-    # 本人の入力（cases，forms，lack_types）と，指定した記述のトピックを渡す．指定した記述の原文
-    # （target_*，context_text）は，以前の第二の群の role_blind の相でだけ空にする（D57）．
-    # 「判断材料になった」は生成の起点にも入力にもしない．
-    spec = {
+    spec = passage_spec(view, column, target, chosen, detail)
+    _make_request(conn, session, view, phase, record_id, spec, caller=caller, confirm=view["ui"]["confirm"])
+    return record_id
+
+
+def passage_spec(
+    view: dict[str, Any], column: str, target: str, lack_types: list[str], detail: dict[str, Any]
+) -> dict[str, Any]:
+    """記述箇所を起点にした生成の入力（共通入力を除く）．column は mention_id か span_id.
+
+    本人の入力（cases，forms，lack_types）と，指定した記述のトピックを渡す．指定した記述の原文
+    （target_*，context_text）は，以前の第二の群の role_blind の相と，指定情報を加えない入力で生成し直す
+    補助分析（regeneration）でだけ空にする（D57，D76）．「判断材料になった」は生成の起点にも入力にもしない．
+    """
+    mention = view["mentions"][target] if column == "mention_id" else None
+    return {
         "kind": "detail",
         "start": "passage",
         "product": view["material"]["name"],
-        "target_id": view["mentions"][target]["key"] if column == "mention_id" else target,
-        "target_text": view["mentions"][target]["target_text"] if column == "mention_id" else view["sentence_text"][target],
-        "context_text": view["mentions"][target]["context_text"] if column == "mention_id" else "",
-        "topic": view["mentions"][target]["topic"] if column == "mention_id" else "",
+        "target_id": mention["key"] if mention else target,
+        "target_text": mention["target_text"] if mention else view["sentence_text"][target],
+        "context_text": mention["context_text"] if mention else "",
+        "topic": mention["topic"] if mention else "",
         "cases": detail.get("cases", {}),
         "forms": detail.get("forms", []),
-        "lack_types": chosen,
+        "lack_types": lack_types,
     }
-    _make_request(conn, session, view, phase, record_id, spec, caller=caller, confirm=view["ui"]["confirm"])
-    return record_id
+
+
+def record_passage_spec(view: dict[str, Any], record: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
+    """記述箇所への「もっと詳しく知りたい」の記録（trial_record の行）から，そのときの生成の入力を組み立て直す."""
+    column = "mention_id" if record["mention_id"] else "span_id"
+    lack = [t for t in (record["text"] or "").split(",") if t]
+    detail = db.jload(record["detail"], {}) if isinstance(record["detail"], str) else (record["detail"] or {})
+    return passage_spec(view, column, record[column], lack, detail)
 
 
 SPEC_FIELDS = ("target_id", "target_text", "context_text")
@@ -2476,14 +2494,16 @@ def _fixed_request(
     )
 
 
-def requests_of(conn: sqlite3.Connection, session_id: str, phase: int) -> dict[str, dict[str, Any]]:
-    """いま有効な記録ごとの，最後の依頼."""
-    current = {r["id"] for r in current_records(conn, session_id, phase)}
+def requests_of(
+    conn: sqlite3.Connection, session_id: str, phase: int, *, as_of: str | None = None
+) -> dict[str, dict[str, Any]]:
+    """いま有効な記録ごとの，最後の依頼．as_of を渡すと，その時刻までの記録と依頼の行だけを使う."""
+    current = {r["id"] for r in current_records(conn, session_id, phase, as_of=as_of)}
     out: dict[str, dict[str, Any]] = {}
     for r in conn.execute(
         "SELECT * FROM request WHERE session_id = ? AND phase = ? ORDER BY rowid", (session_id, phase)
     ):
-        if r["record_id"] in current:
+        if r["record_id"] in current and at_or_before(r["created_at"], as_of):
             out[r["record_id"]] = {
                 **dict(r),
                 "candidates": db.jload(r["candidates"], []),
@@ -2570,14 +2590,26 @@ def remove_comment(conn: sqlite3.Connection, session_id: str, phase: int, record
     )
 
 
-def current_records(conn: sqlite3.Connection, session_id: str, phase: int) -> list[dict[str, Any]]:
-    """いま有効な記録．取り消されたものは除く．識別子は有効な追加の行の id."""
-    rows = list(
-        conn.execute(
+def at_or_before(created_at: str, cutoff: str | None) -> bool:
+    """記録の時刻が cutoff 以前か（cutoff が None なら常に真）."""
+    return cutoff is None or datetime.fromisoformat(created_at) <= datetime.fromisoformat(cutoff)
+
+
+def current_records(
+    conn: sqlite3.Connection, session_id: str, phase: int, *, as_of: str | None = None
+) -> list[dict[str, Any]]:
+    """いま有効な記録．取り消されたものは除く．識別子は有効な追加の行の id.
+
+    as_of を渡すと，その時刻までに書いた行だけで組み立てる（相の終わりの時刻までの記録．confirmed_records）．
+    """
+    rows = [
+        r
+        for r in conn.execute(
             "SELECT * FROM trial_record WHERE session_id = ? AND phase = ? ORDER BY rowid",
             (session_id, phase),
         )
-    )
+        if at_or_before(r["created_at"], as_of)
+    ]
     items: dict[str, sqlite3.Row | None] = {}
     reactions: dict[tuple[str, str], sqlite3.Row | None] = {}
     no_match: sqlite3.Row | None = None
@@ -2997,13 +3029,22 @@ def add_interview_note(conn: sqlite3.Connection, session_id: str, text: str, aut
 
 
 def confirmed_records(conn: sqlite3.Connection, session_id: str, phase: int) -> list[dict[str, Any]]:
-    """確定した時点の記録．確定の後に記録は変えられないので，現在の記録と同じになる.
+    """相を終えた時点の記録．終えていない相は空.
 
-    終わり方の記録がなくても制限時間を過ぎた相（effective_end が time_limit）は，制限時間の時点の記録を使う.
+    終えた時刻（終了のボタンか制限時間．終わり方の記録がなくても制限時間を過ぎた相は制限時間の終わり．
+    effective_end_time）より後に書いた行は使わない．通常の操作は制限時間を過ぎるとまず相を終えるので
+    後の行はできないが，その手順を通らない経路で書いた行があっても分析・対応づけ・割り当てに入れない．
     """
     if not effective_end(conn, session_id, phase):
         return []
-    return current_records(conn, session_id, phase)
+    return current_records(conn, session_id, phase, as_of=effective_end_time(conn, session_id, phase))
+
+
+def confirmed_requests(conn: sqlite3.Connection, session_id: str, phase: int) -> dict[str, dict[str, Any]]:
+    """相を終えた時点の記録ごとの最後の依頼（終えた時刻より後に確定した依頼は使わない）．終えていない相は空."""
+    if not effective_end(conn, session_id, phase):
+        return {}
+    return requests_of(conn, session_id, phase, as_of=effective_end_time(conn, session_id, phase))
 
 
 REQUIRED_CODERS = 2
