@@ -5,9 +5,14 @@ scipy や statsmodels に頼らず，numpy と標準の math だけで計算す�
 - Wilson の95%区間（割合）
 - t 分布の分布関数（正則化不完全ベータ関数による）と両側の p 値，分位点
 - 最小二乗法（係数，標準誤差，残差の自由度）
-- 二元のクラスタ・ブートストラップ（二つの単位，例えば使用経験者と記述箇所，購入検討者と使用経験者を，
-  それぞれ独立に復元抽出する．観測ごとの重みは二つの単位の抽出回数の積．Owen（2007）の pigeonhole
-  bootstrap と同じ考え方）．区間はパーセンタイル法で求め，乱数の種は固定する．
+- クラスタに頑健な分散（一元と二元）．二元は Cameron, Gelbach and Miller（2011）の式
+  V = V_A + V_B − V_{A∩B} で，購入検討者と使用経験者，使用経験者と記述箇所のように二つの単位が交差する
+  観測の推定量の分散を求める（`cluster_robust_ols`）．研究1の全体の割合と，研究2の二つの差（必要な情報が
+  得られた割合，知りたい情報1件あたりの回答時間）の主な区間に使う．
+- 二元のクラスタ・ブートストラップ（二つの単位を，それぞれ独立に復元抽出する．観測ごとの重みは二つの単位の
+  抽出回数の積．Owen（2007）の pigeonhole bootstrap と同じ考え方）．区間はパーセンタイル法で求め，乱数の種は
+  固定する．小さなクラスタでは残差の分散を単位ごとに重ねて数えるため分散を大きく見積もる．主な分析では使わず，
+  補助分析（regeneration．対象だけを復元抽出する一元）と，クラスタに頑健な分散との比較に残す．
 """
 
 from __future__ import annotations
@@ -186,6 +191,161 @@ def five_numbers(values: Sequence[float]) -> dict[str, Any]:
     q = np.quantile(v, [0.0, 0.25, 0.5, 0.75, 1.0])
     return {"n": int(len(v)), "min": float(q[0]), "q1": float(q[1]), "median": float(q[2]), "q3": float(q[3]),
             "max": float(q[4]), "mean": float(v.mean())}
+
+
+# --- クラスタに頑健な分散（一元と二元） ---------------------------------------------------
+
+CLUSTER_CORRECTION = "G/(G−1)・(N−1)/(N−K)"
+"""小標本の補正（Stata の CR1 と同じ）．クラスタの次元ごとに，その次元のクラスタの数 G で掛ける.
+
+N は観測の数，K は係数の数．クラスタがすべて一つの観測なら G = N で N/(N−K) になり，HC1 と一致する．
+"""
+
+
+def cluster_codes(labels: Sequence[Any]) -> tuple[np.ndarray, int]:
+    """単位の値を0からの番号にする．空（"" か None）の観測は，それぞれ一つだけのクラスタ（他の観測と共有しない）にする.
+
+    戻り値は番号と，値を持つクラスタの数（一つだけのクラスタを数えない）．
+    """
+    seen: dict[Any, int] = {}
+    codes = []
+    for k in labels:
+        if k not in ("", None):
+            codes.append(seen.setdefault(k, len(seen)))
+        else:
+            codes.append(-1)
+    labeled = len(seen)
+    out = np.asarray(codes, dtype=int)
+    missing = np.where(out < 0)[0]
+    out[missing] = labeled + np.arange(len(missing))
+    return out, labeled
+
+
+def correction_factor(groups: int | np.ndarray, n: int | np.ndarray, k: int) -> float | np.ndarray:
+    """小標本の補正 G/(G−1)・(N−1)/(N−K)（CLUSTER_CORRECTION）．G < 2 では定まらないので nan."""
+    g = np.asarray(groups, dtype=float)
+    nn = np.asarray(n, dtype=float)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        out = np.where(g >= 2, g / (g - 1.0), np.nan) * (nn - 1.0) / (nn - k)
+    return float(out) if out.ndim == 0 else out
+
+
+def cgm_combine(v_a: Any, v_b: Any, v_ab: Any) -> tuple[Any, Any]:
+    """二元の分散 V = V_A + V_B − V_{A∩B}（スカラーか配列）．負になれば max(V_A, V_B) で置き換える.
+
+    戻り値は分散と，置き換えたか（fallback）．三つが0に近いときの丸めの誤差は置き換えとしない．
+    """
+    a, b, ab = (np.asarray(x, dtype=float) for x in (v_a, v_b, v_ab))
+    v = a + b - ab
+    tol = 1e-12 * (np.abs(a) + np.abs(b) + np.abs(ab))
+    fallback = v < -tol
+    v = np.where(fallback, np.maximum(a, b), np.maximum(v, 0.0))
+    if v.ndim == 0:
+        return float(v), bool(fallback)
+    return v, fallback
+
+
+def _meat(scores: np.ndarray, codes: np.ndarray) -> np.ndarray:
+    """Σ_g s_g s_g'．s_g はクラスタ g の観測の推定関数（重み × 説明変数 × 残差）の和."""
+    sums = np.zeros((int(codes.max()) + 1 if len(codes) else 0, scores.shape[1]))
+    np.add.at(sums, codes, scores)
+    return sums.T @ sums
+
+
+def cluster_robust_ols(
+    y: Sequence[float],
+    columns: dict[str, Sequence[float]],
+    clusters: dict[str, Sequence[Any]],
+    *,
+    target: str = "intercept",
+    weights: Sequence[float] | None = None,
+    level: float = 0.95,
+) -> dict[str, Any]:
+    """切片と columns の列による（重みつき）最小二乗法の係数 target と，クラスタに頑健な分散による区間.
+
+    分散はサンドイッチ型 B M B（B = (X'WX)^{-1}，M = Σ_g s_g s_g'，s_g = Σ_{i∈g} w_i x_i e_i）で，
+    クラスタの次元ごとに小標本の補正 G/(G−1)・(N−1)/(N−K) を掛ける（CLUSTER_CORRECTION）．
+    clusters が一つなら一元（method = "cluster"）．二つなら Cameron, Gelbach and Miller（2011）の二元
+    （method = "cgm"）で，V = V_A + V_B − V_{A∩B}（A∩B は二つの単位の組）．target の分散が負になれば
+    max(V_A, V_B) で置き換え，fallback を True にする．クラスタの値が空の観測は，その次元で一つだけのクラスタとする
+    （その観測はその次元で他の観測と相関しない）．クラスタが2未満の次元は除き，dropped_dimensions に示す．
+
+    区間は estimate ± t(自由度 df, (1 + level)/2)・se．df は，次元ごとの値を持つクラスタの数（2未満なら一つだけの
+    クラスタも含めた数）の最小 − 1．二元では min(G_A, G_B) − 1．
+    """
+    yv = np.asarray(y, dtype=float)
+    n = len(yv)
+    names = ["intercept", *columns]
+    X = np.column_stack([np.ones(n), *(np.asarray(v, dtype=float) for v in columns.values())]) if n else np.zeros((0, len(names)))
+    w = np.ones(n) if weights is None else np.asarray(weights, dtype=float)
+    k = X.shape[1]
+    j = names.index(target)
+    empty = {"estimate": None, "se": None, "df": None, "crit": None, "low": None, "high": None, "half_width": None,
+             "method": "cgm" if len(clusters) == 2 else "cluster", "fallback": False, "psd": None, "n": n,
+             "groups": {}, "labeled_groups": {}, "variance": {}, "dropped_dimensions": [],
+             "correction": CLUSTER_CORRECTION}
+    if n <= k:
+        return empty
+    xtwx = X.T @ (w[:, None] * X)
+    if np.linalg.matrix_rank(xtwx) < k:
+        return empty
+    bread = np.linalg.inv(xtwx)
+    coef = bread @ (X.T @ (w * yv))
+    scores = (w * (yv - X @ coef))[:, None] * X
+    estimate = float(coef[j])
+
+    dims: dict[str, tuple[np.ndarray, int]] = {name: cluster_codes(labels) for name, labels in clusters.items()}
+    groups = {name: int(codes.max()) + 1 for name, (codes, _) in dims.items()}
+    labeled = {name: lab for name, (_, lab) in dims.items()}
+    dropped = [name for name, g in groups.items() if g < 2]
+    kept = [name for name in dims if name not in dropped]
+
+    def vcov(codes: np.ndarray) -> np.ndarray:
+        g = int(codes.max()) + 1
+        return correction_factor(g, n, k) * (bread @ _meat(scores, codes) @ bread)
+
+    variance: dict[str, float] = {}
+    if not kept:
+        return empty | {"estimate": estimate, "groups": groups, "labeled_groups": labeled, "dropped_dimensions": dropped}
+    if len(kept) == 1:
+        V = vcov(dims[kept[0]][0])
+        variance[kept[0]] = float(V[j, j])
+        v_target, fallback = max(float(V[j, j]), 0.0), False
+        method = "cluster"
+    else:
+        a, b = kept
+        codes_a, codes_b = dims[a][0], dims[b][0]
+        pair = codes_a.astype(np.int64) * (int(codes_b.max()) + 1) + codes_b
+        _, codes_ab = np.unique(pair, return_inverse=True)
+        Va, Vb, Vab = vcov(codes_a), vcov(codes_b), vcov(codes_ab.reshape(-1))
+        groups[f"{a}∩{b}"] = int(codes_ab.max()) + 1
+        V = Va + Vb - Vab
+        variance = {a: float(Va[j, j]), b: float(Vb[j, j]), f"{a}∩{b}": float(Vab[j, j])}
+        v_target, fallback = cgm_combine(Va[j, j], Vb[j, j], Vab[j, j])
+        method = "cgm"
+    variance["combined"] = v_target
+    eig = np.linalg.eigvalsh((V + V.T) / 2)
+    psd = bool(eig.min() >= -1e-12 * max(1.0, float(np.abs(eig).max())))
+    df = min((labeled[d] if labeled[d] >= 2 else groups[d]) for d in kept) - 1
+    se = math.sqrt(v_target)
+    crit = t_ppf(0.5 + level / 2.0, df) if df >= 1 else None
+    half = None if crit is None else crit * se
+    return {
+        "estimate": estimate, "se": se, "df": df, "crit": crit,
+        "low": None if half is None else estimate - half, "high": None if half is None else estimate + half,
+        "half_width": half, "method": method, "fallback": fallback, "psd": psd, "n": n,
+        "coef": {name: float(coef[i]) for i, name in enumerate(names)},
+        "groups": groups, "labeled_groups": labeled, "variance": variance, "dropped_dimensions": dropped,
+        "correction": CLUSTER_CORRECTION,
+    }
+
+
+def interval_fields(fit: dict[str, Any]) -> dict[str, Any]:
+    """cluster_robust_ols の結果から，分析の結果に加える項目（区間，求め方，置き換えたか，詳細）."""
+    return {"low": fit["low"], "high": fit["high"], "half_width": fit["half_width"], "method": fit["method"],
+            "fallback": fit["fallback"],
+            "interval": {k: fit[k] for k in ("se", "df", "crit", "groups", "labeled_groups", "variance", "psd",
+                                             "dropped_dimensions", "correction")}}
 
 
 # --- 二元のクラスタ・ブートストラップ ------------------------------------------------

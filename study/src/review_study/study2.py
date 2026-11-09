@@ -19,10 +19,13 @@
   辞退，一部だけ，必須情報を含まない回答は失敗．割り付け漏れと回収漏れ（筆者の手続きの漏れ）は欠測として分母から
   除き，方式ごとの件数と理由を示す．未完了の課題（記録がなくても制限時間を過ぎた課題を含む）の知りたい情報も，
   制限時間までに確定した質問で判定する．実施中の課題の知りたい情報は数えず，件数を示す．
-  採点などが未確定の知りたい情報は数えず，件数を示す．差（提案 − 自由記述）の95%区間は，購入検討者と使用経験者を
-  独立に復元抽出する二元のクラスタ・ブートストラップ（stats.two_way_bootstrap．反復2,000回，種は
-  stats.BOOTSTRAP_SEED，パーセンタイル法）で求める．回答が得られていない知りたい情報（質問なし，欠測）は
-  使用経験者の抽出で重み1とする．条件(2)は区間の下限が許容幅（−10ポイント）を上回るときに満たす．
+  採点などが未確定の知りたい情報は数えず，件数を示す．差（提案 − 自由記述）は，知りたい情報ごとの成功（0か1）を
+  提案の方式の指示変数で回帰した係数と同じである．その95%区間は，購入検討者と使用経験者の二元のクラスタに頑健な
+  分散（Cameron, Gelbach and Miller の V = V_購入検討者 + V_使用経験者 − V_両方の組．stats.cluster_robust_ols．
+  次元ごとに G/(G−1)・(N−1)/(N−K) の補正）で，自由度 min(購入検討者の数, 使用経験者の数) − 1 の t 分布で求める．
+  分散が負になれば二つの一元の分散の大きいほうに置き換え，置き換えたこと（fallback）を示す．回答が得られていない
+  知りたい情報（質問なし，欠測）は，使用経験者の次元で一つだけのクラスタとする（他の知りたい情報と相関しない）．
+  条件(2)は区間の下限が許容幅（−10ポイント）を上回るときに満たす．
   欠測の扱いを変えた四つの感度分析（両方式の欠測を失敗，両方式を成功，提案を失敗・自由記述を成功，その逆）と，
   一部の回答を成功とする分析，完了した課題に限る分析を併記する．
 
@@ -30,9 +33,10 @@
   課題ごとに，その課題の知りたい情報に回した質問の回答時間（回答できない・回答しないを含む．一つの質問は一度だけ）を
   合計し，その課題の知りたい情報の件数で割る．質問のない知りたい情報は0秒で分母に含める．回答時間の記録がない質問と，
   割り付け漏れ・回収漏れの知りたい情報は，同じ方式で観測した質問ごとの回答時間の平均で補う（補った件数を示す）．
-  方式ごとに課題の値を平均し，差（提案 − 自由記述）の95%区間を，購入検討者と使用経験者の二元のクラスタ・
-  ブートストラップで求める（購入検討者の抽出回数で課題を重みづけ，課題の中では使用経験者の抽出回数で質問を
-  重みづける）．条件(3)は区間の上限が許容幅（30秒）を下回るときに満たす．感度分析として，提案の方式の欠測を
+  方式ごとに課題の値を平均し，差（提案 − 自由記述）の95%区間を，必要な情報が得られた割合と同じ二元のクラスタに
+  頑健な分散で求める．差は，知りたい情報ごとに割り当てた秒数を提案の方式の指示変数で，重み 1/（課題の知りたい情報の
+  件数）の最小二乗法で回帰した係数と同じであり，その推定関数を購入検討者，使用経験者，両方の組で合計する．
+  条件(3)は区間の上限が許容幅（30秒）を下回るときに満たす．感度分析として，提案の方式の欠測を
   両方式で観測した最大の回答時間で補う分析を併記する．
 
 判断：三つの条件をすべて満たせば「改善を確認」，そうでなければ「方式全体の改善は確定できなかった」．
@@ -50,8 +54,6 @@ import sqlite3
 import statistics
 from collections import Counter
 from typing import Any
-
-import numpy as np
 
 from . import answer, db, participation, scoring, stats, trial
 from .trial import TrialError
@@ -281,25 +283,21 @@ def time_analysis(tasks: list[dict[str, Any]], time_limit_sec: float) -> dict[st
 # --- 必要な情報が得られた割合（条件(2)） -----------------------------------------------
 
 
-def _info_diff(frames: list[dict[str, Any]], y: list[float], *, replicates: int, seed: int) -> dict[str, Any]:
-    """方式ごとの割合と差（提案 − 自由記述）と，購入検討者と使用経験者の二元のクラスタ・ブートストラップの区間."""
+def _info_diff(frames: list[dict[str, Any]], y: list[float]) -> dict[str, Any]:
+    """方式ごとの割合と差（提案 − 自由記述）と，購入検討者と使用経験者の二元のクラスタに頑健な分散による区間."""
     role = [f["condition"] == "role" for f in frames]
-    free = [f["condition"] == "free_text" for f in frames]
     shares = {}
-    for method, mask in (("role", role), ("free_text", free)):
-        vals = [v for v, m in zip(y, mask, strict=True) if m]
+    for method in METHODS:
+        vals = [v for v, f in zip(y, frames, strict=True) if f["condition"] == method]
         shares[method] = (sum(vals) / len(vals)) if vals else None
     diff = None if None in shares.values() else shares["role"] - shares["free_text"]
     result: dict[str, Any] = {"role": shares["role"], "free_text": shares["free_text"], "difference": diff,
-                              "low": None, "high": None}
+                              "low": None, "high": None, "half_width": None, "method": "cgm", "fallback": False}
     if diff is not None:
-        boot = stats.two_way_bootstrap(
-            stats.difference_statistic(stats.ratio_statistic(y, role), stats.ratio_statistic(y, free)),
-            stats.index_of([f["buyer"] for f in frames]),
-            stats.index_of([f["owner"] for f in frames]),
-            replicates=replicates, seed=seed,
-        )
-        result |= {"low": boot["low"], "high": boot["high"], "bootstrap": boot}
+        fit = stats.cluster_robust_ols(y, {"role": [float(r) for r in role]},
+                                       {"buyer": [f["buyer"] for f in frames], "owner": [f["owner"] for f in frames]},
+                                       target="role")
+        result |= stats.interval_fields(fit)
     return result
 
 
@@ -308,9 +306,7 @@ def _sensitivity_values(frames: list[dict[str, Any]], role_missing: int, free_mi
             else float(role_missing if f["condition"] == "role" else free_missing) for f in frames]
 
 
-def info_analysis(
-    frames: list[dict[str, Any]], *, replicates: int = stats.BOOTSTRAP_REPLICATES, seed: int = stats.BOOTSTRAP_SEED,
-) -> dict[str, Any]:
+def info_analysis(frames: list[dict[str, Any]]) -> dict[str, Any]:
     """必要な情報が得られた割合．frames は frame_analysis_rows の行."""
     counted = [f for f in frames if f["status"] not in OUTSIDE]
     decided = [f for f in counted if f["status"] in FINAL]
@@ -334,18 +330,15 @@ def info_analysis(
                         for kind in trial.FRAME_KINDS},
         }
     y = [float(f["status"] == "success") for f in decided]
-    main = _info_diff(decided, y, replicates=replicates, seed=seed)
+    main = _info_diff(decided, y)
     with_missing = decided + missing
     sensitivity = {}
     for key, role_v, free_v in (("missing_fail", 0, 0), ("missing_success", 1, 1),
                                 ("role_fail_free_success", 0, 1), ("role_success_free_fail", 1, 0)):
-        sensitivity[key] = _info_diff(with_missing, _sensitivity_values(with_missing, role_v, free_v),
-                                      replicates=replicates, seed=seed)
-    sensitivity["partial_ok"] = _info_diff(decided, [float(f["status"] in ("success", "partial")) for f in decided],
-                                           replicates=replicates, seed=seed)
+        sensitivity[key] = _info_diff(with_missing, _sensitivity_values(with_missing, role_v, free_v))
+    sensitivity["partial_ok"] = _info_diff(decided, [float(f["status"] in ("success", "partial")) for f in decided])
     completed = [f for f in decided if f["task_status"] == "completed"]
-    sensitivity["completed_only"] = _info_diff(completed, [float(f["status"] == "success") for f in completed],
-                                               replicates=replicates, seed=seed)
+    sensitivity["completed_only"] = _info_diff(completed, [float(f["status"] == "success") for f in completed])
     role_linked = [f for f in decided if f["condition"] == "role" and f["status"] != "no_question"]
     starts = {
         start: {**stats.share(sum(f["status"] == "success" for f in role_linked if f["start"] == start),
@@ -396,7 +389,12 @@ def burden_tasks(frames: list[dict[str, Any]], *, impute: dict[str, float]) -> l
     return out
 
 
-def _burden_estimate(frames: list[dict[str, Any]], impute: dict[str, float], *, replicates: int, seed: int) -> dict[str, Any]:
+def _burden_estimate(frames: list[dict[str, Any]], impute: dict[str, float]) -> dict[str, Any]:
+    """方式ごとの課題の値の平均と差（提案 − 自由記述），購入検討者と使用経験者の二元のクラスタに頑健な分散による区間.
+
+    差は，知りたい情報ごとの秒数（contribution）を提案の方式の指示変数で，重み 1/（課題の知りたい情報の件数）の
+    最小二乗法で回帰した係数に等しい（重みつきの平均が課題の値の平均になる）．
+    """
     frames = [dict(f) for f in frames]
     tasks = burden_tasks(frames, impute=impute)
     used = [f for f in frames if f["status"] not in OUTSIDE]
@@ -406,38 +404,20 @@ def _burden_estimate(frames: list[dict[str, Any]], impute: dict[str, float], *, 
         means[method] = (sum(vals) / len(vals)) if vals else None
     diff = None if None in means.values() else means["role"] - means["free_text"]
     result: dict[str, Any] = {"role": means["role"], "free_text": means["free_text"], "difference": diff,
-                              "low": None, "high": None, "tasks": tasks, "frames": used}
+                              "low": None, "high": None, "half_width": None, "method": "cgm", "fallback": False,
+                              "tasks": tasks, "frames": used}
     if diff is None:
         return result
-    keys = sorted({(f["buyer"], f["phase"]) for f in used})
-    task_of = {k: i for i, k in enumerate(keys)}
-    membership = np.zeros((len(used), len(keys)))
-    for i, f in enumerate(used):
-        membership[i, task_of[(f["buyer"], f["phase"])]] = 1.0
-    sizes = membership.sum(axis=0)
-    value = np.array([f["contribution"] for f in used])
-    method_of = {(f["buyer"], f["phase"]): f["condition"] for f in used}
-    task_role = np.array([method_of[k] == "role" for k in keys])
-
-    def stat(wa: np.ndarray, wb: np.ndarray) -> np.ndarray:
-        with np.errstate(invalid="ignore", divide="ignore"):
-            per_task = ((wb * value) @ membership) / (wb @ membership)  # 課題の中は使用経験者の抽出回数で重みづけ
-            buyer_w = (wa @ membership) / sizes  # 購入検討者の抽出回数（課題の中では同じ値）
-            ok = np.isfinite(per_task)
-            out = []
-            for mask in (task_role, ~task_role):
-                w = np.where(ok & mask, buyer_w, 0.0)
-                out.append((np.where(ok & mask, per_task, 0.0) * w).sum(axis=1) / w.sum(axis=1))
-            return out[0] - out[1]
-
-    boot = stats.two_way_bootstrap(stat, stats.index_of([f["buyer"] for f in used]),
-                                   stats.index_of([f["owner"] for f in used]), replicates=replicates, seed=seed)
-    return result | {"low": boot["low"], "high": boot["high"], "bootstrap": boot}
+    items = Counter((f["buyer"], f["phase"]) for f in used)
+    fit = stats.cluster_robust_ols(
+        [f["contribution"] for f in used], {"role": [float(f["condition"] == "role") for f in used]},
+        {"buyer": [f["buyer"] for f in used], "owner": [f["owner"] for f in used]},
+        target="role", weights=[1.0 / items[(f["buyer"], f["phase"])] for f in used],
+    )
+    return result | stats.interval_fields(fit)
 
 
-def burden_analysis(
-    frames: list[dict[str, Any]], *, replicates: int = stats.BOOTSTRAP_REPLICATES, seed: int = stats.BOOTSTRAP_SEED,
-) -> dict[str, Any]:
+def burden_analysis(frames: list[dict[str, Any]]) -> dict[str, Any]:
     """知りたい情報1件あたりの回答時間．欠測は同じ方式の質問ごとの回答時間の平均で補う."""
     observed: dict[str, list[float]] = {m: [] for m in METHODS}
     seen: set[str] = set()
@@ -447,13 +427,13 @@ def burden_analysis(
             seen.add(f["request_id"])
     every = [x for v in observed.values() for x in v]
     if not every:
-        return {"role": None, "free_text": None, "difference": None, "low": None, "high": None, "condition": None,
+        return {"role": None, "free_text": None, "difference": None, "low": None, "high": None, "half_width": None,
+                "method": "cgm", "fallback": False, "condition": None,
                 "margin": MARGIN_BURDEN, "by_method": {}, "impute": {}, "sensitivity": None, "tasks": [], "frames": []}
     mean_all = sum(every) / len(every)
     impute = {m: (sum(v) / len(v)) if v else mean_all for m, v in observed.items()}
-    main = _burden_estimate(frames, impute, replicates=replicates, seed=seed)
-    sensitivity = _burden_estimate(frames, {"role": max(every), "free_text": impute["free_text"]},
-                                   replicates=replicates, seed=seed)
+    main = _burden_estimate(frames, impute)
+    sensitivity = _burden_estimate(frames, {"role": max(every), "free_text": impute["free_text"]})
     by_method = {}
     for method in METHODS:
         mine = [f for f in main["frames"] if f["condition"] == method]
@@ -466,13 +446,14 @@ def burden_analysis(
         }
     condition = None if main["high"] is None else bool(main["high"] < MARGIN_BURDEN)
     return {
-        **{k: main[k] for k in ("role", "free_text", "difference", "low", "high")},
-        "bootstrap": main.get("bootstrap"),
+        **{k: main[k] for k in ("role", "free_text", "difference", "low", "high", "half_width", "method", "fallback")},
+        "interval": main.get("interval"),
         "condition": condition,
         "margin": MARGIN_BURDEN,
         "by_method": by_method,
         "impute": impute,
-        "sensitivity": {k: sensitivity[k] for k in ("role", "free_text", "difference", "low", "high")}
+        "sensitivity": {k: sensitivity[k] for k in ("role", "free_text", "difference", "low", "high", "half_width",
+                                                    "method", "fallback")}
         | {"role_imputed_with": max(every),
            "condition": None if sensitivity["high"] is None else bool(sensitivity["high"] < MARGIN_BURDEN)},
         "tasks": main["tasks"],
@@ -556,10 +537,7 @@ def order_summary(frames: list[dict[str, Any]]) -> dict[str, Any]:
 # --- まとめ --------------------------------------------------------------------------
 
 
-def analyze(
-    conn: sqlite3.Connection, experiment_id: str, *,
-    replicates: int = stats.BOOTSTRAP_REPLICATES, seed: int = stats.BOOTSTRAP_SEED,
-) -> dict[str, Any]:
+def analyze(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any]:
     """研究2の分析のすべて（G1）."""
     plan = trial.plan(conn, experiment_id)
     if plan["ui"]["design"] != "within":
@@ -569,13 +547,13 @@ def analyze(
     tasks = task_rows(conn, experiment_id)
     frames = frame_analysis_rows(conn, experiment_id)
     time = time_analysis(tasks, float(plan["settings"]["time_limit_minutes"]) * 60.0)
-    info = info_analysis(frames, replicates=replicates, seed=seed)
-    burden = burden_analysis(frames, replicates=replicates, seed=seed)
+    info = info_analysis(frames)
+    burden = burden_analysis(frames)
     mapped = scoring.uses_mapping(conn, experiment_id)
     return {
         "experiment_id": experiment_id,
-        "settings": {"replicates": replicates, "seed": seed, "alpha": ALPHA, "margin_information": MARGIN_INFO,
-                     "margin_burden": MARGIN_BURDEN},
+        "settings": {"interval": "cgm", "interval_label": INTERVAL_NOTE, "correction": stats.CLUSTER_CORRECTION,
+                     "alpha": ALPHA, "margin_information": MARGIN_INFO, "margin_burden": MARGIN_BURDEN},
         "time": time,
         "information": info,
         "burden": burden,
@@ -593,7 +571,19 @@ def analyze(
 SUMMARY_COLUMNS = ["key", "label", "method", "value", "k", "n", "low", "high", "note"]
 """集計の表の列．method は role，free_text，difference（提案 − 自由記述）か空．割合は0〜1，時間は秒."""
 
-BOOT_NOTE = "購入検討者と使用経験者の二元のクラスタ・ブートストラップ（パーセンタイル法）"
+INTERVAL_NOTE = ("購入検討者と使用経験者の二元のクラスタに頑健な分散（Cameron, Gelbach and Miller）．"
+                 "t 分布（自由度 min(購入検討者, 使用経験者) − 1）")
+
+
+def _interval_note(v: dict[str, Any]) -> str:
+    """区間の求め方と，自由度と，分散を置き換えたか."""
+    detail = v.get("interval") or {}
+    note = INTERVAL_NOTE
+    if detail.get("df") is not None:
+        note += f"．自由度 {detail['df']}"
+    if v.get("fallback"):
+        note += "．二元の分散が負になったため，一元の分散の大きいほうを使った"
+    return note
 
 
 def _row(key: str, label: str, method: str = "", **values: Any) -> dict[str, Any]:
@@ -639,7 +629,7 @@ def info_summary_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
         ]
     m = i["main"]
     rows.append(_row("difference", "必要な情報が得られた割合の差（提案 − 自由記述）", "difference", value=m["difference"],
-                     low=m["low"], high=m["high"], note=BOOT_NOTE))
+                     low=m["low"], high=m["high"], note=_interval_note(m)))
     for key, label in SENSITIVITY_LABELS.items():
         s = i["sensitivity"][key]
         rows.append(_row(f"sensitivity_{key}", f"感度分析：{label}", "difference", value=s["difference"], low=s["low"], high=s["high"],
@@ -684,7 +674,7 @@ def burden_summary_rows(result: dict[str, Any]) -> list[dict[str, Any]]:
                          n=v["tasks"], note="補った件数：" + ("，".join(f"{k} {n}件" for k, n in v["imputed"].items()) or "なし")
                          + f"．質問ごとの回答時間の平均 {v['question_mean_sec']}秒（{v['questions_timed']}問）"))
     rows.append(_row("difference", "知りたい情報1件あたりの回答時間の差（提案 − 自由記述）", "difference",
-                     value=b["difference"], low=b["low"], high=b["high"], note=BOOT_NOTE))
+                     value=b["difference"], low=b["low"], high=b["high"], note=_interval_note(b)))
     s = b.get("sensitivity")
     if s:
         rows.append(_row("sensitivity_max", "感度分析：提案の方式の欠測を観測した最大の回答時間で補う", "difference",

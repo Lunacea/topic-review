@@ -414,7 +414,7 @@ def cmd_score_summary(args, settings: Settings) -> int:
 
 
 def cmd_score_analysis(args, settings: Settings) -> int:
-    result = study2.analyze(_conn(settings), args.experiment, replicates=args.replicates, seed=args.seed)
+    result = study2.analyze(_conn(settings), args.experiment)
     for key in ("tasks", "frames"):
         result.pop(key)
     result["burden"].pop("frames", None)
@@ -459,7 +459,7 @@ def cmd_owner_choices(args, settings: Settings) -> int:
 
 def cmd_owner_a1(args, settings: Settings) -> int:
     conn = _conn(settings)
-    result = study1.analyze(conn, args.experiment, min_posted=args.min_posted, replicates=args.replicates, seed=args.seed)
+    result = study1.analyze(conn, args.experiment, min_posted=args.min_posted)
     if args.mentions_out:
         _write_csv(args.mentions_out, study1.MENTION_COLUMNS, result["mentions"])
     if args.table:
@@ -500,7 +500,7 @@ def cmd_power(args, settings: Settings) -> int:
         answer_sd_log=args.answer_sd_log,
         sd_owner_time=args.sd_owner_time,
     )
-    _out([power.simulate_within(sc, n, reps=args.reps, seed=args.seed, boot=args.boot) for n in args.n])
+    _out([power.simulate_within(sc, n, reps=args.reps, seed=args.seed) for n in args.n])
     return 0
 
 
@@ -884,8 +884,6 @@ def build_parser() -> argparse.ArgumentParser:
         "補助指標）．表は score table --name analysis-* で書き出す",
     )
     p.add_argument("--experiment", required=True)
-    p.add_argument("--replicates", type=int, default=stats.BOOTSTRAP_REPLICATES, help="ブートストラップの反復回数")
-    p.add_argument("--seed", type=int, default=stats.BOOTSTRAP_SEED, help="ブートストラップの乱数の種")
     p.set_defaults(func=cmd_score_analysis)
 
     p = score_sub.add_parser(
@@ -937,7 +935,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--within", action="store_true", help="互換のための指定（現在の設計の試算は指定しなくても行う）")
     p.add_argument("--n", type=int, nargs="+", default=list(power.WITHIN_NS), help="購入検討者の数（4の倍数で順序が釣り合う）")
     p.add_argument("--reps", type=int, default=500, help="シミュレーションの反復回数")
-    p.add_argument("--boot", type=int, default=power.BOOT_REPLICATES, help="各反復のブートストラップの反復回数")
     p.add_argument("--seed", type=int, default=7)
     p.add_argument("--owners", type=int, help="使用経験者の数（省くと質問の総数 ÷ 一人の質問数の切り上げ．12名で8名）")
     p.add_argument("--questions-per-owner", type=int, help="使用経験者一人の質問数の目安（既定 6）")
@@ -1043,8 +1040,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--mentions-out", help="記述箇所ごとの行をCSVに書く")
     p.add_argument("--table", choices=list(study1.TABLES), help="書き出す集計の表（--out と使う）")
     p.add_argument("--out", help="--table の書き出し先")
-    p.add_argument("--replicates", type=int, default=stats.BOOTSTRAP_REPLICATES, help="ブートストラップの反復回数")
-    p.add_argument("--seed", type=int, default=stats.BOOTSTRAP_SEED, help="ブートストラップの乱数の種")
     p.set_defaults(func=cmd_owner_a1)
 
     judge_parser = sub.add_parser("judge", help="研究1の第二段階（購入検討者による当てはまりの判断）")

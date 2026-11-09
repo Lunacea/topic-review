@@ -2,7 +2,7 @@
 
 現在の設計の試算が，購入検討者12名・知りたい情報4件・使用経験者8名（一人6問）の割り付けを再現すること，
 同じ知りたい情報の二つの方式の質問を同じ使用経験者に回さないこと，作成時間の検定が study2 と同じ値になること，
-区間が study2 の二元のクラスタ・ブートストラップとおおよそ一致すること，帰無仮説のもとで水準を保つこと，
+区間が study2 の二元のクラスタに頑健な分散と同じ値になること，帰無仮説のもとで水準を保つこと，
 種を固定すれば同じ結果になること，コマンドの出力とヘルプを確かめる．
 """
 
@@ -11,7 +11,7 @@ import json
 import numpy as np
 import pytest
 
-from review_study import cli, power, study2
+from review_study import cli, power, stats, study2
 
 # --- 以前の設計（記録として残す試算の部品） ---------------------------------------------
 
@@ -50,12 +50,11 @@ def test_the_dataset_reproduces_the_allocation_and_keeps_both_methods_of_an_item
     assert power.simulate_dataset(power.WithinScenario(), 24, 2, np.random.default_rng(1))["owners"] == 16
 
 
-def test_the_time_test_matches_study2_and_the_bootstrap_matches_the_main_analysis():
+def test_the_time_test_and_the_cgm_intervals_match_study2():
     sc = power.WithinScenario()
     data = power.simulate_dataset(sc, 12, 6, np.random.default_rng(3))
     time = power._time_condition(data, sc.time_limit_sec)
-    ci = power.bootstrap_intervals(data, np.random.default_rng(1), replicates=1000)
-    ratios = {"info": [], "burden": []}
+    ci = power.cgm_intervals(data)
     for r in range(6):
         tasks, frames = power.frames_for_study2(data, r, sc.time_limit_sec)
         for key, censor in (("main", None), ("censored", sc.time_limit_sec)):
@@ -63,28 +62,42 @@ def test_the_time_test_matches_study2_and_the_bootstrap_matches_the_main_analysi
             assert time[f"{key}_estimate"][r] == pytest.approx(fit["estimate"])
             assert bool(time[key][r]) == bool(fit["significant_shorter"])
         y = [float(f["status"] == "success") for f in frames]
-        info = study2._info_diff(frames, y, replicates=1000, seed=1)
-        burden = study2._burden_estimate(frames, {"role": 120.0, "free_text": 120.0}, replicates=1000, seed=1)
-        assert ci["info"][r] == pytest.approx(info["difference"]) and ci["burden"][r] == pytest.approx(burden["difference"])
-        ratios["info"].append((info["high"] - info["low"]) / (ci["info_high"][r] - ci["info_low"][r]))
-        ratios["burden"].append((burden["high"] - burden["low"]) / (ci["burden_high"][r] - ci["burden_low"][r]))
-    # 反復を減らしても，区間の幅は本分析の区間とおおよそ一致する
-    assert 0.85 < np.mean(ratios["info"]) < 1.15 and 0.85 < np.mean(ratios["burden"]) < 1.15
+        info = study2._info_diff(frames, y)
+        burden = study2._burden_estimate(frames, {"role": 120.0, "free_text": 120.0})
+        # 配列でまとめた計算は，本分析の区間と同じ値になる
+        for key, main in (("info", info), ("burden", burden)):
+            assert ci[key][r] == pytest.approx(main["difference"])
+            assert ci[f"{key}_low"][r] == pytest.approx(main["low"]) and ci[f"{key}_high"][r] == pytest.approx(main["high"])
+            assert bool(ci[f"{key}_fallback"][r]) == main["fallback"] and ci[f"{key}_df"][r] == main["interval"]["df"]
+
+
+def test_the_cgm_interval_is_narrower_than_the_two_way_bootstrap_with_few_clusters():
+    data = power.simulate_dataset(power.WithinScenario(), 12, 4, np.random.default_rng(5))
+    ci = power.cgm_intervals(data)
+    for r in range(4):
+        _, frames = power.frames_for_study2(data, r, 480.0)
+        y = [float(f["status"] == "success") for f in frames]
+        role = [f["condition"] == "role" for f in frames]
+        boot = stats.two_way_bootstrap(
+            stats.difference_statistic(stats.ratio_statistic(y, role), stats.ratio_statistic(y, [not m for m in role])),
+            stats.index_of([f["buyer"] for f in frames]), stats.index_of([f["owner"] for f in frames]),
+            replicates=500, seed=1)
+        assert ci["info_half_width"][r] < (boot["high"] - boot["low"]) / 2
 
 
 def test_the_simulation_keeps_the_time_level_under_the_null_and_reports_each_condition():
-    null = power.simulate_within(power.WithinScenario(time_ratio=1.0), 12, reps=400, seed=2, boot=50)
+    null = power.simulate_within(power.WithinScenario(time_ratio=1.0), 12, reps=400, seed=2)
     assert null["p_time_main"] <= 0.08 and null["p_time"] <= null["p_time_main"]
     easy = power.simulate_within(
-        power.WithinScenario(time_ratio=0.5, p_role=0.9, p_free=0.6, answer_diff_sec=-60.0), 24, reps=100, seed=2, boot=50
+        power.WithinScenario(time_ratio=0.5, p_role=0.9, p_free=0.6, answer_diff_sec=-60.0), 24, reps=100, seed=2
     )
     assert easy["p_time"] > 0.9 and easy["p_information"] > 0.5 and easy["p_burden"] > 0.5
     assert easy["p_all"] <= min(easy["p_time"], easy["p_information"], easy["p_burden"])
-    small = power.simulate_within(power.WithinScenario(), 12, reps=100, seed=4, boot=50)
-    large = power.simulate_within(power.WithinScenario(), 24, reps=100, seed=4, boot=50)
+    small = power.simulate_within(power.WithinScenario(), 12, reps=100, seed=4)
+    large = power.simulate_within(power.WithinScenario(), 24, reps=100, seed=4)
     assert large["half_width_information"] < small["half_width_information"]
     assert large["half_width_burden"] < small["half_width_burden"]
-    assert small == power.simulate_within(power.WithinScenario(), 12, reps=100, seed=4, boot=50)  # 種で決まる
+    assert small == power.simulate_within(power.WithinScenario(), 12, reps=100, seed=4)  # 種で決まる
     assert small["margins"] == {"information": -0.1, "burden_sec": 30.0, "alpha_time": 0.05}
     assert small["owners"] == 8 and small["questions_per_owner"] == 6.0 and "仮の値" in small["note"]
     with pytest.raises(ValueError):
@@ -92,12 +105,13 @@ def test_the_simulation_keeps_the_time_level_under_the_null_and_reports_each_con
 
 
 def test_the_command_prints_one_row_per_size_and_the_help_works(capsys):
-    assert cli.main(["power", "--within", "--n", "12", "16", "--reps", "40", "--boot", "30", "--p-role", "0.5"]) == 0
+    assert cli.main(["power", "--within", "--n", "12", "16", "--reps", "40", "--p-role", "0.5"]) == 0
     rows = json.loads(capsys.readouterr().out)
     assert [r["buyers"] for r in rows] == [12, 16] and rows[0]["assumptions"]["p_role"] == 0.5
-    assert {"p_time", "p_information", "p_burden", "p_all", "half_width_information", "half_width_burden"} <= set(rows[0])
+    assert {"p_time", "p_information", "p_burden", "p_all", "half_width_information", "half_width_burden",
+            "fallback_information", "fallback_burden"} <= set(rows[0]) and rows[0]["interval"] == "cgm"
     with pytest.raises(SystemExit) as exc:
         cli.main(["power", "--help"])
     assert exc.value.code == 0
     out = capsys.readouterr().out
-    assert "--p-spec" not in out and "--procedure" not in out and "三つの条件" in out
+    assert "--p-spec" not in out and "--procedure" not in out and "--boot" not in out and "三つの条件" in out

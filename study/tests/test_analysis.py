@@ -1,6 +1,7 @@
 """研究1（A4）と研究2（G1）の分析（S10.8）.
 
-統計の計算（Wilson の区間，t 分布，最小二乗法，二元のクラスタ・ブートストラップ）を既知の値と手計算で確かめ，
+統計の計算（Wilson の区間，t 分布，最小二乗法，一元と二元のクラスタに頑健な分散，二元のクラスタ・ブートストラップ）を
+既知の値と手計算で確かめ，
 研究1の記述箇所ごとの割合と差，情報が得られた記述箇所，主な結果の二つの数，研究1と研究2の順で分けた割合，
 研究2の作成時間の検定と打ち切りの感度分析（制限時間で終えた課題は未完了），必要な情報が得られた割合の差と
 種類ごとの件数，欠測の四つの感度分析，知りたい情報1件あたりの回答時間，三つの条件による判断，補助指標を
@@ -91,6 +92,85 @@ def test_two_way_bootstrap_is_deterministic_with_the_seed_and_weights_units_inde
     assert np.all(seen["wb"][:, [0, 1]].sum(axis=1) == 2)
 
 
+# --- クラスタに頑健な分散（Cameron, Gelbach and Miller） --------------------------------------
+
+
+def test_singleton_clusters_reduce_to_hc1_in_one_and_two_dimensions():
+    # 群の平均は 1.5 と 5.5，残差は ±0.5，±1.5．HC0 = (0.25 + 0.25)/2² + (2.25 + 2.25)/2² = 1.25．
+    # 補正 G/(G−1)・(N−1)/(N−K) は G = N = 4，K = 2 で 4/2 になり，HC1 = 2.5
+    y, d = [1, 2, 4, 7], [0, 0, 1, 1]
+    one = stats.cluster_robust_ols(y, {"d": d}, {"i": [1, 2, 3, 4]}, target="d")
+    assert one["estimate"] == pytest.approx(4.0) and one["se"] ** 2 == pytest.approx(2.5)
+    assert one["method"] == "cluster" and one["df"] == 3 and one["fallback"] is False
+    assert one["crit"] == pytest.approx(stats.t_ppf(0.975, 3))
+    assert one["low"] == pytest.approx(4.0 - one["crit"] * math.sqrt(2.5)) and one["half_width"] == pytest.approx(
+        one["crit"] * math.sqrt(2.5))
+    # 二元でも両方の次元が一つだけのクラスタなら V_A + V_B − V_{A∩B} = 2.5 + 2.5 − 2.5
+    two = stats.cluster_robust_ols(y, {"d": d}, {"a": [1, 2, 3, 4], "b": ["w", "x", "y", "z"]}, target="d")
+    assert two["method"] == "cgm" and two["se"] ** 2 == pytest.approx(2.5)
+    assert two["variance"] == pytest.approx({"a": 2.5, "b": 2.5, "a∩b": 2.5, "combined": 2.5})
+    # 値が空の観測は一つだけのクラスタ（同じ結果）
+    assert stats.cluster_robust_ols(y, {"d": d}, {"i": ["", None, "", None]}, target="d")["se"] ** 2 == pytest.approx(2.5)
+    assert stats.correction_factor(4, 4, 2) == pytest.approx(2.0) and math.isnan(stats.correction_factor(1, 4, 2))
+
+
+def test_one_way_and_two_way_cluster_variance_match_hand_calculations():
+    # 切片だけ：平均3，残差 (−2, 0, −1, 3)，推定関数は残差 / 4
+    y = [1, 3, 2, 6]
+    a = ["a", "a", "b", "b"]
+    b = ["x", "y", "x", "y"]
+    one = stats.cluster_robust_ols(y, {}, {"a": a})
+    # クラスタの和 −2/4 と 2/4．二乗和 0.5 に補正 2/1・3/3 = 2 を掛けて 1.0
+    assert one["estimate"] == pytest.approx(3.0) and one["se"] ** 2 == pytest.approx(1.0) and one["df"] == 1
+    two = stats.cluster_robust_ols(y, {}, {"a": a, "b": b})
+    # V_a = 1.0．V_b：和 −3/4 と 3/4 → 9/8 × 2 = 2.25．V_{a∩b}：(4 + 0 + 1 + 9)/16 × 4/3 = 7/6
+    assert two["variance"]["a"] == pytest.approx(1.0) and two["variance"]["b"] == pytest.approx(2.25)
+    assert two["variance"]["a∩b"] == pytest.approx(7 / 6)
+    assert two["se"] ** 2 == pytest.approx(1.0 + 2.25 - 7 / 6) and two["fallback"] is False and two["psd"] is True
+    assert two["df"] == 1 and two["groups"] == {"a": 2, "b": 2, "a∩b": 4}  # 自由度は min(2, 2) − 1
+
+
+def test_a_negative_two_way_variance_falls_back_to_the_larger_one_way_variance():
+    # 平均1.25，残差 (1.75, −1.25, −1.25, 0.75)．V_a = V_b = 2 × 2 × (0.5/4)² = 0.0625，
+    # V_{a∩b} = (3.0625 + 1.5625 + 1.5625 + 0.5625)/16 × 4/3 = 0.5625．V = −0.4375 < 0
+    fit = stats.cluster_robust_ols([3, 0, 0, 2], {}, {"a": ["a", "a", "b", "b"], "b": ["x", "y", "x", "y"]})
+    assert fit["variance"]["a∩b"] == pytest.approx(0.5625)
+    assert fit["fallback"] is True and fit["psd"] is False and fit["se"] ** 2 == pytest.approx(0.0625)
+    v, fallback = stats.cgm_combine(np.array([1.0, 0.0, 0.0]), np.array([2.0, 0.0, 0.5]), np.array([0.5, 0.0, 1.0]))
+    assert v.tolist() == [2.5, 0.0, 0.5] and fallback.tolist() == [False, False, True]  # すべて0は置き換えとしない
+
+
+def test_weighted_cluster_variance_matches_the_influence_function_of_the_task_mean_difference():
+    # 課題ごとの平均の差（提案 − 自由記述）は，重み 1/件数 の最小二乗法の係数に等しい．
+    # 課題は (t1: 2件, t2: 1件) が提案，(t3: 2件, t4: 1件) が自由記述
+    buyer = ["b1", "b1", "b2", "b1", "b1", "b2"]
+    owner = ["o1", "o2", "o1", "o2", "", "o1"]
+    role = np.array([1, 1, 1, 0, 0, 0], dtype=float)
+    y = np.array([2.0, 4.0, 6.0, 1.0, 3.0, 5.0])
+    m = np.array([2, 2, 1, 2, 2, 1], dtype=float)
+    fit = stats.cluster_robust_ols(y, {"role": role}, {"buyer": buyer, "owner": owner}, target="role", weights=1 / m)
+    assert fit["estimate"] == pytest.approx((3 + 6) / 2 - (2 + 5) / 2)
+    # 推定関数 ψ_i = w_i e_i (D_i/W_提案 − (1 − D_i)/W_自由記述) を別に計算する
+    w = 1 / m
+    means = {g: (w * y)[role == g].sum() / w[role == g].sum() for g in (0.0, 1.0)}
+    e = y - np.array([means[g] for g in role])
+    psi = w * e * np.where(role == 1, 1 / w[role == 1].sum(), -1 / w[role == 0].sum())
+
+    def part(labels):
+        keys = [lab if lab else f"single{i}" for i, lab in enumerate(labels)]
+        sums = {}
+        for k_, v in zip(keys, psi, strict=True):
+            sums[k_] = sums.get(k_, 0.0) + v
+        g = len(sums)
+        return g / (g - 1) * 5 / 4 * sum(v * v for v in sums.values())
+
+    va, vb = part(buyer), part(owner)
+    vab = part([f"{x}|{o}" if o else "" for x, o in zip(buyer, owner, strict=True)])
+    expected, fallback = stats.cgm_combine(va, vb, vab)
+    assert fit["se"] ** 2 == pytest.approx(expected) and fit["fallback"] == fallback
+    assert fit["df"] == 1  # 購入検討者2人，値を持つ使用経験者2人
+
+
 # --- 研究1（A4） ------------------------------------------------------------------------
 
 
@@ -119,7 +199,7 @@ def test_study1_rows_give_the_share_wilson_interval_difference_coverage_and_main
     assert (m1["same_owner_first"], m1["answers_owner_first"], m1["same_answer_first"], m1["answers_answer_first"]) == (1, 2, 2, 2)
     assert m2["same_share"] is None and m2["posted_share"] == 1.0 and m2["difference"] is None  # 回答がなければ差は求めない
     assert m3["posted_share"] is None and m3["difference"] is None and m3["no_posted_but_answer"] == 1
-    result = study1.summarize(mentions, rows, replicates=400, seed=3)
+    result = study1.summarize(mentions, rows)
     assert result["coverage"] == {"direct": 2, "posted": 2, "both": 1, "posted_no_mention": 1}
     assert result["coverage_share"]["posted"]["share"] == pytest.approx(2 / 3)
     assert result["main"] == {"no_posted_but_answer": 1, "opposite_any": 1}
@@ -129,11 +209,13 @@ def test_study1_rows_give_the_share_wilson_interval_difference_coverage_and_main
     assert result["distribution"]["answers"]["histogram"] == {0: 1, 2: 1, 4: 1}
     pooled = result["pooled"]
     assert (pooled["k"], pooled["n"], pooled["owners"], pooled["mentions"]) == (5, 6, 4, 2)
-    assert pooled["low"] <= 5 / 6 <= pooled["high"] and pooled["bootstrap"]["seed"] == 3
+    assert pooled["low"] <= 5 / 6 <= pooled["high"] <= 1.0 and pooled["method"] == "cgm" and pooled["fallback"] in (True, False)
+    fit = stats.cluster_robust_ols([1, 1, 1, 0, 1, 1], {}, {"owner": ["o1", "o2", "o3", "o4", "o1", "o2"],
+                                                         "mention": ["m1", "m1", "m1", "m1", "m3", "m3"]})
+    assert pooled["interval"]["se"] == pytest.approx(fit["se"]) and pooled["interval"]["df"] == 1  # min(4, 2) − 1
     assert result["by_order"]["owner_first"]["k"] == 2 and result["by_order"]["owner_first"]["n"] == 3
     assert result["by_order"]["answer_first"]["share"] == 1.0 and result["by_order"][""]["n"] == 0
-    assert study1.summarize(mentions, rows, replicates=400, seed=3)["pooled"] == pooled  # 種を固定すれば同じ区間
-    assert "使用経験者と記述箇所" in result["method"]["pooled_interval"]
+    assert "使用経験者と記述箇所の二元のクラスタに頑健な分散" in result["method"]["pooled_interval"]
     labels_out = {r["key"]: r for r in study1.summary_rows({**result, "mentions_excluded": 0})}
     assert labels_out["pooled_same_share"]["label"] == "同じ経験をしたと回答した人の割合（全体）"
     assert labels_out["no_posted_but_answer"]["value"] == 1
@@ -154,7 +236,7 @@ def test_study1_from_records_uses_the_final_posted_judgments_and_shows_on_the_ow
 
     for pass_ in ("1", "2"):
         owner.import_posted_pass(conn, material_id, pass_, _fill(owner.posted_sheet(conn, material_id, pass_), "label", rule))
-    result = owner.a1_analysis(conn, exp, replicates=200)
+    result = owner.a1_analysis(conn, exp)
     row = next(m for m in result["mentions"] if m["mention_key"] == "p1m4")
     assert (row["consistent"], row["inconsistent"], row["not_experienced"]) == (2, 1, 1)
     assert row["same_share"] == pytest.approx(2 / 3) and row["posted_share"] == 0.5
@@ -181,7 +263,7 @@ def test_study1_cli_combines_plans_and_writes_tables(conn, settings, tmp_path, c
             for i, s in enumerate(slots)]
     out = tmp_path / "summary.csv"
     capsys.readouterr()
-    args = ["--db", str(settings.db_path), "owner", "a1", "--replicates", "50"]
+    args = ["--db", str(settings.db_path), "owner", "a1"]
     for e in exps:
         args += ["--experiment", e]
     assert cli.main([*args, "--table", "a1-summary", "--out", str(out)]) == 0
@@ -267,7 +349,7 @@ def _frames() -> list[dict]:
 def test_information_rate_counts_missing_reasons_types_starts_and_four_missing_sensitivities():
     frames = [*_frames(), _frame("f6", "b1", 1, "role", "insufficient", "pending", "o1", None, "r6"),
               _frame("x1", "b3", 1, "role", "insufficient", "incomplete")]
-    result = study2.info_analysis(frames, replicates=300, seed=4)
+    result = study2.info_analysis(frames)
     role, free = result["by_method"]["role"], result["by_method"]["free_text"]
     assert (role["k"], role["n"], free["k"], free["n"]) == (2, 4, 1, 4)  # 欠測と未確定と対象外は分母に含めない
     assert role["missing"] == 1 and role["missing_share"] == pytest.approx(1 / 5) and role["undetermined"] == 1
@@ -278,7 +360,15 @@ def test_information_rate_counts_missing_reasons_types_starts_and_four_missing_s
     assert (free["by_kind"]["insufficient"]["k"], free["by_kind"]["insufficient"]["n"]) == (0, 3)
     assert free["by_kind"]["unwritten"]["low"] == stats.wilson(1, 1)[0]
     assert result["main"]["difference"] == pytest.approx(0.25)
-    assert result["main"]["low"] <= 0.25 <= result["main"]["high"]
+    assert result["main"]["low"] <= 0.25 <= result["main"]["high"] and result["main"]["method"] == "cgm"
+    decided = [f for f in frames if f["status"] in study2.FINAL]
+    fit = stats.cluster_robust_ols([float(f["status"] == "success") for f in decided],
+                                   {"role": [float(f["condition"] == "role") for f in decided]},
+                                   {"buyer": [f["buyer"] for f in decided], "owner": [f["owner"] for f in decided]},
+                                   target="role")
+    assert fit["estimate"] == pytest.approx(0.25)  # 割合の差は回帰の係数に等しい
+    assert result["main"]["low"] == pytest.approx(fit["low"]) and result["main"]["fallback"] == fit["fallback"]
+    assert result["main"]["half_width"] == pytest.approx(fit["half_width"]) and result["main"]["interval"]["df"] == 1
     s = result["sensitivity"]
     assert s["missing_fail"]["difference"] == pytest.approx(0.4 - 0.2)
     assert s["missing_success"]["difference"] == pytest.approx(0.6 - 0.4)
@@ -289,11 +379,10 @@ def test_information_rate_counts_missing_reasons_types_starts_and_four_missing_s
     assert result["starts"]["passage"]["k"] == 1 and result["starts"]["attribute"]["n"] == 2
     assert result["starts"]["no_question"]["n"] == 1
     assert result["condition"] == (result["main"]["low"] > -0.10)
-    assert study2.info_analysis(frames, replicates=300, seed=4)["main"] == result["main"]  # 種を固定すれば同じ区間
 
 
 def test_burden_sums_shown_questions_once_imputes_missing_times_and_divides_by_the_items():
-    result = study2.burden_analysis(_frames(), replicates=300, seed=4)
+    result = study2.burden_analysis(_frames())
     tasks = {(t["buyer"], t["condition"]): t for t in result["tasks"]}
     # 提案：b1 は 60秒と質問なし（0秒）を2件で割る．b2 は 40秒と，記録のない時間と割り付け漏れを提案の平均 50秒で補う
     assert tasks[("b1", "role")]["per_item_sec"] == pytest.approx(30.0)
@@ -304,13 +393,13 @@ def test_burden_sums_shown_questions_once_imputes_missing_times_and_divides_by_t
     assert tasks[("b2", "free_text")]["per_item_sec"] == pytest.approx(25.0)
     assert result["role"] == pytest.approx((30 + 140 / 3) / 2) and result["free_text"] == pytest.approx(35.0)
     assert result["difference"] == pytest.approx((30 + 140 / 3) / 2 - 35)
-    assert result["low"] <= result["difference"] <= result["high"]
+    assert result["low"] <= result["difference"] <= result["high"] and result["method"] == "cgm"
+    assert result["high"] - result["low"] == pytest.approx(2 * result["half_width"])
     assert result["by_method"]["role"]["imputed"] == {"time_not_recorded": 1, "not_assigned": 1}
     assert result["by_method"]["free_text"]["imputed"] == {"not_collected": 1}
     assert result["sensitivity"]["role_imputed_with"] == 90.0
     assert result["sensitivity"]["role"] == pytest.approx((30 + 220 / 3) / 2)  # 提案の欠測を最大の 90秒で補う
     assert result["condition"] == (result["high"] < 30)
-    assert study2.burden_analysis(_frames(), replicates=300, seed=4)["low"] == result["low"]
 
 
 def test_the_decision_needs_all_three_conditions():
@@ -385,7 +474,7 @@ def test_an_abandoned_task_past_its_deadline_is_read_as_ended_by_the_time_limit_
     time = study2.time_analysis(study2.task_rows(conn, exp), 480.0)
     assert time["by_method"]["role"]["started"] == 0 and time["by_method"]["role"]["in_progress"] == 1
     assert time["in_progress_tasks"] == 1
-    info = study2.info_analysis(study2.frame_analysis_rows(conn, exp), replicates=50)
+    info = study2.info_analysis(study2.frame_analysis_rows(conn, exp))
     assert info["by_method"]["role"]["in_progress"] == 4 and info["by_method"]["role"]["n"] == 0
 
     # 画面を閉じたまま制限時間を過ぎた：サーバで打ち切る機会がなくても，制限時間で終えた未完了の課題として読む
@@ -403,7 +492,7 @@ def test_an_abandoned_task_past_its_deadline_is_read_as_ended_by_the_time_limit_
     assert time["by_method"]["role"]["completed"]["n"] == 1 and time["by_method"]["role"]["incomplete"] == {"time_limit": 1}
     assert time["incomplete_tasks"] == 1 and time["in_progress_tasks"] == 0
     rows = study2.frame_analysis_rows(conn, exp)
-    info = study2.info_analysis(rows, replicates=50)
+    info = study2.info_analysis(rows)
     assert info["by_method"]["role"]["n"] == 3 and info["by_method"]["role"]["missing"] == 1  # n3〜n5 は質問なし
     assert {f["task_status"] for f in rows if f["buyer"] == sid and f["phase"] == 1} == {"time_limit"}
     # 打ち切りの分析に含める：自由記述の課題を終えると，提案の方式の時間を制限時間に置き換える
@@ -437,7 +526,7 @@ def _pipeline(conn) -> tuple[str, dict]:
 
 def test_the_analysis_runs_on_records_exports_tables_and_shows_the_conditions(conn, clock, settings, tmp_path, capsys):
     exp, made = _pipeline(conn)
-    result = study2.analyze(conn, exp, replicates=200)
+    result = study2.analyze(conn, exp)
     frames = [f for f in result["frames"] if f["status"] in study2.ANSWERED]
     assert frames and all(f["owner"] and f["seconds"] and f["seconds"] > 0 for f in frames)  # 示した時刻からの回答時間
     assert {f["start"] for f in frames if f["condition"] == "role"} == {"passage"}
@@ -454,9 +543,9 @@ def test_the_analysis_runs_on_records_exports_tables_and_shows_the_conditions(co
         rows = list(csv.DictReader(f))
     assert [r["key"] for r in rows] == ["time", "information", "burden", "decision"]
     capsys.readouterr()
-    assert cli.main(["--db", str(settings.db_path), "score", "analysis", "--experiment", exp, "--replicates", "50"]) == 0
+    assert cli.main(["--db", str(settings.db_path), "score", "analysis", "--experiment", exp]) == 0
     printed = json.loads(capsys.readouterr().out)
-    assert printed["decision"]["label"] and "frames" not in printed and printed["settings"]["replicates"] == 50
+    assert printed["decision"]["label"] and "frames" not in printed and printed["settings"]["interval"] == "cgm"
     research = TestClient(create_app(settings))
     for name in study2.TABLES:
         response = research.get(f"/research/experiments/{exp}/{name}.csv")

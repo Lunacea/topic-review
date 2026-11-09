@@ -24,15 +24,15 @@
     <td><a href="/research/experiments/{{ eid }}/analysis-time.csv">{{ icon("download") }}analysis-time.csv</a><br><a href="/research/experiments/{{ eid }}/analysis-time-buyers.csv">{{ icon("download") }}analysis-time-buyers.csv</a><br><a href="/research/experiments/{{ eid }}/phases.csv">{{ icon("download") }}phases.csv</a></td></tr>
   <tr><th scope="row">必要な情報が得られた割合<span class="r-role">推定</span></th>
     <td>知りたい情報のすべて（未完了の課題を含む）．筆者の手続きの漏れは欠測として除き，理由を示す</td>
-    <td>差（提案 − 自由記述）と95%区間（購入検討者と使用経験者の二元のクラスタ・ブートストラップ）．下限が{{ signed_pt(analysis.settings.margin_information) }}を上回れば条件(2)を満たす．欠測の扱いを変えた四つの感度分析を併記</td>
+    <td>差（提案 − 自由記述）と95%区間（購入検討者と使用経験者の二元のクラスタに頑健な分散）．下限が{{ signed_pt(analysis.settings.margin_information) }}を上回れば条件(2)を満たす．欠測の扱いを変えた四つの感度分析を併記</td>
     <td><a href="/research/experiments/{{ eid }}/analysis-info.csv">{{ icon("download") }}analysis-info.csv</a><br><a href="/research/experiments/{{ eid }}/analysis-info-frames.csv">{{ icon("download") }}analysis-info-frames.csv</a><br><a href="/research/experiments/{{ eid }}/frames.csv">{{ icon("download") }}frames.csv</a></td></tr>
   <tr><th scope="row">知りたい情報1件あたりの回答時間<span class="r-role">推定</span></th>
     <td>課題ごとに，示した質問の回答時間（回答できない・回答しないを含む）の合計 ÷ 知りたい情報の件数．記録のない時間は同じ方式の平均で補う</td>
-    <td>差（提案 − 自由記述）と95%区間（同じブートストラップ）．上限が{{ analysis.settings.margin_burden|int }}秒を下回れば条件(3)を満たす</td>
+    <td>差（提案 − 自由記述）と95%区間（同じ二元のクラスタに頑健な分散）．上限が{{ analysis.settings.margin_burden|int }}秒を下回れば条件(3)を満たす</td>
     <td><a href="/research/experiments/{{ eid }}/analysis-burden.csv">{{ icon("download") }}analysis-burden.csv</a><br><a href="/research/experiments/{{ eid }}/analysis-burden-tasks.csv">{{ icon("download") }}analysis-burden-tasks.csv</a></td></tr>
   </tbody>
   </table></div>
-  <p class="r-help">区間は購入検討者と使用経験者をそれぞれ復元抽出するブートストラップ（{{ analysis.settings.replicates }}回，乱数の種 {{ analysis.settings.seed }}，パーセンタイル法）で求めます．割合ごとの区間は Wilson の95%区間です．</p>
+  <p class="r-help">差の区間は，購入検討者と使用経験者の二元のクラスタに頑健な分散（Cameron, Gelbach and Miller の V = V<sub>購入検討者</sub> + V<sub>使用経験者</sub> − V<sub>両方の組</sub>．次元ごとに {{ analysis.settings.correction }} の補正）と，自由度 min(購入検討者の数, 使用経験者の数) − 1 の t 分布で求めます．分散が負になったときは二つの一元の分散の大きいほうを使い，表の注記に示します．割合ごとの区間は Wilson の95%区間です．</p>
 </section>
 
 <section class="r-section" aria-labelledby="data-title">

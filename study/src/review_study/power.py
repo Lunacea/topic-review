@@ -328,7 +328,8 @@ MARGIN_BURDEN = 30.0
 WITHIN_NS = (12, 16, 20, 24)
 """既定で示す購入検討者の数（12名と，4名ずつの追加．D84(4)，G2）."""
 WITHIN_NOTE = (
-    "仮定は予備実験の前に置いた仮の値．区間は本分析と同じ二元のクラスタ・ブートストラップ（反復の回数だけを減らす）．"
+    "仮定は予備実験の前に置いた仮の値．区間は本分析と同じ二元のクラスタに頑健な分散（Cameron, Gelbach and Miller）と"
+    "t 分布（自由度 min(購入検討者, 使用経験者) − 1）．"
     "人数は負担と募集できる範囲から置いたものであり，この試算で増やさない（D86(2)）"
 )
 
@@ -442,61 +443,57 @@ def _time_condition(data: dict[str, Any], limit: float) -> dict[str, np.ndarray]
     return out
 
 
-BOOT_REPLICATES = 200
-"""シミュレーションの各実験で回すブートストラップの反復回数（本分析は stats.BOOTSTRAP_REPLICATES 回）.
+def _cgm_difference(y: np.ndarray, owner: np.ndarray, owners: int, level: float = 0.95) -> dict[str, np.ndarray]:
+    """方式の差（提案 − 自由記述）と，購入検討者と使用経験者の二元のクラスタに頑健な分散による区間（実験ごと）.
 
-半幅の期待値と条件の確率を求めるには，各実験の区間の端がおおよそ求まればよい．反復を減らした分の区間の端の
-ばらつきは実験の間のばらつきに比べて小さい（試験で本分析の区間と比べて確認する）．
-"""
+    y と owner は（実験，購入検討者，方式，知りたい情報）の形．study2 の stats.cluster_robust_ols と同じ計算を
+    実験の軸をまとめて行う．y を提案の方式の指示変数で回帰した係数の推定関数は ψ_i = e_i (D_i/N_提案 − (1 − D_i)/N_自由記述)
+    （e_i は方式の平均からの残差）であり，これを購入検討者，使用経験者，両方の組で合計して二乗和をとり，次元ごとに
+    stats.correction_factor（G/(G−1)・(N−1)/(N−K)，K = 2）を掛けて stats.cgm_combine で合わせる．
+    課題の知りたい情報の件数がすべて等しいので，回答時間の差の重み 1/件数 は一定で，結果を変えない．
+    """
+    reps, n, _, k = y.shape
+    total = 2 * n * k
+    mean = y.mean(axis=(1, 3))  # (実験，方式)
+    e = y - mean[:, None, :, None]
+    psi = e * np.array([1.0, -1.0])[None, None, :, None] / (n * k)
+    rep_index = np.arange(reps)[:, None, None, None]
+    v = {}
+    groups = {}
+    for key, idx, size in (
+        ("buyer", np.broadcast_to(rep_index * n + np.arange(n)[None, :, None, None], y.shape), n),
+        ("owner", rep_index * owners + owner, owners),
+        ("both", (rep_index * n + np.arange(n)[None, :, None, None]) * owners + owner, n * owners),
+    ):
+        flat = np.asarray(idx).ravel()
+        sums = np.bincount(flat, weights=psi.ravel(), minlength=reps * size).reshape(reps, size)
+        counts = np.bincount(flat, minlength=reps * size).reshape(reps, size)
+        groups[key] = (counts > 0).sum(axis=1)
+        v[key] = stats.correction_factor(groups[key], total, 2) * (sums**2).sum(axis=1)
+    var, fallback = stats.cgm_combine(v["buyer"], v["owner"], v["both"])
+    df = np.minimum(groups["buyer"], groups["owner"]) - 1
+    crit = np.array([stats.t_ppf(0.5 + level / 2.0, int(d)) for d in df])
+    half = crit * np.sqrt(var)
+    diff = mean[:, 0] - mean[:, 1]
+    return {"difference": diff, "low": diff - half, "high": diff + half, "half_width": half, "fallback": fallback,
+            "df": df, "role": mean[:, 0], "free": mean[:, 1]}
 
 
-def bootstrap_intervals(
-    data: dict[str, Any], rng: np.random.Generator, *, replicates: int = BOOT_REPLICATES, chunk: int = 50,
-) -> dict[str, np.ndarray]:
+def cgm_intervals(data: dict[str, Any]) -> dict[str, np.ndarray]:
     """二つの差（必要な情報が得られた割合，知りたい情報1件あたりの回答時間．提案 − 自由記述）と95%区間.
 
-    study2 と同じ二元のクラスタ・ブートストラップ（stats.two_way_bootstrap．購入検討者と使用経験者をそれぞれ
-    復元抽出し，パーセンタイル法で区間を求める）を，実験の軸をまとめて配列で計算する．
-    割合の差（study2._info_diff）：観測の重みは二つの抽出回数の積で，方式ごとに重みつきの割合を求める．
-    回答時間の差（study2._burden_estimate）：課題の中では使用経験者の抽出回数で質問を重みづけて課題の値（知りたい情報
-    1件あたり）を求め，購入検討者の抽出回数で課題を重みづけて方式ごとに平均する．重みが0になった課題は除く．
+    study2 と同じ二元のクラスタに頑健な分散（_cgm_difference）で，実験ごとに求める．
     """
-    y = data["success"].astype(float)
-    sec = data["seconds"]
-    owner = data["owner"]
-    reps, n = y.shape[:2]
-    m = data["owners"]
-    out = {key: np.full(reps, np.nan) for key in ("info_low", "info_high", "burden_low", "burden_high")}
-    for lo in range(0, reps, chunk):
-        hi = min(reps, lo + chunk)
-        c = hi - lo
-        wa = rng.multinomial(n, np.full(n, 1.0 / n), size=(c, replicates)).astype(float)  # (c, B, n)
-        wb = rng.multinomial(m, np.full(m, 1.0 / m), size=(c, replicates)).astype(float)  # (c, B, m)
-        own = owner[lo:hi].reshape(c, 1, -1)
-        wb_obs = np.take_along_axis(wb, np.broadcast_to(own, (c, replicates, own.shape[2])), axis=2)
-        wb_obs = wb_obs.reshape(c, replicates, *owner.shape[1:])  # (c, B, n, 方式, k)
-        wa_obs = wa[:, :, :, None, None]
-        with np.errstate(invalid="ignore", divide="ignore"):
-            w = wa_obs * wb_obs
-            share = (w * y[lo:hi, None]).sum(axis=(2, 4)) / w.sum(axis=(2, 4))  # (c, B, 方式)
-            info = share[..., 0] - share[..., 1]
-            per_task = (wb_obs * sec[lo:hi, None]).sum(axis=4) / wb_obs.sum(axis=4)  # (c, B, n, 方式)
-            ok = np.isfinite(per_task)
-            bw = np.where(ok, wa[:, :, :, None], 0.0)
-            mean = (np.where(ok, per_task, 0.0) * bw).sum(axis=2) / bw.sum(axis=2)  # (c, B, 方式)
-            burden = mean[..., 0] - mean[..., 1]
-        for key, values in (("info", info), ("burden", burden)):
-            out[f"{key}_low"][lo:hi] = np.nanquantile(values, 0.025, axis=1)
-            out[f"{key}_high"][lo:hi] = np.nanquantile(values, 0.975, axis=1)
-    p = y.mean(axis=(1, 3))
-    per_task = sec.mean(axis=3).mean(axis=1)
-    return {**out, "info": p[:, 0] - p[:, 1], "info_role": p[:, 0], "info_free": p[:, 1],
-            "burden": per_task[:, 0] - per_task[:, 1], "burden_role": per_task[:, 0], "burden_free": per_task[:, 1]}
+    out: dict[str, np.ndarray] = {}
+    for key, values in (("info", data["success"].astype(float)), ("burden", data["seconds"])):
+        r = _cgm_difference(values, data["owner"], data["owners"])
+        out |= {key: r["difference"], f"{key}_low": r["low"], f"{key}_high": r["high"],
+                f"{key}_half_width": r["half_width"], f"{key}_fallback": r["fallback"], f"{key}_df": r["df"],
+                f"{key}_role": r["role"], f"{key}_free": r["free"]}
+    return out
 
 
-def simulate_within(
-    sc: WithinScenario, n: int, *, reps: int = 500, seed: int = 7, boot: int = BOOT_REPLICATES,
-) -> dict[str, Any]:
+def simulate_within(sc: WithinScenario, n: int, *, reps: int = 500, seed: int = 7) -> dict[str, Any]:
     """現在の設計で，三つの条件がそれぞれ・すべてそろう確率と，二つの差の95%区間の半幅の期待値.
 
     条件(1)：study2 と同じく，購入検討者ごとの d = log t(提案) − log t(自由記述) を提案の方式の商品と順（±1）で
@@ -504,7 +501,7 @@ def simulate_within(
     打ち切った分析の両方で満たすこと．
     条件(2)：必要な情報が得られた割合の差の95%区間の下限が −10ポイントを上回ること．
     条件(3)：知りたい情報1件あたりの回答時間の差の95%区間の上限が30秒を下回ること．
-    区間は本分析と同じ二元のクラスタ・ブートストラップで求め，反復の回数だけを boot 回に減らす（bootstrap_intervals）．
+    区間は本分析と同じ二元のクラスタに頑健な分散と t 分布で求める（cgm_intervals）．
     持ち越しと順序の効果は表さない．未完了の課題の知りたい情報も，制限時間までに確定した質問で判定する本分析に合わせて
     すべて数える（未完了と質問の確定の関係は表さない）．
     """
@@ -513,7 +510,7 @@ def simulate_within(
     rng = np.random.default_rng(seed)
     data = simulate_dataset(sc, n, reps, rng)
     time = _time_condition(data, sc.time_limit_sec)
-    ci = bootstrap_intervals(data, rng, replicates=boot)
+    ci = cgm_intervals(data)
     c2 = ci["info_low"] > MARGIN_INFO
     c3 = ci["burden_high"] < MARGIN_BURDEN
     c1 = time["condition"]
@@ -531,8 +528,11 @@ def simulate_within(
         "p_information": round(float(c2.mean()), 3),
         "p_burden": round(float(c3.mean()), 3),
         "p_all": round(float((c1 & c2 & c3).mean()), 3),
-        "half_width_information": round(float(np.nanmean((ci["info_high"] - ci["info_low"]) / 2)), 4),
-        "half_width_burden": round(float(np.nanmean((ci["burden_high"] - ci["burden_low"]) / 2)), 2),
+        "half_width_information": round(float(np.nanmean(ci["info_half_width"])), 4),
+        "half_width_burden": round(float(np.nanmean(ci["burden_half_width"])), 2),
+        "fallback_information": round(float(ci["info_fallback"].mean()), 3),
+        "fallback_burden": round(float(ci["burden_fallback"].mean()), 3),
+        "df_information_mean": round(float(ci["info_df"].mean()), 2),
         "rate_role": round(float(ci["info_role"].mean()), 3),
         "rate_free": round(float(ci["info_free"].mean()), 3),
         "burden_role_sec": round(float(ci["burden_role"].mean()), 1),
@@ -541,7 +541,7 @@ def simulate_within(
         "completed_free": round(float(completed[1]), 3),
         "margins": {"information": MARGIN_INFO, "burden_sec": MARGIN_BURDEN, "alpha_time": WITHIN_ALPHA},
         "reps": reps,
-        "boot": boot,
+        "interval": "cgm",
         "seed": seed,
         "assumptions": {k_: v for k_, v in asdict(sc).items() if k_ != "name"},
         "note": WITHIN_NOTE,

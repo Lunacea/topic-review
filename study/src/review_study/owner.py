@@ -2113,7 +2113,6 @@ def a1_analysis(
     experiment_id: str,
     *,
     min_posted: int = A1_MIN_POSTED,
-    replicates: int | None = None,
 ) -> dict[str, Any]:
     """A1（表4のA4）：一つの商品の計画の，記述箇所ごとの回答と投稿済みのレビューの集計（study1.analyze）.
 
@@ -2122,11 +2121,10 @@ def a1_analysis(
     分けた割合を返す．一人を除いた照合（予測の誤差）は求めない（D77，D79）．両商品をまとめた集計は
     study1.analyze に両方の計画を渡す．
     """
-    from . import stats, study1
+    from . import study1
 
     plan = owner_plan(conn, experiment_id)
-    result = study1.analyze(conn, [experiment_id], min_posted=min_posted,
-                            replicates=stats.BOOTSTRAP_REPLICATES if replicates is None else replicates)
+    result = study1.analyze(conn, [experiment_id], min_posted=min_posted)
     return {
         **result,
         "experiment_id": experiment_id,

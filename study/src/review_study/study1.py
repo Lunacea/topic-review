@@ -19,9 +19,11 @@
 - 分布：p，q − p，記述箇所ごとのレビューの件数と回答の件数
 - 研究1と研究2の順（研究1が先，研究2が先．単独の招待は「研究1だけ」）で分けた p
 - 全体の割合の区間：同じ使用経験者が複数の記述箇所（両商品）に回答しているので，回答をまとめた割合
-  （記述の内容を表す文を選んだ回答 ÷ 二つの文のどちらかを選んだ回答）の95%区間を，使用経験者と記述箇所を
-  それぞれ独立に復元抽出する二元のクラスタ・ブートストラップ（stats.two_way_bootstrap．反復2,000回，
-  種は stats.BOOTSTRAP_SEED，パーセンタイル法）で求める．記述箇所ごとの区間は Wilson のまま
+  （記述の内容を表す文を選んだ回答 ÷ 二つの文のどちらかを選んだ回答）の95%区間を，使用経験者と記述箇所の
+  二元のクラスタに頑健な分散（Cameron, Gelbach and Miller の V = V_使用経験者 + V_記述箇所 − V_両方の組．
+  stats.cluster_robust_ols で切片だけの回帰．次元ごとに G/(G−1)・(N−1)/(N−K) の補正）と，自由度
+  min(使用経験者の数, 記述箇所の数) − 1 の t 分布で求め，0〜1に収める．分散が負になれば二つの一元の分散の
+  大きいほうに置き換え，置き換えたこと（fallback）を示す．記述箇所ごとの区間は Wilson のまま
 
 使用経験者は，研究1と研究2の回答をまとめた参加（participation）ではその参加を一人とし，両商品の回答を
 同じ人の回答として扱う．単独の招待ではセッションを一人とする．
@@ -152,29 +154,30 @@ def _histogram(values: list[int]) -> dict[int, int]:
     return {k: counts[k] for k in sorted(counts)}
 
 
-def _pooled(rows: list[dict[str, Any]], *, replicates: int, seed: int) -> dict[str, Any]:
-    """回答をまとめた同じ経験の割合と，使用経験者と記述箇所の二元のクラスタ・ブートストラップの区間."""
+POOLED_INTERVAL = (
+    "使用経験者と記述箇所の二元のクラスタに頑健な分散（Cameron, Gelbach and Miller）．"
+    "t 分布（自由度 min(使用経験者, 記述箇所) − 1）．0〜1に収める"
+)
+
+
+def _pooled(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """回答をまとめた同じ経験の割合と，使用経験者と記述箇所の二元のクラスタに頑健な分散による区間."""
     used = [r for r in rows if r["consistency"] in ("consistent", "inconsistent")]
     k = sum(r["consistency"] == "consistent" for r in used)
     result: dict[str, Any] = {"k": k, "n": len(used), "share": (k / len(used)) if used else None,
                               "owners": len({r["owner_id"] for r in used}),
-                              "mentions": len({r["mention_id"] for r in used}), "low": None, "high": None}
+                              "mentions": len({r["mention_id"] for r in used}), "low": None, "high": None,
+                              "half_width": None, "method": "cgm", "fallback": False}
     if used:
-        y = [int(r["consistency"] == "consistent") for r in used]
-        boot = stats.two_way_bootstrap(
-            stats.ratio_statistic(y),
-            stats.index_of([r["owner_id"] for r in used]),
-            stats.index_of([r["mention_id"] for r in used]),
-            replicates=replicates, seed=seed,
-        )
-        result |= {"low": boot["low"], "high": boot["high"], "bootstrap": boot}
+        fit = stats.cluster_robust_ols([float(r["consistency"] == "consistent") for r in used], {},
+                                       {"owner": [r["owner_id"] for r in used], "mention": [r["mention_id"] for r in used]})
+        result |= stats.interval_fields(fit)
+        if result["low"] is not None:
+            result["low"], result["high"] = max(0.0, result["low"]), min(1.0, result["high"])
     return result
 
 
-def summarize(
-    mentions: list[dict[str, Any]], rows: list[dict[str, Any]], *,
-    replicates: int = stats.BOOTSTRAP_REPLICATES, seed: int = stats.BOOTSTRAP_SEED,
-) -> dict[str, Any]:
+def summarize(mentions: list[dict[str, Any]], rows: list[dict[str, Any]]) -> dict[str, Any]:
     """記述箇所ごとの行（mention_rows）と回答の行（responses）から，A4の集計を作る."""
     total = len(mentions)
     direct = sum(m["direct_available"] for m in mentions)
@@ -206,18 +209,14 @@ def summarize(
             "answers": {**stats.five_numbers([m["reports"] for m in mentions]),
                         "histogram": _histogram([m["reports"] for m in mentions])},
         },
-        "pooled": _pooled(rows, replicates=replicates, seed=seed),
+        "pooled": _pooled(rows),
         "by_order": {
-            order: {"label": label, **_pooled([r for r in rows if r["study_order"] == order],
-                                              replicates=replicates, seed=seed)}
+            order: {"label": label, **_pooled([r for r in rows if r["study_order"] == order])}
             for order, label in ORDER_LABELS.items()
         },
         "method": {
             "mention_interval": "Wilson の95%区間",
-            "pooled_interval": (
-                f"使用経験者と記述箇所を独立に復元抽出する二元のクラスタ・ブートストラップ（{replicates}回，"
-                f"種 {seed}，パーセンタイル法）"
-            ),
+            "pooled_interval": POOLED_INTERVAL,
             "tests": "行わない（記述的な評価）",
         },
     }
@@ -225,7 +224,6 @@ def summarize(
 
 def analyze(
     conn: sqlite3.Connection, experiment_ids: list[str], *, min_posted: int = owner.A1_MIN_POSTED,
-    replicates: int = stats.BOOTSTRAP_REPLICATES, seed: int = stats.BOOTSTRAP_SEED,
 ) -> dict[str, Any]:
     """研究1の計画（商品ごと）をまとめた集計．両商品の計画を渡すと，同じ使用経験者の回答を一人の回答として扱う."""
     if not experiment_ids:
@@ -243,10 +241,10 @@ def analyze(
         plan = owner.owner_plan(conn, experiment_id)
         excluded += len(owner._page_from_snapshot(conn, plan["snapshot_id"])["excluded_mentions"])
         agreements[plan["material_id"]] = owner.posted_agreement(conn, plan["material_id"])
-    result = summarize(mentions, rows, replicates=replicates, seed=seed)
+    result = summarize(mentions, rows)
     return {
         "experiment_ids": list(experiment_ids),
-        "settings": {"min_posted": min_posted, "min_answers": MIN_ANSWERS, "replicates": replicates, "seed": seed},
+        "settings": {"min_posted": min_posted, "min_answers": MIN_ANSWERS, "interval": "cgm"},
         "sessions": sessions,
         "mentions_excluded": excluded,
         "posted_agreements": agreements,
