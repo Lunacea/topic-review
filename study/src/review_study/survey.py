@@ -16,7 +16,7 @@ import sqlite3
 from collections import Counter
 from typing import Any
 
-from . import db, scoring, trial
+from . import db, scoring, trial, withdrawal
 from .ids import random_id
 from .trial import TrialError
 
@@ -82,6 +82,8 @@ def session_by_code(conn: sqlite3.Connection, code: str) -> sqlite3.Row:
     ).fetchone()
     if session is None:
         raise TrialError("この招待コードの記録がありません")
+    if withdrawal.buyer_withdrawn(conn, session["id"]):
+        raise TrialError("この招待コードでは確認するものがありません")
     if trial.plan(conn, session["experiment_id"])["ui"]["design"] != "within":
         raise TrialError("この招待コードでは確認するものがありません")
     return session
@@ -191,6 +193,8 @@ def feedback_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str
         if f["session_id"] not in shown_by:
             shown_by[f["session_id"]] = set(_shown_frames(conn, f["session_id"]) or [])
         judged = latest.get(f["frame_id"])
+        if judged is not None and judged["answer_id"] != f["answer_id"]:
+            judged = None  # 判断した回答が，撤回した使用経験者の回答として除かれた
         out.append({
             **{k: f[k] for k in (*scoring._BASE, "frame_id", "need_id", "need_key", "need_kind", "request_id",
                                  "answer_id", "answer_level")},

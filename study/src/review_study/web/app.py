@@ -63,6 +63,7 @@ from .. import (
     survey,
     targets,
     trial,
+    withdrawal,
 )
 from ..adapters.offline import HashEmbed
 from ..config import DEFAULT_RESEARCH_TOKEN, Settings, load_settings
@@ -489,6 +490,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         "pending": ("回答待ち", "s-active"),
         "not_assigned": ("割り付け漏れ（欠測）", "s-missing"),
         "not_collected": ("回収漏れ（欠測）", "s-missing"),
+        "withheld": ("個人の情報のため示さない（欠測）", "s-missing"),
         "linked": ("回答者の割り付け待ち", "s-active"),
     }
     """回答枠の状態．not_started（招待が未使用）と incomplete（相が未確定）は分母に入れないので別に数える."""
@@ -672,6 +674,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "agreement": {u: scoring.agreement(c, experiment_id, u) for u in scoring.UNITS},
                 "mapping": mapping,
                 "mapping_parts": mapping_parts(mapping) if mapping else [],
+                "presentation_counts": scoring.presentation_counts(c, experiment_id) if mapping else {},
                 "answer_scores": answer_scores,
                 "answer_parts": pass_parts(answer_scores) if answer_scores else [],
                 "rubric_rows": scoring.rubric_rows(c, experiment_id) if mapping else [],
@@ -825,12 +828,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ):
         guard(request)
         c = conn()
+        before = c.execute("SELECT COUNT(*) FROM question_presentation").fetchone()[0]
         try:
             saved = scoring.import_mapping(c, experiment_id, pass_, read_upload(file))
         except (trial.TrialError, ValueError, KeyError) as exc:
             return back(f"/research/experiments/{experiment_id}", error=f"取り込めませんでした：{exc}", anchor="map")
+        checked = c.execute("SELECT COUNT(*) FROM question_presentation").fetchone()[0] - before
         label = "決め直し" if pass_ == "final" else f"{pass_}回目の判定"
-        return back(f"/research/experiments/{experiment_id}", done=f"{label}を{saved}件取り込みました", anchor="map")
+        extra = f"．個人の情報の確認を{checked}件記録しました" if checked else ""
+        return back(f"/research/experiments/{experiment_id}", done=f"{label}を{saved}件取り込みました{extra}", anchor="map")
 
     def experiment_upload(request: Request, experiment_id: str, anchor: str, run) -> RedirectResponse:
         """研究2の判定表・採点表の取り込み．run は取り込む関数で，画面に出す完了の文を返す."""
@@ -1158,6 +1164,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return FileResponse(
             path, filename="review-study-export.zip", media_type="application/zip"
         )
+
+    @app.get("/research/export/analysis")
+    def research_export_analysis(request: Request):
+        """分析用の書き出し（撤回した参加者，直接の識別子，分析に要らない自由記述を除く）."""
+        guard(request)
+        c = conn()
+        directory = Path(tempfile.mkdtemp(prefix="review-study-analysis-"))
+        path = export.analysis_bundle(c, directory / "analysis.zip")
+        return FileResponse(path, filename="review-study-analysis.zip", media_type="application/zip")
+
+    @app.get("/research/withdrawals", response_class=HTMLResponse)
+    def research_withdrawals(request: Request, error: str = "", done: str = ""):
+        guard(request)
+        c = conn()
+        return render(request, "research_withdrawals.html", {
+            "rows": withdrawal.rows(c), "kinds": withdrawal.KINDS, "reasons": withdrawal.REASONS,
+            "error": error, "done": done,
+        })
+
+    @app.post("/research/withdrawals")
+    def research_withdraw(
+        request: Request,
+        reason: str = Form(...),
+        code: str = Form(default=""),
+        kind: str = Form(default=""),
+        subject_id: str = Form(default=""),
+        confirm: str = Form(default=""),
+    ):
+        guard(request)
+        c = conn()
+        url = "/research/withdrawals"
+        if confirm != "1":
+            return back(url, error="撤回は取り消せないことを確認したら，確認の欄に印を付けてください")
+        try:
+            if code.strip():
+                kind, subject_id = withdrawal.resolve_code(c, code)
+            elif not (kind and subject_id.strip()):
+                raise trial.TrialError("招待コードか，種類と記録のIDを入力してください")
+            record = withdrawal.withdraw(c, kind, subject_id, reason)
+        except trial.TrialError as exc:
+            return back(url, error=f"記録できませんでした：{exc}")
+        return back(url, done=f"撤回を記録しました（{withdrawal.KINDS[record['kind']][1]} {record['subject_id']}）")
 
     # --- 実験1の評定 ------------------------------------------------------
 

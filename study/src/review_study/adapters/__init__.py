@@ -1,4 +1,9 @@
-"""モデル接続の組み立て."""
+"""モデル接続の組み立て.
+
+組み立てるだけで，接続先の許可は確かめない（参加者の画面では，許可していない接続先への生成は失敗として
+記録し，操作は止めない）．送る前の確認は接続の側（ollama.py）で毎回行う．コマンド行では組み立てる前に
+endpoint.require で確かめ，はっきりした理由で止める．
+"""
 
 from __future__ import annotations
 
@@ -31,6 +36,7 @@ def build_chat(settings: Settings) -> ChatAdapter:
             temperature=settings.temperature,
             seed=settings.seed,
             timeout=settings.request_timeout,
+            allowed=settings.llm_allowed,
         )
     raise AdapterError(f"未知の接続先: {settings.provider}")
 
@@ -43,5 +49,6 @@ def build_embed(settings: Settings) -> EmbedAdapter:
             base_url=settings.embed_base_url,
             model=settings.embed_model,
             timeout=settings.request_timeout,
+            allowed=settings.llm_allowed,
         )
     raise AdapterError(f"未知の埋め込みの接続先: {settings.embed_provider}")

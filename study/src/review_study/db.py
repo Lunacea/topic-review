@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = "19"
+SCHEMA_VERSION = "20"
 
 # 書き換えを禁じる表．実験の記録そのものであり，訂正は新しい行の追加で表す．
 FROZEN_TABLES = (
@@ -98,6 +98,8 @@ FROZEN_TABLES = (
     "buyer_feedback_event",
     "regeneration",
     "regeneration_judgment",
+    "question_presentation",
+    "withdrawal",
 )
 
 REQUEST_INPUTS = ("free_text", "reactions", "items")
@@ -351,12 +353,15 @@ CREATE TABLE IF NOT EXISTS item_rating (
 );
 CREATE INDEX IF NOT EXISTS item_rating_item ON item_rating(item_id, judge);
 
--- モデル呼び出しの記録．入力の取り違えを避けるため入力ハッシュを残す．
+-- モデル呼び出しの記録．入力の取り違えを避けるため入力ハッシュを残す．endpoint は接続先（方式://名前:ポート．
+-- 利用者名とパスワードは含めない．offline は接続しない仮の生成．空は版19までの行）．許可していない接続先には
+-- 送らず，valid = 0 と理由（error）だけを残す．
 CREATE TABLE IF NOT EXISTS llm_run (
   id                TEXT PRIMARY KEY,
   kind              TEXT NOT NULL,
   provider          TEXT NOT NULL DEFAULT '',
   model             TEXT NOT NULL DEFAULT '',
+  endpoint          TEXT NOT NULL DEFAULT '',
   model_digest      TEXT NOT NULL DEFAULT '',
   prompt_version    TEXT NOT NULL DEFAULT '',
   schema_version    TEXT NOT NULL DEFAULT '',
@@ -1279,6 +1284,36 @@ CREATE TABLE IF NOT EXISTS judge_event (
   created_at TEXT NOT NULL
 );
 
+-- 使用経験者に示す前の個人の情報の確認（倫理の文書の表1，D70．S10.9）．研究者が，対応づけの判定表の
+-- personal_info と presentation_text の欄で，質問（question_id は scoring.question_id）ごとに示し方を決める．
+-- decision は as_is（そのまま示す），redact（個人の情報を削除または一般的な表現に置き換えた presentation_text を
+-- 示す），withhold（示さない．割り当てない）．original_text は確認した時点の元の文．訂正は行の追加で表し，
+-- 質問ごとに最後の行を使う．採点と分析には元の文を使う．
+CREATE TABLE IF NOT EXISTS question_presentation (
+  id                TEXT PRIMARY KEY,
+  experiment_id     TEXT NOT NULL REFERENCES experiment(id),
+  question_id       TEXT NOT NULL,
+  decision          TEXT NOT NULL CHECK (decision IN ('as_is','redact','withhold')),
+  original_text     TEXT NOT NULL,
+  presentation_text TEXT NOT NULL DEFAULT '',
+  created_at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS question_presentation_question ON question_presentation(experiment_id, question_id);
+
+-- 参加者の撤回（倫理の文書の撤回，S10.9）．記録は消さず（書き換えと削除を禁じる設計を保つ），撤回した参加者を
+-- この表に一度だけ記録する．kind は buyer（研究2の購入検討者．subject_id は trial_session.id），participation
+-- （研究1と研究2をまとめた使用経験者の参加．participation.id），owner_session（研究1だけの招待），answer_session
+-- （研究2の回答だけの招待）．reason は理由の区分（withdrawal.REASONS）．撤回した参加者の記録は，分析，判定表，
+-- 割り当て，アンケート，分析用の書き出しから除き，全件の書き出しでは印を付ける．
+CREATE TABLE IF NOT EXISTS withdrawal (
+  id          TEXT PRIMARY KEY,
+  kind        TEXT NOT NULL CHECK (kind IN ('buyer','participation','owner_session','answer_session')),
+  subject_id  TEXT NOT NULL,
+  reason      TEXT NOT NULL CHECK (reason IN ('participant_request','consent_issue','ineligible','other')),
+  created_at  TEXT NOT NULL,
+  UNIQUE (kind, subject_id)
+);
+
 -- 現在の状態を導く view．
 CREATE VIEW IF NOT EXISTS item_current AS
 SELECT
@@ -1389,10 +1424,13 @@ _MIGRATIONS = {
     "17": (),
     # 版18 → 19：補助分析の生成し直しとその判定（regeneration，regeneration_judgment）．表の新設だけ．
     "18": (),
+    # 版19 → 20：モデル呼び出しの接続先（llm_run.endpoint），提示前の個人の情報の確認（question_presentation），
+    # 撤回（withdrawal）．既存の llm_run の endpoint は空のまま残る．
+    "19": ("ALTER TABLE llm_run ADD COLUMN endpoint TEXT NOT NULL DEFAULT ''",),
 }
 """前の版から次の版へ移す操作．列の追加と表の新設だけにし，既存の行は書き換えない．古い版から順に適用する."""
 
-_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16", "16": "17", "17": "18", "18": "19"}
+_NEXT_VERSION = {"12": "13", "13": "14", "14": "15", "15": "16", "16": "17", "17": "18", "18": "19", "19": "20"}
 
 
 def _column_exists(conn: sqlite3.Connection, statement: str) -> bool:

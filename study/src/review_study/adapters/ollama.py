@@ -2,6 +2,9 @@
 
 生成では構造化出力（JSON Schema）を指定する．ただしスキーマを渡しても
 出力が妥当であるとは限らないため，受け取った側で必ず検証する．
+
+送る前に，接続先が許可した先か（endpoint.py）を毎回確かめ，許可していない先には何も送らない．
+allowed を省くと既定の範囲（同じ計算機と研究室の中のアドレス）だけを許可する．
 """
 
 from __future__ import annotations
@@ -12,7 +15,16 @@ from typing import Any
 import httpx
 import numpy as np
 
+from ..endpoint import host_of, require, sanitize
 from .base import AdapterError, ChatResult
+
+
+def _endpoint_url(base_url: str, path: str) -> str:
+    # OpenAI互換のパスを設定された場合も，Ollama標準のパスへ寄せる．
+    base = base_url
+    for suffix in ("/v1", "/api"):
+        base = base.removesuffix(suffix)
+    return f"{base}{path}"
 
 
 class OllamaChat:
@@ -28,8 +40,11 @@ class OllamaChat:
         temperature: float = 0.0,
         seed: int = 7,
         timeout: float = 300.0,
+        allowed: tuple[str, ...] | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
+        self.allowed = tuple(allowed or ())
+        self.endpoint = host_of(self.base_url)
         self.model = model
         self.num_ctx = num_ctx
         self.num_predict = num_predict
@@ -38,12 +53,13 @@ class OllamaChat:
         self.timeout = timeout
         self._digest: str | None = None
 
+    def check_endpoint(self) -> None:
+        """接続先が許可した先でなければ EndpointNotAllowed を出す（何も送らない）."""
+        require(self.base_url, self.allowed, what="生成")
+
     def _endpoint(self, path: str) -> str:
-        # OpenAI互換のパスを設定された場合も，Ollama標準のパスへ寄せる．
-        base = self.base_url
-        for suffix in ("/v1", "/api"):
-            base = base.removesuffix(suffix)
-        return f"{base}{path}"
+        self.check_endpoint()
+        return _endpoint_url(self.base_url, path)
 
     def options(self) -> dict[str, Any]:
         return {
@@ -72,10 +88,11 @@ class OllamaChat:
             "think": False,
             "options": {**self.options(), **(options or {})},
         }
+        url = self._endpoint("/api/chat")
         started = time.perf_counter()
         try:
             with httpx.Client(timeout=self.timeout) as client:
-                res = client.post(self._endpoint("/api/chat"), json=payload)
+                res = client.post(url, json=payload)
                 res.raise_for_status()
                 body = res.json()
         except httpx.HTTPError as exc:
@@ -97,9 +114,10 @@ class OllamaChat:
     def digest(self) -> str:
         if self._digest is not None:
             return self._digest
+        url = self._endpoint("/api/show")
         try:
             with httpx.Client(timeout=30.0) as client:
-                res = client.post(self._endpoint("/api/show"), json={"model": self.model})
+                res = client.post(url, json={"model": self.model})
                 res.raise_for_status()
                 body = res.json()
             self._digest = str(
@@ -112,7 +130,7 @@ class OllamaChat:
     def describe(self) -> dict[str, Any]:
         return {
             "provider": self.provider,
-            "base_url": self.base_url,
+            "base_url": sanitize(self.base_url),
             "model": self.model,
             "digest": self.digest(),
             "options": self.options(),
@@ -122,24 +140,31 @@ class OllamaChat:
 class OllamaEmbed:
     provider = "ollama"
 
-    def __init__(self, *, base_url: str, model: str, timeout: float = 300.0) -> None:
+    def __init__(
+        self, *, base_url: str, model: str, timeout: float = 300.0, allowed: tuple[str, ...] | None = None
+    ) -> None:
         self.base_url = base_url.rstrip("/")
+        self.allowed = tuple(allowed or ())
+        self.endpoint = host_of(self.base_url)
         self.model = model
         self.timeout = timeout
 
+    def check_endpoint(self) -> None:
+        """接続先が許可した先でなければ EndpointNotAllowed を出す（何も送らない）."""
+        require(self.base_url, self.allowed, what="埋め込み")
+
     def _endpoint(self, path: str) -> str:
-        base = self.base_url
-        for suffix in ("/v1", "/api"):
-            base = base.removesuffix(suffix)
-        return f"{base}{path}"
+        self.check_endpoint()
+        return _endpoint_url(self.base_url, path)
 
     def embed(self, texts: list[str]) -> np.ndarray:
         if not texts:
             return np.zeros((0, 0), dtype=np.float32)
+        url = self._endpoint("/api/embed")
         try:
             with httpx.Client(timeout=self.timeout) as client:
                 res = client.post(
-                    self._endpoint("/api/embed"),
+                    url,
                     json={"model": self.model, "input": texts},
                 )
                 res.raise_for_status()
@@ -152,4 +177,4 @@ class OllamaEmbed:
         return np.asarray(vectors, dtype=np.float32)
 
     def describe(self) -> dict[str, Any]:
-        return {"provider": self.provider, "base_url": self.base_url, "model": self.model}
+        return {"provider": self.provider, "base_url": sanitize(self.base_url), "model": self.model}

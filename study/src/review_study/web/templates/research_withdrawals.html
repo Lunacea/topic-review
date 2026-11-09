@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "_ui.html" import need %}
+{% from "_research_ui.html" import notice, cli %}
+{% block title %}撤回の記録{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<h1>撤回の記録</h1>
+{{ notice(error, done) }}
+<section class="r-section" aria-labelledby="withdraw-title">
+  <h2 id="withdraw-title">撤回を記録する</h2>
+  <p>撤回した参加者の記録は消しません．分析，判定表，使用経験者への割り当て，アンケート，分析用の書き出しから除き，全件の書き出しでは印を付けます．記録した撤回は取り消せません．</p>
+  <form method="post" action="/research/withdrawals" class="r-form" id="withdraw-form">
+    <div class="r-fields">
+      <div><label for="withdraw-code">参加者の招待コード</label>
+      <input id="withdraw-code" name="code" type="text" maxlength="80" autocomplete="off">
+      <p class="r-help">招待コードが分からないときは，種類と記録のIDで指定します</p></div>
+      <div><label for="withdraw-kind">種類</label>
+      <select id="withdraw-kind" name="kind"><option value="">（招待コードで指定する）</option>{% for k, v in kinds.items() %}<option value="{{ k }}">{{ v[1] }}</option>{% endfor %}</select></div>
+      <div><label for="withdraw-id">記録のID</label><input id="withdraw-id" name="subject_id" type="text" maxlength="80"></div>
+      <div><label for="withdraw-reason">理由の区分{{ need() }}</label>
+      <select id="withdraw-reason" name="reason" required>{% for k, v in reasons.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+    </div>
+    <label class="check"><input type="checkbox" name="confirm" value="1" required id="withdraw-confirm">撤回は取り消せないことを確認しました{{ need() }}</label>
+    <button type="submit" class="secondary" id="withdraw-submit">撤回を記録する</button>
+  </form>
+  {{ cli("study withdraw --code 招待コード --reason participant_request") }}
+</section>
+<section class="r-section" aria-labelledby="withdrawn-title">
+  <h2 id="withdrawn-title">撤回した参加者<span class="r-count">{{ rows|length }}</span></h2>
+  {% if rows %}
+  <div class="table-wrap"><table>
+  <thead><tr><th scope="col">日時</th><th scope="col">種類</th><th scope="col">記録のID</th><th scope="col">理由</th><th scope="col">含まれるセッション</th></tr></thead>
+  <tbody>{% for r in rows %}<tr><td>{{ when(r.withdrawn_at) }}</td><td>{{ r.kind_label }}</td><td>{{ r.subject_id }}</td><td>{{ r.reason_label }}</td><td>{{ r.sessions }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted">撤回はありません．</p>{% endif %}
+  <p>撤回した参加者を除いたデータは，分析用の書き出しで作ります．アプリは記録を物理的には削除しません．</p>
+  <p><a class="button secondary small" href="/research/export/analysis">{{ icon("download") }}分析用の書き出し</a><a class="button ghost small" href="/research/export">{{ icon("download") }}全件の書き出し（研究者用）</a></p>
+</section>
+{% endblock %}

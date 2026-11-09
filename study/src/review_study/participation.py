@@ -256,8 +256,10 @@ def step(conn: sqlite3.Connection, participation_id: str) -> dict[str, str]:
     すべてを終えたら参加を終える．
     """
     participation = get(conn, participation_id)
-    if participation["ended_at"]:
-        return {"step": "done"}
+    if participation["ended_at"] or conn.execute(
+        "SELECT 1 FROM withdrawal WHERE kind = 'participation' AND subject_id = ?", (participation_id,)
+    ).fetchone():
+        return {"step": "done"}  # 撤回した参加は先へ進めない（割り当ても行わない）
     owners = owner_sessions(conn, participation_id)
     if any(owner.owner_step(conn, s["id"]) == "conditions" for s in owners):
         return {"step": "profile"}

@@ -50,6 +50,10 @@ study score table --experiment <exp> --name mapping-final --out mf.csv # 2回の
 study score mapping --experiment <exp> --pass final mf-filled.csv
 study score table --experiment <exp> --name mapping --out mapping.csv  # 質問ごとの判定と回すかどうか（方式つき）
 
+# 使用経験者に示す前の個人の情報の確認（S10.9，倫理の文書の表1）．どの判定表でも，任意の欄 personal_info に
+# no（確認してそのまま示す），redact（presentation_text に書いた置き換えた文を示す），withhold（示さない．割り当てない）を書く．
+# 空の欄は変えない．元の文と提示用の文の両方を残し，採点には元の文を使う．示さない質問の知りたい情報は欠測（withheld）になる
+
 # 知りたい情報ごとに最初に確定した質問を一つだけ使用経験者に割り付ける（対応づけを終えるまで割り付けない．使用条件は尋ねない）
 study answer invites --experiment <exp> --slot 0 --count 10
 
@@ -90,9 +94,22 @@ study survey summary --experiment <exp>                                  # 示�
 study score table --experiment <exp> --name feedback --out feedback.csv
 study survey close --experiment <exp>
 
-# 主要な表：frames（回答枠．status と success），phases（相ごとの時間）
+# 主要な表：frames（回答枠．status と success．presentation は使用経験者に示した時点の示し方），phases（相ごとの時間）
 study score table --experiment <exp> --name frames --out frames.csv
 study score summary --experiment <exp>
+
+# 撤回（S10.9）．記録は消さず，撤回した参加者を一度だけ記録する（取り消さない）．以後，分析，判定表と採点表，
+# 使用経験者への割り当て（撤回した使用経験者には割り当てず，結果を除いた質問はほかの人に割り当て直せる），
+# アンケート，分析用の書き出しから除く．研究者の画面の /research/withdrawals からも記録できる
+study withdraw --code <参加者の招待コード> --reason participant_request   # 理由：participant_request，consent_issue，ineligible，other
+study withdraw --kind participation --id <ptc_...> --reason other        # buyer（trial_session），participation，owner_session，answer_session
+study withdrawals
+
+# 書き出し．全件（研究者だけが参照する．撤回した参加者にも行を残し，withdrawn.csv で印を付ける）と，
+# 分析用（撤回した参加者の行，招待のメモ・招待コードのハッシュ値・募集の経路，メモと自由記述，生成の入力と出力を除く．
+# 質問の文は確認で置き換えた文に代える．data-dictionary.json に除いた列と表を書く）
+study export --out export.zip
+study export --analysis --out analysis.zip
 
 # 規模の試算（G2．仮定はすべて予備実験の前の仮の値．--n は購入検討者の数．既定は12，16，20，24名）
 study power --n 12 16 20 24 --p-role 0.55 --p-free 0.55 --time-ratio 0.75 --answer-diff 0
@@ -161,14 +178,20 @@ study plan create ... --disable reactions                  # 最初から除外�
 uv sync --package review-study --group dev
 ```
 
-質問項目と要約の生成，既存の記述の判定にはOllama互換のサーバを使用します．研究室のサーバを利用する場合は，`STUDY_BASE_URL` にそのURL（`/api/chat` の手前まで）を設定します．現在の試作は接続先のURLを制限しないので，外部のサービスを指定しないでください．接続先の制限と記録は採用した設計との差です（D70．S10.8）．研究室のサーバには埋め込みのモデルがないので，`STUDY_EMBED_PROVIDER=hash` で埋め込みだけを文字の特徴で代替します．
+質問の候補と要約の生成，既存の記述の判定にはOllama互換のサーバを使用します．研究室のサーバの接続先とモデル名は明示して設定します（H1，D70，修士論文5.2）．`STUDY_BASE_URL` にそのURL（`/api/chat` の手前まで），`STUDY_CHAT_MODEL` にモデル名を設定します．埋め込みは `STUDY_EMBED_BASE_URL` と `STUDY_EMBED_MODEL` で，研究室のサーバに埋め込みのモデルがなければ `STUDY_EMBED_PROVIDER=hash` で文字の特徴で代替します．
+
+接続先は許可した先に限ります．許可していない先には，生成，補助分析の生成し直し，埋め込みのどれも送らず，理由を示して止めます（参加者の画面の生成は失敗として記録し，操作は止めません）．既定で許可するのは，同じ計算機（127.0.0.0/8，::1，localhost）と研究室の中のアドレス（10.0.0.0/8，172.16.0.0/12，192.168.0.0/16，fc00::/7）と `*.local` の名前です．研究室のサーバを名前で指定する場合は，`STUDY_LLM_ALLOWED` に「,」で区切って書きます（名前，`*.` で始まる名前，名前:ポート，IPアドレスの範囲，URL．書くと既定の範囲は含めないので，必要なら `private` も書きます）．名前の解決は行いません．各呼び出しの記録（`llm_run`）には，接続先（方式://名前:ポート．利用者名とパスワードは含めない）とモデル名を残します．サーバ側での外部への転送とログの保存の有無はアプリからは分からないので，研究室のサーバの設定で確認して記録します．
+
+研究室のサーバの接続先とモデル名はまだ決まっていません．次の `<…>` を実際の値に置き換えます．
 
 ```shell
 export STUDY_DB=study.db
-export STUDY_BASE_URL=https://<研究室のサーバ>/qwen
-export STUDY_CHAT_MODEL=qwen3.8-custom:latest
+export STUDY_BASE_URL=http://<研究室のサーバの名前かアドレス>:<ポート>   # 例の形：http://10.0.0.5:11434
+export STUDY_CHAT_MODEL=<モデル名>                                        # 例の形：qwen3:8b
+export STUDY_LLM_ALLOWED=<研究室のサーバの名前>                            # 研究室の中のアドレスなら不要
 export STUDY_EMBED_PROVIDER=hash
-uv run --package review-study study diagnose
+uv run --package review-study study llm check             # 接続先とモデル名，許可した先かを表示する（接続しない）
+uv run --package review-study study llm check --connect   # 許可した先に実際に接続して確かめる
 ```
 
 ## 一連の流れ
@@ -399,7 +422,7 @@ study serve
 - 参加者間の旧設計（`between`）では，参加者は一つの方式だけを使用する．前半と後半で閲覧する商品の順は招待ごとに決定し，入れ替える．
 - 商品ページの内容は，計画を作成した時点で固定する．実施中に質問項目の公開状態を変更しても，その実験の画面は変わらない．
 - 保存する操作は，いまの段階と方式に合っているかをサーバ側で確認する．前半を確定したあとは前半に記録できない．
-- 多くの記録は追加と取り消しを行の追加で表し，更新と削除はSQLiteのトリガーで拒否する．参加者のセッションの表は更新する．参加者が撤回した場合に記録を削除する手順はない（S10.8）．
+- 多くの記録は追加と取り消しを行の追加で表し，更新と削除はSQLiteのトリガーで拒否する．参加者のセッションの表は更新する．参加者が撤回した場合も記録は物理的に削除しない．撤回は `withdrawal` に一度だけ追記し，撤回した参加者の記録を分析，判定表，割り当て，アンケート，分析用の書き出しから除く（S10.9）．撤回した参加者を除いたデータは分析用の書き出し（`study export --analysis`）で作る．元のデータベースのファイルから消す必要がある場合は，保存先と保存期間の手続きとしてアプリの外で行う．
 - 記録にかかった時間は，課題の画面を最初に表示した時刻から確定した時刻までで算出する．再読み込みでは開始時刻を上書きしない．
 - 事後の書き出しの画面には商品名だけを表示し，商品ページと記録は表示しない．
 - 振り返りでは，記録ごとに理由の回答を必須とし，回答の用途は後半の記録だけで質問する．理由が欠けていても，記入した内容を削除せずに同じ画面で修正してもらう．属性の質問は最後に配置する．
@@ -411,7 +434,7 @@ study serve
 - 採点は内容の一致と使用条件を含む一致の二つで行う．使用条件を含む一致の一致は，内容の一致の一致を前提にする．
 - 以前の設計（受け手の解釈による採点）では，適合率は解釈に含まれる知りたい情報の単位で集計し，再現率は答えが出ない事前に設定した質問内容を分母にする．どちらも「一致」だけを集計し，受け手と採点者の組のうちそろった組の平均をとる．一部一致は別に集計する．
 - 前半を記録0件で確定した参加者の再現率は0とする．採点者が2名そろっていない参加者は，採点による値の集計から除外する．
-- 版の異なるデータベースのファイルは開かない．表の定義が一致しないためである．現在の版は14である．版12・13のファイルは，開いた時点で列の追加と表の新設により版14へ順に移す（既存の行は書き換えない）．それより古い版は開けないので，旧版の実装でエクスポートする．
+- 版の異なるデータベースのファイルは開かない．表の定義が一致しないためである．現在の版は20である．版12〜19のファイルは，開いた時点で列の追加と表の新設により版20へ順に移す（既存の行は書き換えない）．それより古い版は開けないので，旧版の実装でエクスポートする．
 
 ## 全体構想の部品
 

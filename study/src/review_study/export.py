@@ -1,8 +1,15 @@
 """実験記録の書き出し.
 
-表ごとのCSVと，読み方を記した説明を一つのZIPにまとめる．分析は別の道具で
-行うため，ここでは加工せずそのまま出す．どの列が何を指すかを添えないと，
-数か月後に自分でも読めなくなる．
+二つある．
+
+- 全件の書き出し（export_bundle）：研究者だけが参照する．表ごとのCSVを加工せずそのまま出し，撤回した参加者の
+  記録にも行を残して withdrawn.csv で印を付ける．
+- 分析用の書き出し（analysis_bundle）：分析と共有に使う．直接の識別子（招待のメモ，招待コードのハッシュ値，
+  募集の経路の自由記述）と，分析に要らない自由記述（メモ，回答の自由記述，理由，生成の入力と出力）を除き，
+  撤回した参加者の行を含めない．参加者は無作為なID（仮名）で表す．質問の文は，使用経験者に示す前の確認で
+  置き換えた文に代え，示さないとした文は空にする（採点は元の文で行い，置き換えたことを列に残す）．
+
+どの列が何を指すかを添えないと，数か月後に自分でも読めなくなる．
 """
 
 from __future__ import annotations
@@ -12,7 +19,11 @@ import io
 import json
 import sqlite3
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
+
+from . import db, withdrawal
 
 TABLES = (
     "material",
@@ -94,6 +105,10 @@ TABLES = (
     "judge_session",
     "judgement",
     "judge_event",
+    "regeneration",
+    "regeneration_judgment",
+    "question_presentation",
+    "withdrawal",
 )
 
 DICTIONARY = {
@@ -201,6 +216,18 @@ DICTIONARY = {
     "review_digest": "レビューの要約と特徴（どの方式の商品ページにも同じものを出す）．features の span_ids が根拠の文．origin は model／manual／demo",
     "trial_answer": "質問紙の回答．stage=reflection は記録ごとの理由（question=reason），後半の記録ごとの気になった時点（origin）・大事さ（importance）・使い道（use），全体の感想．stage=profile は参加者の属性",
     "recall_item": "後半のあとに，商品ページと記録を伏せて書き出した知りたかったこと．聞き取りの手がかり",
+    "llm_run.endpoint": "接続先（方式://名前:ポート．利用者名とパスワードは含めない）．offline は接続しない仮の生成．空は版19までの行",
+    "llm_run.error": "採用しなかった理由．許可していない接続先の場合は，何も送らずに止めたことを記す",
+    "question_presentation": (
+        "使用経験者に示す前の個人の情報の確認．decision=as_is（そのまま示す），redact（presentation_text を示す），"
+        "withhold（示さない．割り当てない）．original_text は元の文．質問ごとに最後の行を使う．採点は元の文で行う"
+    ),
+    "withdrawal": (
+        "撤回．kind=buyer（trial_session），participation（研究1と研究2をまとめた参加），owner_session，answer_session．"
+        "reason=participant_request（本人の申し出），consent_issue（同意の確認の不備），ineligible（参加の条件を満たさない），other．"
+        "撤回した参加者の記録は消さず，分析・判定表・割り当て・アンケート・分析用の書き出しから除く"
+    ),
+    "withdrawn.csv": "全件の書き出しだけにある．撤回した参加者と，その参加に含まれるセッション（表:id）",
     "coding.level": "match=一致, partial=一部一致, none=当たらない．受け手の解釈に対する判断．同じ採点者・解釈・知りたいことの最後の行を使う",
 }
 
@@ -221,7 +248,17 @@ def _csv_bytes(conn: sqlite3.Connection, table: str) -> bytes:
     return buffer.getvalue().encode("utf-8")
 
 
+def _rows_csv(columns: list[str], rows: list[dict[str, Any]]) -> bytes:
+    buffer = io.StringIO()
+    writer = csv.writer(buffer, lineterminator="\n")
+    writer.writerow(columns)
+    for row in rows:
+        writer.writerow(["" if row.get(c) is None else row.get(c) for c in columns])
+    return buffer.getvalue().encode("utf-8")
+
+
 def export_bundle(conn: sqlite3.Connection, out_path: Path | str) -> Path:
+    """全件の書き出し（研究者用）．撤回した参加者の行も残し，withdrawn.csv で印を付ける."""
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     counts: dict[str, int] = {}
@@ -232,11 +269,15 @@ def export_bundle(conn: sqlite3.Connection, out_path: Path | str) -> Path:
             counts[table] = max(0, len(data.decode("utf-8").splitlines()) - 1)
         for row in conn.execute("SELECT id, payload FROM snapshot"):
             zf.writestr(f"snapshots/{row['id']}.json", row["payload"])
+        gone = withdrawal.rows(conn)
+        zf.writestr("withdrawn.csv", _rows_csv(withdrawal.ROW_COLUMNS, gone))
         manifest = {
             "exported_at": conn.execute("SELECT datetime('now')").fetchone()[0],
             "schema_version": conn.execute(
                 "SELECT value FROM schema_meta WHERE key='version'"
             ).fetchone()[0],
+            "kind": "full",
+            "withdrawn": len(gone),
             "row_counts": counts,
         }
         zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
@@ -248,8 +289,238 @@ def export_bundle(conn: sqlite3.Connection, out_path: Path | str) -> Path:
             "実験記録の書き出し．\n\n"
             "tables/ に表ごとのCSV，snapshots/ に参加者が見た内容の写しが入っている．\n"
             "列の意味は data-dictionary.json を参照．\n\n"
+            "これは研究者だけが参照する全件の書き出しである．直接の識別子と自由記述を含む．\n"
+            "撤回した参加者の記録も残っており，withdrawn.csv に撤回した参加者とそのセッションを示す．\n"
+            "分析と共有には，撤回した参加者と識別子・自由記述を除いた分析用の書き出し（study export --analysis）を使う．\n\n"
             "注意．画面の表示ログは，実際に読んだことの証拠ではない．\n"
             "自動判定の精度を出すときは，研究者が訂正した後の表示ではなく\n"
             "assessment の元の出力を使い，失敗率を併記すること．\n",
+        )
+    return out_path
+
+
+# --- 分析用の書き出し ---------------------------------------------------------------
+
+
+class _Excluded:
+    """撤回した参加者の記録の id（表の行を除くために使う）."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        from .scoring import question_id
+
+        w = withdrawal.withdrawn(conn)
+        self.buyer_sessions = w.buyer_sessions
+        self.answer_sessions = w.answer_sessions
+        self.owner_sessions = w.owner_sessions
+        self.participations = w.participations
+
+        def ids(sql: str, values: set[str]) -> set[str]:
+            if not values:
+                return set()
+            marks = ", ".join("?" for _ in values)
+            return {r[0] for r in conn.execute(sql.format(marks=marks), list(values)) if r[0]}
+
+        self.trial_invites = ids("SELECT invite_id FROM trial_session WHERE id IN ({marks})", self.buyer_sessions)
+        self.answer_invites = ids(
+            "SELECT invite_id FROM answer_session WHERE id IN ({marks}) AND participation_id = ''", self.answer_sessions)
+        self.owner_invites = ids(
+            "SELECT invite_id FROM owner_session WHERE id IN ({marks}) AND participation_id = ''", self.owner_sessions)
+        self.participation_invites = ids("SELECT invite_id FROM participation WHERE id IN ({marks})", self.participations)
+        self.records = ids("SELECT id FROM trial_record WHERE session_id IN ({marks})", self.buyer_sessions)
+        self.requests: set[str] = set()
+        self.question_ids: set[str] = set()
+        self.runs: set[str] = set()
+        if self.buyer_sessions:
+            marks = ", ".join("?" for _ in self.buyer_sessions)
+            for r in conn.execute(f"SELECT * FROM request WHERE session_id IN ({marks})", list(self.buyer_sessions)):
+                self.requests.add(r["id"])
+                if r["run_id"]:
+                    self.runs.add(r["run_id"])
+                texts = [r["text"] or ""] + [c.get("text", "") for c in (db.jload(r["candidates"], []) or [])[:1]]
+                self.question_ids |= {question_id(r["session_id"], r["phase"], t) for t in texts if t.strip()}
+        self.regenerations = ids("SELECT id FROM regeneration WHERE session_id IN ({marks})", self.buyer_sessions)
+        self.runs |= ids("SELECT run_id FROM regeneration WHERE session_id IN ({marks})", self.buyer_sessions)
+        self.answers = ids("SELECT id FROM answer WHERE session_id IN ({marks})", self.answer_sessions)
+        self.answers |= ids("SELECT id FROM answer WHERE request_id IN ({marks})", self.requests)
+
+
+def _payload_request(row: dict[str, Any]) -> str:
+    try:
+        return str((json.loads(row.get("payload") or "{}") or {}).get("request_id") or "")
+    except (ValueError, AttributeError):
+        return ""
+
+
+def _analysis_tables(x: _Excluded) -> dict[str, dict[str, Any]]:
+    """分析用の書き出しに含める表 → 除く列（drop），行を残す条件（keep），列の置き換え（transform）."""
+    by_buyer = {"keep": lambda r: r["session_id"] not in x.buyer_sessions}
+    by_owner = {"keep": lambda r: r["session_id"] not in x.owner_sessions}
+    return {
+        "material": {}, "document": {}, "span": {}, "mention": {}, "mention_range": {}, "absent_topic": {},
+        "condition_vocab": {}, "review_digest": {}, "scenario": {}, "scenario_need": {},
+        "experiment": {"drop": ("note",)},
+        "trial_plan": {}, "arm": {}, "product_slot": {},
+        "recruitment_close": {"drop": ("note",)},
+        "llm_run": {"drop": ("output", "error"), "keep": lambda r: r["id"] not in x.runs},
+        "trial_invite": {"drop": ("code_hash", "label"), "keep": lambda r: r["id"] not in x.trial_invites},
+        "trial_session": {"keep": lambda r: r["id"] not in x.buyer_sessions},
+        "trial_record": {"drop": ("text",), "transform": {"detail": "topic"}, **by_buyer},
+        "trial_event": by_buyer,
+        "trial_rating": {"drop": ("reason",), **by_buyer},
+        "trial_answer": {"keep": lambda r: r["session_id"] not in x.buyer_sessions and r["stage"] == "profile"},
+        "request": {"drop": ("candidates",), "transform": {"text": "checked"}, **by_buyer},
+        "answer_frame": {"keep": lambda r: r["invite_id"] not in x.trial_invites},
+        "answer_invite": {"drop": ("code_hash", "label"), "keep": lambda r: r["id"] not in x.answer_invites},
+        "answer_session": {"keep": lambda r: r["id"] not in x.answer_sessions},
+        "answer_assignment": {"keep": lambda r: r["session_id"] not in x.answer_sessions
+                              and r["request_id"] not in x.requests},
+        "answer": {"drop": ("text",), "keep": lambda r: r["id"] not in x.answers},
+        "answer_event": {"keep": lambda r: r["session_id"] not in x.answer_sessions
+                         and _payload_request(r) not in x.requests},
+        "answer_decline": {"keep": lambda r: r["session_id"] not in x.answer_sessions
+                           and r["request_id"] not in x.requests},
+        "score": {"keep": lambda r: r["unit_id"] not in (x.question_ids if r["unit"] == "question" else x.answers)},
+        "frame_mapping": {"keep": lambda r: r["question_id"] not in x.question_ids},
+        "need_rubric": {},
+        "rubric_freeze": {"drop": ("note",)},
+        "answer_judgment": {"keep": lambda r: r["answer_id"] not in x.answers},
+        "question_adequacy": {"keep": lambda r: r["question_id"] not in x.question_ids},
+        "question_presentation": {"drop": ("original_text", "presentation_text"),
+                                  "keep": lambda r: r["question_id"] not in x.question_ids},
+        "buyer_survey": {},
+        "buyer_feedback": {"keep": lambda r: r["session_id"] not in x.buyer_sessions and r["answer_id"] not in x.answers},
+        "buyer_feedback_event": by_buyer,
+        "regeneration": {"drop": ("spec", "candidates"), **by_buyer},
+        "regeneration_judgment": {"keep": lambda r: r["regeneration_id"] not in x.regenerations},
+        "participation_invite": {"drop": ("code_hash", "label", "route"),
+                                 "keep": lambda r: r["id"] not in x.participation_invites},
+        "participation": {"keep": lambda r: r["id"] not in x.participations},
+        "owner_plan": {},
+        "owner_invite": {"drop": ("code_hash", "label", "route"), "keep": lambda r: r["id"] not in x.owner_invites},
+        "owner_session": {"keep": lambda r: r["id"] not in x.owner_sessions},
+        "owner_condition": by_owner,
+        "owner_reaction": by_owner,
+        "owner_note": {"drop": ("text",), **by_owner},
+        "owner_event": by_owner,
+        "owner_profile": by_owner,
+        "mention_choice": {},
+        "posted_judgment": {},
+        "posted_pass": {},
+    }
+
+
+ANALYSIS_EXCLUDED_TABLES = {
+    "withdrawal": "撤回した参加者の一覧（分析用の書き出しには撤回した参加者の行がない．件数は manifest.json の withdrawn）",
+    "owner_answer": "使用確認の質問への自由記述の回答",
+    "interview_note": "聞き取りのメモ（自由記述）",
+    "recall_item": "以前の設計の書き出しの自由記述",
+    "interpretation": "以前の設計の受け手の解釈（自由記述）",
+    "invite": "以前の実験基盤の招待（メモを含む）",
+    "session": "以前の実験基盤の参加者の記録",
+    "snapshot": "参加者が見た内容の写し（素材の表から復元できる）",
+}
+"""分析用の書き出しに含めない表と理由．ここにない以前の設計の表（質問項目の評定，判定など）も含めない."""
+
+ANALYSIS_TRANSFORMS = {
+    "trial_record.detail": "生成への任意の追加情報（どの場合について，どんな情報を）の自由記述を除き，選んだ商品属性（topic）だけを残す",
+    "request.text": (
+        "使用経験者に示す前の確認で置き換えた質問は提示用の文，示さないとした質問は空，確認していない質問は元の文．"
+        "text_checked に as_is／redact／withhold／unchecked を示す．採点（score，answer_judgment など）は元の文で行った"
+    ),
+}
+
+
+def _transform(conn: sqlite3.Connection, table: str, row: dict[str, Any], spec: dict[str, str],
+               checked: Callable[[str, int, str], tuple[str, str]]) -> dict[str, Any]:
+    out = dict(row)
+    for column, how in spec.items():
+        if how == "topic":
+            detail = db.jload(row.get(column) or "", {}) or {}
+            out[column] = db.jdump({"topic": detail["topic"]}) if isinstance(detail, dict) and detail.get("topic") else ""
+        elif how == "checked":
+            text, state = checked(row["session_id"], row["phase"], row.get("text") or "")
+            out[column] = text
+            out["text_checked"] = state
+    return out
+
+
+def analysis_bundle(conn: sqlite3.Connection, out_path: Path | str) -> Path:
+    """分析用の書き出し．撤回した参加者の行と，直接の識別子・分析に要らない自由記述を除く.
+
+    参加者は無作為なID（trial_session，participation，owner_session，answer_session の id）だけで表す．
+    元の記録は消さない（全件の書き出しは export_bundle）．
+    """
+    from . import presentation
+    from .scoring import question_id
+
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    excluded = _Excluded(conn)
+    shown: dict[str, sqlite3.Row] = {}
+    for r in conn.execute("SELECT * FROM question_presentation ORDER BY rowid"):
+        shown[r["question_id"]] = r
+
+    def checked(session_id: str, phase: int, text: str) -> tuple[str, str]:
+        if not text.strip():
+            return text, ""
+        current = shown.get(question_id(session_id, phase, text))
+        if current is None:
+            return text, "unchecked"
+        if current["decision"] == "redact":
+            return current["presentation_text"], "redact"
+        return ("" if current["decision"] == "withhold" else text), current["decision"]
+
+    tables = _analysis_tables(excluded)
+    counts: dict[str, int] = {}
+    layout: dict[str, Any] = {}
+    with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for table, spec in tables.items():
+            columns = [d[0] for d in conn.execute(f"SELECT * FROM {table} LIMIT 0").description]
+            drop = set(spec.get("drop", ()))
+            keep = spec.get("keep", lambda r: True)
+            transform = spec.get("transform", {})
+            kept = [c for c in columns if c not in drop]
+            if "checked" in transform.values():
+                kept.append("text_checked")
+            rows = []
+            for r in conn.execute(f"SELECT * FROM {table} ORDER BY rowid"):
+                row = {c: ("<binary>" if isinstance(r[c], bytes) else r[c]) for c in columns}
+                if not keep(row):
+                    continue
+                rows.append(_transform(conn, table, row, transform, checked))
+            zf.writestr(f"tables/{table}.csv", _rows_csv(kept, rows))
+            counts[table] = len(rows)
+            layout[table] = {
+                "columns": kept,
+                "dropped": sorted(drop & set(columns)),
+                "transformed": {f"{table}.{c}": ANALYSIS_TRANSFORMS[f"{table}.{c}"] for c in transform},
+            }
+        withdrawn_count = conn.execute("SELECT COUNT(*) FROM withdrawal").fetchone()[0]
+        manifest = {
+            "exported_at": conn.execute("SELECT datetime('now')").fetchone()[0],
+            "schema_version": conn.execute("SELECT value FROM schema_meta WHERE key='version'").fetchone()[0],
+            "kind": "analysis",
+            "withdrawn": withdrawn_count,
+            "row_counts": counts,
+        }
+        zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        dictionary = {
+            "tables": layout,
+            "excluded_tables": ANALYSIS_EXCLUDED_TABLES,
+            "columns": {k: v for k, v in DICTIONARY.items()
+                        if k.split(".")[0] in layout and ("." not in k or k.split(".", 1)[1] in layout[k.split(".")[0]]["columns"])},
+            "presentation": {k: v for k, v in presentation.DECISIONS.items()},
+        }
+        zf.writestr("data-dictionary.json", json.dumps(dictionary, ensure_ascii=False, indent=2))
+        zf.writestr(
+            "README.txt",
+            "分析用の書き出し．\n\n"
+            "撤回した参加者の行を含めない（件数は manifest.json の withdrawn）．元の記録は消していない．\n"
+            "参加者は無作為なID（仮名）で表す．招待のメモ，招待コードのハッシュ値，募集の経路，メモ，回答の自由記述，\n"
+            "理由の自由記述，生成の入力と出力は除いた．除いた列と置き換えた列は data-dictionary.json の tables に，\n"
+            "含めない表は excluded_tables に示す．\n\n"
+            "質問の文（request.text）は，使用経験者に示す前の確認で置き換えた文に代えてある（text_checked）．\n"
+            "採点は元の文で行った．回答枠の行（score table --name frames）の presentation は，使用経験者に示した\n"
+            "時点の示し方（as_is／redact）である．\n",
         )
     return out_path

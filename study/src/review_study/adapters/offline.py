@@ -25,6 +25,7 @@ class ScriptedChat:
     """あらかじめ用意した応答を順に返す."""
 
     provider = "offline"
+    endpoint = "offline"
 
     def __init__(
         self,
@@ -66,6 +67,7 @@ class HashEmbed:
     """文字bigramをハッシュした埋め込み．語の重なりだけを反映する."""
 
     provider = "offline"
+    endpoint = "offline"
 
     def __init__(self, *, dim: int = 256, model: str = "offline-bigram") -> None:
         self.dim = dim
@@ -101,6 +103,7 @@ class PlaceholderChat:
     """
 
     provider = "offline"
+    endpoint = "offline"
 
     def __init__(self, *, model: str = "offline-placeholder") -> None:
         self.model = model

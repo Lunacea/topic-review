@@ -49,7 +49,7 @@ import secrets
 import sqlite3
 from typing import Any
 
-from . import db, trial
+from . import db, presentation, trial, withdrawal
 from .ids import checksum, random_id
 from .targets import CASE_FIELDS, OWNER_FIELDS
 from .trial import TrialError
@@ -248,7 +248,8 @@ def final_requests(conn: sqlite3.Connection, experiment_id: str, slot_ord: int) 
         return _frame_requests(conn, experiment_id, slot_ord)
     out = []
     for s in conn.execute(
-        "SELECT * FROM trial_session WHERE experiment_id = ? ORDER BY started_at", (experiment_id,)
+        f"SELECT * FROM trial_session s WHERE experiment_id = ? AND {withdrawal.buyer_clause('s.id')} ORDER BY started_at",
+        (experiment_id,),
     ):
         if s["first_slot"] != slot_ord or not trial.confirmed_records(conn, s["id"], 1):
             continue
@@ -308,18 +309,20 @@ def _load(conn: sqlite3.Connection, experiment_id: str, slot_ord: int) -> dict[s
     """依頼ごとの，結果を保存した数（回答しないを含む）と，終えていないセッションで割り付け済みの未回答の数の合計.
 
     回答しないを選んだ質問は，ほかの人に割り付け直さない（一つの質問は一人に回し，辞退も結果として数える）．
+    撤回した使用経験者の結果と割り付けは数えない（その質問は，ほかの人に割り付け直せる）．
     """
+    live = withdrawal.answer_clause("s")
     load: dict[str, int] = {}
     for table in ("answer", "answer_decline"):
         for r in conn.execute(
             f"SELECT a.request_id FROM {table} a JOIN answer_session s ON s.id = a.session_id "
-            "WHERE s.experiment_id = ? AND s.slot_ord = ?",
+            f"WHERE s.experiment_id = ? AND s.slot_ord = ? AND {live}",
             (experiment_id, slot_ord),
         ):
             load[r["request_id"]] = load.get(r["request_id"], 0) + 1
     for r in conn.execute(
         "SELECT g.request_id FROM answer_assignment g JOIN answer_session s ON s.id = g.session_id "
-        "WHERE s.experiment_id = ? AND s.slot_ord = ? AND s.ended_at IS NULL "
+        f"WHERE s.experiment_id = ? AND s.slot_ord = ? AND s.ended_at IS NULL AND {live} "
         "AND NOT EXISTS (SELECT 1 FROM answer a WHERE a.session_id = g.session_id AND a.request_id = g.request_id) "
         "AND NOT EXISTS (SELECT 1 FROM answer_decline d WHERE d.session_id = g.session_id AND d.request_id = g.request_id)",
         (experiment_id, slot_ord),
@@ -349,6 +352,8 @@ def assign(conn: sqlite3.Connection, session_id: str, *, limit: int | None = Non
     from .scoring import require_mapping
 
     sessions = group(conn, session_id)
+    if any(withdrawal.answer_session_withdrawn(conn, s["id"]) for s in sessions):
+        return []  # 撤回した使用経験者には割り当てない（割り当て済みの質問も示さない）
     existing = _existing_assignment(conn, sessions)
     if existing:
         return existing
@@ -440,7 +445,7 @@ def queue(conn: sqlite3.Connection, session_id: str, *, limit: int | None = None
 
 def answer_step(conn: sqlite3.Connection, session_id: str) -> str:
     session = get_answer_session(conn, session_id)
-    if all(s["ended_at"] for s in group(conn, session_id)):
+    if all(s["ended_at"] for s in group(conn, session_id)) or withdrawal.answer_session_withdrawn(conn, session_id):
         return "done"
     if not session["conditions"] and asks_conditions(conn, session):
         return "conditions"
@@ -491,9 +496,17 @@ def request_view(conn: sqlite3.Connection, request: dict[str, Any], session: sql
     if attribute in (trial.OTHER_TOPIC, trial.OTHER_TOPIC_LEGACY):
         attribute = ""
     start_kind = "passage" if pieces else ("attribute" if attribute else "none")
+    # 使用経験者に示す前の個人の情報の確認で置き換えた質問は，置き換えた文を示す（元の文は記録に残す）．
+    from .scoring import question_id
+
+    text, shown_as = presentation.shown_text(
+        conn, trial_session["experiment_id"], question_id(request["session_id"], request["phase"], request["text"] or ""),
+        request["text"],
+    )
     return {
         "request": request,
-        "text": request["text"],
+        "text": text,
+        "presentation": shown_as,
         "options": request["options"],
         "pieces": pieces,
         "start": start_kind,
@@ -685,10 +698,13 @@ def answer_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, 
     （単独の招待では空）．
     """
     requests = {r["request_id"]: r for r in request_rows(conn, experiment_id)}
+    # 撤回した購入検討者の質問への結果と，撤回した使用経験者の結果は含めない
+    gone = {r[0] for r in conn.execute(
+        "SELECT id FROM request WHERE session_id IN (SELECT subject_id FROM withdrawal WHERE kind = 'buyer')")}
     out = []
     for s in conn.execute(
         "SELECT s.*, p.study_order FROM answer_session s LEFT JOIN participation p ON p.id = s.participation_id "
-        "WHERE s.experiment_id = ? ORDER BY s.started_at, s.slot_ord",
+        f"WHERE s.experiment_id = ? AND {withdrawal.answer_clause('s')} ORDER BY s.started_at, s.slot_ord",
         (experiment_id,),
     ):
         shown = {}
@@ -703,6 +719,8 @@ def answer_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, 
             for d in conn.execute("SELECT * FROM answer_decline WHERE session_id = ? ORDER BY rowid", (s["id"],))
         ]
         for a in sorted(results, key=lambda r: r["created_at"]):
+            if a["request_id"] in gone:
+                continue
             req = requests.get(a["request_id"], {})
             own = db.jload(a["conditions"], {})
             out.append(

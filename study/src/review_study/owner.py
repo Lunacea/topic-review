@@ -1110,7 +1110,10 @@ def owner_rows(
     plan = owner_plan(conn, experiment_id)
     out = []
     for session in conn.execute(
-        "SELECT * FROM owner_session WHERE experiment_id = ? ORDER BY started_at", (experiment_id,)
+        "SELECT * FROM owner_session WHERE experiment_id = ? "
+        "AND id NOT IN (SELECT subject_id FROM withdrawal WHERE kind = 'owner_session') "
+        "AND participation_id NOT IN (SELECT subject_id FROM withdrawal WHERE kind = 'participation') ORDER BY started_at",
+        (experiment_id,),
     ):
         if finished_only and not session["ended_at"]:
             continue
@@ -1304,7 +1307,9 @@ def owner_session_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dic
     rows = []
     for s in conn.execute(
         "SELECT s.*, i.route, i.relation, p.study_order FROM owner_session s JOIN owner_invite i ON i.id = s.invite_id "
-        "LEFT JOIN participation p ON p.id = s.participation_id WHERE s.experiment_id = ? ORDER BY s.rowid",
+        "LEFT JOIN participation p ON p.id = s.participation_id WHERE s.experiment_id = ? "
+        "AND s.id NOT IN (SELECT subject_id FROM withdrawal WHERE kind = 'owner_session') "
+        "AND s.participation_id NOT IN (SELECT subject_id FROM withdrawal WHERE kind = 'participation') ORDER BY s.rowid",
         (experiment_id,),
     ):
         profile = owner_profile(conn, s["id"]) or {}

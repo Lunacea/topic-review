@@ -4,6 +4,9 @@
 しなかったものも残す．どの入力にどのモデルがどう答えたかを後から確かめ
 られないと，判定精度の議論ができない．
 
+記録には接続先（方式://名前:ポート．利用者名とパスワードは含めない）とモデル名を残す．許可していない
+接続先（endpoint.py）には何も送らず，送らなかったことを記録して止める（EndpointNotAllowed）．
+
 同じ入力・同じモデル・同じプロンプト版に対しては，保存済みの出力を使う．
 閲覧や集計のたびにモデルを呼ぶと，同じ実験のなかで結果が変わってしまう．
 """
@@ -20,6 +23,7 @@ from pydantic import BaseModel, ValidationError
 from . import db
 from .adapters.base import AdapterError, ChatAdapter
 from .config import Settings
+from .endpoint import EndpointNotAllowed
 from .ids import hash_payload, random_id
 from .schemas import inference_schema
 
@@ -112,6 +116,21 @@ class StructuredCaller:
         """検証済みの出力，記録の識別子，保存済み出力を使ったかどうかを返す."""
         effective = self.effective_options(options)
         provider = getattr(self.chat, "provider", "")
+        endpoint = str(getattr(self.chat, "endpoint", "") or "")
+        check = getattr(self.chat, "check_endpoint", None)
+        if check is not None:
+            try:
+                check()
+            except EndpointNotAllowed as exc:
+                # 何も送っていない．送らなかったことだけを残す（入力の中身は残さない）．
+                self._record({
+                    "id": random_id("run"), "kind": kind, "provider": provider, "model": self.chat.model,
+                    "endpoint": endpoint, "prompt_version": prompt_version, "schema_version": schema_version,
+                    "input_hash": hash_payload(provider, self.chat.model, prompt_version, schema_version, system, user),
+                    "params": db.jdump(effective), "output": None, "valid": 0, "error": str(exc)[:1000],
+                    "created_at": db.now(),
+                })
+                raise
         digest = self.chat.digest() if hasattr(self.chat, "digest") else ""
         # 生成設定・接続先・モデルの実体まで鍵に含める。設定だけ変えたのに
         # 前の出力が返ることを防ぐ。
@@ -142,6 +161,7 @@ class StructuredCaller:
             "kind": kind,
             "provider": provider,
             "model": self.chat.model,
+            "endpoint": endpoint,
             "prompt_version": prompt_version,
             "schema_version": schema_version,
             "input_hash": input_hash,

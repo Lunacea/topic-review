@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 DEFAULT_RESEARCH_TOKEN = "review-study"
@@ -61,6 +61,15 @@ class Settings:
         default_factory=lambda: _env("STUDY_EMBED_BASE_URL", _env("STUDY_BASE_URL", "http://127.0.0.1:11434"))
     )
 
+    llm_allowed: tuple[str, ...] = field(
+        default_factory=lambda: tuple(p.strip() for p in _env("STUDY_LLM_ALLOWED", "").split(",") if p.strip())
+    )
+    """生成と埋め込みの接続先として許可する先（endpoint.py）．空なら同じ計算機と研究室の中のアドレスだけ.
+
+    許可していない先には何も送らない．研究室のサーバの接続先とモデル名は STUDY_BASE_URL と STUDY_CHAT_MODEL
+    （埋め込みは STUDY_EMBED_BASE_URL と STUDY_EMBED_MODEL）で明示する．
+    """
+
     num_ctx: int = field(default_factory=lambda: _env_int("STUDY_NUM_CTX", 8192))
     num_predict: int = field(default_factory=lambda: _env_int("STUDY_NUM_PREDICT", 1600))
     temperature: float = field(default_factory=lambda: _env_float("STUDY_TEMPERATURE", 0.0))
@@ -72,23 +81,7 @@ class Settings:
     daily_call_limit: int = field(default_factory=lambda: _env_int("STUDY_DAILY_CALL_LIMIT", 2000))
 
     def with_db(self, path: Path | str) -> Settings:
-        return Settings(
-            db_path=Path(path),
-            provider=self.provider,
-            base_url=self.base_url,
-            chat_model=self.chat_model,
-            embed_model=self.embed_model,
-            embed_provider=self.embed_provider,
-            embed_base_url=self.embed_base_url,
-            num_ctx=self.num_ctx,
-            num_predict=self.num_predict,
-            temperature=self.temperature,
-            seed=self.seed,
-            request_timeout=self.request_timeout,
-            max_material_chars=self.max_material_chars,
-            max_span_chars=self.max_span_chars,
-            daily_call_limit=self.daily_call_limit,
-        )
+        return replace(self, db_path=Path(path))
 
 
 def load_settings() -> Settings:

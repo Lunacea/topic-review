@@ -188,6 +188,16 @@ def regenerate(
     if plan["ui"]["design"] != "within":
         raise TrialError("参加者内比較（design = within）の計画ではない")
     ui = plan["ui"]
+    if ui["inference"] == "model" and caller is not None:
+        # 許可していない接続先には，参加者の記録から作った入力を送らない（endpoint.py）
+        from .endpoint import EndpointNotAllowed
+
+        check = getattr(getattr(caller, "chat", None), "check_endpoint", None)
+        try:
+            if check is not None:
+                check()
+        except EndpointNotAllowed as exc:
+            raise TrialError(f"補助分析の生成を止めた：{exc}") from exc
     found = targets(conn, experiment_id)
     have = _existing(conn, experiment_id)
     created = skipped = 0

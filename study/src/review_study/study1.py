@@ -35,7 +35,7 @@ import sqlite3
 from collections import Counter
 from typing import Any
 
-from . import owner, participation, stats
+from . import owner, participation, stats, withdrawal
 from .trial import TrialError
 
 ORDER_LABELS = {**participation.ORDER_LABELS_JA, "": "研究1だけ"}
@@ -48,7 +48,8 @@ MIN_ANSWERS = 1
 def _sessions(conn: sqlite3.Connection, experiment_id: str) -> list[sqlite3.Row]:
     return list(conn.execute(
         "SELECT s.*, p.study_order FROM owner_session s LEFT JOIN participation p ON p.id = s.participation_id "
-        "WHERE s.experiment_id = ? AND s.method = 'role' AND s.ended_at IS NOT NULL ORDER BY s.started_at",
+        f"WHERE s.experiment_id = ? AND s.method = 'role' AND s.ended_at IS NOT NULL AND {withdrawal.owner_clause('s')} "
+        "ORDER BY s.started_at",
         (experiment_id,),
     ))
 

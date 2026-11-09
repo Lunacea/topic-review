@@ -251,7 +251,7 @@ def test_a_version_18_database_opens_with_the_regeneration_tables_without_rewrit
     old.commit()
     old.close()
     conn = db.open_db(path)
-    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "19"
+    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "20"
     assert conn.execute("SELECT name FROM experiment WHERE id = 'exp_old'").fetchone()[0] == "旧"
     triggers = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}
     for table in ("regeneration", "regeneration_judgment"):

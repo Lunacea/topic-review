@@ -81,7 +81,8 @@ FAILURE_LABELS = {
     "partial": "必須情報の一部だけが回答された",
     "answer_none": "必須情報を含まない回答だった",
 }
-MISSING_LABELS = {"not_assigned": "欠測：割り付けの漏れ", "not_collected": "欠測：回収の漏れ"}
+MISSING_LABELS = {"not_assigned": "欠測：割り付けの漏れ", "not_collected": "欠測：回収の漏れ",
+                  "withheld": "欠測：個人の情報を含むため示さなかった"}
 START_LABELS = {"passage": "記述箇所", "attribute": "商品属性"}
 ORDER_LABELS = {**participation.ORDER_LABELS_JA, "": "単独の招待"}
 

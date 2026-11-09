@@ -33,8 +33,11 @@ from . import (
     survey,
     targets,
     trial,
+    withdrawal,
 )
+from . import endpoint as endpoint_mod
 from .adapters import build_chat, build_embed
+from .adapters.base import AdapterError
 from .adapters.offline import HashEmbed, PlaceholderChat
 from .config import Settings, load_settings
 from .ingest import base_corpus, import_material_file
@@ -50,11 +53,16 @@ def _conn(settings: Settings) -> sqlite3.Connection:
 
 
 def _caller(conn: sqlite3.Connection, settings: Settings, *, offline: bool) -> StructuredCaller:
+    """生成の接続．許可していない接続先なら，組み立てる前に理由を示して止める（endpoint.py）."""
+    if not offline:
+        endpoint_mod.require(settings.base_url, settings.llm_allowed, what="生成")
     chat = PlaceholderChat() if offline else build_chat(settings)
     return StructuredCaller(conn, settings, chat)
 
 
 def _embed(settings: Settings, *, offline: bool):
+    if not offline and settings.embed_provider != "hash":
+        endpoint_mod.require(settings.embed_base_url, settings.llm_allowed, what="埋め込み")
     return HashEmbed() if offline else build_embed(settings)
 
 
@@ -334,7 +342,8 @@ def cmd_score_import(args, settings: Settings) -> int:
 def cmd_score_mapping(args, settings: Settings) -> int:
     conn = _conn(settings)
     saved = scoring.import_mapping(conn, args.experiment, args.pass_, _read_rows(args.path))
-    _out({"saved": saved, "mapping": scoring.mapping_agreement(conn, args.experiment)})
+    _out({"saved": saved, "mapping": scoring.mapping_agreement(conn, args.experiment),
+          "presentation": scoring.presentation_counts(conn, args.experiment)})
     return 0
 
 
@@ -539,9 +548,66 @@ def cmd_analyze(args, settings: Settings) -> int:
 
 def cmd_export(args, settings: Settings) -> int:
     conn = _conn(settings)
-    path = export.export_bundle(conn, args.out)
-    _out({"path": str(path), "bytes": path.stat().st_size})
+    if args.analysis:
+        path = export.analysis_bundle(conn, args.out)
+    else:
+        path = export.export_bundle(conn, args.out)
+    _out({"path": str(path), "bytes": path.stat().st_size, "kind": "analysis" if args.analysis else "full"})
     return 0
+
+
+def cmd_withdraw(args, settings: Settings) -> int:
+    conn = _conn(settings)
+    if bool(args.code) == bool(args.kind and args.id):
+        raise ValueError("--code か，--kind と --id の組のどちらか一方を指定する")
+    kind, subject = withdrawal.resolve_code(conn, args.code) if args.code else (args.kind, args.id)
+    _out(withdrawal.withdraw(conn, kind, subject, args.reason))
+    return 0
+
+
+def cmd_withdrawals(args, settings: Settings) -> int:
+    _out(withdrawal.rows(_conn(settings)))
+    return 0
+
+
+def llm_report(settings: Settings, *, connect: bool = False) -> dict[str, Any]:
+    """生成と埋め込みの接続先・モデル名と，許可した先か．connect のときだけ，許可した先に接続して確かめる."""
+    chat_check = endpoint_mod.check(settings.base_url, settings.llm_allowed)
+    report: dict[str, Any] = {
+        "chat": {"provider": settings.provider, "base_url": chat_check.url, "model": settings.chat_model,
+                 "allowed": chat_check.allowed, "reason": chat_check.reason},
+    }
+    if settings.embed_provider == "hash":
+        report["embed"] = {"provider": "hash", "base_url": "", "model": "offline-bigram", "allowed": True,
+                           "reason": "モデルを使わない（接続しない）"}
+    else:
+        embed_check = endpoint_mod.check(settings.embed_base_url, settings.llm_allowed)
+        report["embed"] = {"provider": settings.embed_provider, "base_url": embed_check.url,
+                           "model": settings.embed_model, "allowed": embed_check.allowed, "reason": embed_check.reason}
+    report["allowlist"] = list(settings.llm_allowed) or endpoint_mod.DEFAULT_LABEL
+    report["note"] = ("サーバ側での外部への転送とログの保存の有無は，ここでは確かめられない．研究室のサーバの設定で確認して記録する．"
+                      "接続を試すのは --connect を付けたときだけ")
+    if connect:
+        result: dict[str, Any] = {}
+        if report["chat"]["allowed"]:
+            try:
+                result["chat"] = build_chat(settings).describe()
+            except Exception as exc:  # noqa: BLE001 - 確認なので理由をそのまま出す
+                result["chat_error"] = str(exc)
+        if report["embed"]["allowed"]:
+            try:
+                vectors = build_embed(settings).embed(["接続の確認"])
+                result["embed_dim"] = int(vectors.shape[1])
+            except Exception as exc:  # noqa: BLE001
+                result["embed_error"] = str(exc)
+        report["connection"] = result
+    return report
+
+
+def cmd_llm_check(args, settings: Settings) -> int:
+    report = llm_report(settings, connect=args.connect)
+    _out(report)
+    return 0 if report["chat"]["allowed"] and report["embed"]["allowed"] else 2
 
 
 def cmd_demo(args, settings: Settings) -> int:
@@ -643,16 +709,10 @@ def cmd_judge_summary(args, settings: Settings) -> int:
 
 
 def cmd_diagnose(args, settings: Settings) -> int:
-    chat = build_chat(settings)
-    embed = build_embed(settings)
-    report: dict[str, Any] = {"chat": chat.describe(), "embed": embed.describe()}
-    try:
-        vectors = embed.embed(["接続の確認"])
-        report["embed_dim"] = int(vectors.shape[1])
-    except Exception as exc:  # noqa: BLE001 - 診断なので理由をそのまま出す
-        report["embed_error"] = str(exc)
+    """以前の名前．study llm check --connect と同じ（許可していない接続先には接続しない）."""
+    report = llm_report(settings, connect=True)
     _out(report)
-    return 0
+    return 0 if report["chat"]["allowed"] and report["embed"]["allowed"] else 2
 
 
 def cmd_serve(args, settings: Settings) -> int:
@@ -838,7 +898,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = score_sub.add_parser(
         "mapping",
         help="質問と知りたい情報の対応づけの判定表を取り込む（判定表は score table --name mapping-sheet-1 / "
-        "mapping-sheet-2 / mapping-final で書き出す）",
+        "mapping-sheet-2 / mapping-final で書き出す）．任意の欄 personal_info（no＝そのまま示す，redact＝presentation_text "
+        "の文を示す，withhold＝示さない）で，使用経験者に示す前の個人の情報の確認も記録する",
     )
     p.add_argument("--experiment", required=True)
     p.add_argument("--pass", dest="pass_", required=True, choices=scoring.MAPPING_PASSES,
@@ -967,9 +1028,40 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--offline", action="store_true")
     p.set_defaults(func=cmd_analyze)
 
-    p = sub.add_parser("export", help="実験記録をZIPに書き出す")
+    p = sub.add_parser(
+        "export",
+        help="実験記録をZIPに書き出す．既定は研究者用の全件（撤回した参加者に印を付ける）．--analysis は分析用"
+        "（撤回した参加者，直接の識別子，分析に要らない自由記述を除き，表の説明を付ける）",
+    )
     p.add_argument("--out", default="export.zip")
+    p.add_argument("--analysis", action="store_true", help="分析用の書き出しにする")
     p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser(
+        "withdraw",
+        help="参加者の撤回を記録する（記録は消さず，分析・判定表・割り当て・アンケート・分析用の書き出しから除く．"
+        "取り消せない）．撤回した参加者を除いたデータは export --analysis で作る",
+    )
+    p.add_argument("--kind", choices=tuple(withdrawal.KINDS),
+                   help="buyer（購入検討者．trial_session の id），participation（研究1と研究2をまとめた参加），"
+                   "owner_session（研究1だけの招待），answer_session（研究2の回答だけの招待）")
+    p.add_argument("--id", help="撤回する参加者の記録の id")
+    p.add_argument("--code", help="参加者の招待コード（--kind と --id の代わり）")
+    p.add_argument("--reason", required=True, choices=tuple(withdrawal.REASONS),
+                   help="participant_request（本人の申し出），consent_issue（同意の確認の不備），"
+                   "ineligible（参加の条件を満たさない），other（その他）")
+    p.set_defaults(func=cmd_withdraw)
+    sub.add_parser("withdrawals", help="撤回の一覧").set_defaults(func=cmd_withdrawals)
+
+    llm_parser = sub.add_parser("llm", help="言語モデルの接続先（研究室のサーバ）の確認")
+    llm_sub = llm_parser.add_subparsers(dest="llm_command", required=True)
+    p = llm_sub.add_parser(
+        "check",
+        help="生成と埋め込みの接続先とモデル名，許可した先か（STUDY_LLM_ALLOWED）を表示する．接続はしない．"
+        "許可していない接続先があれば終了コード2",
+    )
+    p.add_argument("--connect", action="store_true", help="許可した接続先に実際に接続して確かめる")
+    p.set_defaults(func=cmd_llm_check)
 
     p = sub.add_parser("demo", help="決まった招待コードで開けるデモ一式を用意する")
     p.add_argument("--host", default="127.0.0.1")
@@ -1062,7 +1154,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--experiment", required=True)
     p.set_defaults(func=cmd_judge_summary)
 
-    sub.add_parser("diagnose", help="モデル接続を確かめる").set_defaults(func=cmd_diagnose)
+    sub.add_parser("diagnose", help="モデル接続を確かめる（study llm check --connect と同じ）").set_defaults(func=cmd_diagnose)
 
     p = sub.add_parser("serve", help="画面を起動する")
     p.add_argument("--host", default="127.0.0.1")
@@ -1080,7 +1172,7 @@ def main(argv: list[str] | None = None) -> int:
         settings = settings.with_db(args.db)
     try:
         return int(args.func(args, settings) or 0)
-    except (trial.TrialError, db.SchemaMismatch, ValueError) as exc:
+    except (trial.TrialError, db.SchemaMismatch, ValueError, AdapterError) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 2
 

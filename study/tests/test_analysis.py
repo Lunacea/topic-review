@@ -353,7 +353,7 @@ def test_information_rate_counts_missing_reasons_types_starts_and_four_missing_s
     role, free = result["by_method"]["role"], result["by_method"]["free_text"]
     assert (role["k"], role["n"], free["k"], free["n"]) == (2, 4, 1, 4)  # 欠測と未確定と対象外は分母に含めない
     assert role["missing"] == 1 and role["missing_share"] == pytest.approx(1 / 5) and role["undetermined"] == 1
-    assert role["missing_reasons"] == {"not_assigned": 1, "not_collected": 0} and free["missing_reasons"]["not_collected"] == 1
+    assert role["missing_reasons"] == {"not_assigned": 1, "not_collected": 0, "withheld": 0} and free["missing_reasons"]["not_collected"] == 1
     assert role["failures"] == {"no_question": 1, "unable": 1, "declined": 0, "partial": 0, "answer_none": 0}
     assert free["failures"] == {"no_question": 1, "unable": 0, "declined": 1, "partial": 1, "answer_none": 0}
     assert role["by_kind"]["insufficient"]["k"] == 1 and role["by_kind"]["insufficient"]["n"] == 2

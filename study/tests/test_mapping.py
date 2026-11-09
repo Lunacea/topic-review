@@ -126,7 +126,8 @@ def test_the_mapping_sheet_hides_method_and_history_and_is_reshuffled_for_the_se
     made = _buyers(conn, exp)
     first = scoring.mapping_sheet(conn, exp, "1")
     assert first == scoring.mapping_sheet(conn, exp, "1")  # 同じ回は何度書き出しても同じ並び
-    assert set(first[0]) == {"pass", "question_id", "product", "question", "choices", "need_key"}
+    assert set(first[0]) == {"pass", "question_id", "product", "question", "choices", "need_key",
+                            "personal_info", "presentation_text"}  # 後の二つは提示前の個人の情報の確認（任意．S10.9）
     assert len(first) == 6 and {r["pass"] for r in first} == {"1"} and all(r["need_key"] == "" for r in first)
     joined = json.dumps(first, ensure_ascii=False)
     for hidden in ("free_text", "role", "confirmed", "own_text", "passage", made["a"], made["b"], "2026-11"):
@@ -300,7 +301,7 @@ def test_a_version_16_database_opens_with_empty_attributes_and_old_plans_keep_th
     old.commit()
     old.close()
     conn = db.open_db(path)
-    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "19"
+    assert conn.execute("SELECT value FROM schema_meta WHERE key = 'version'").fetchone()[0] == db.SCHEMA_VERSION == "20"
     assert dict(conn.execute("SELECT id, key, topic FROM scenario_need").fetchone()) == {"id": "snd_old", "key": "n1", "topic": ""}
     assert conn.execute("SELECT COUNT(*) FROM frame_mapping").fetchone()[0] == 0
     triggers = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'trigger'")}

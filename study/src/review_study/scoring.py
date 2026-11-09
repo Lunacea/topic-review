@@ -50,7 +50,7 @@ import statistics
 from collections import Counter
 from typing import Any
 
-from . import db, passes, trial
+from . import db, passes, presentation, trial, withdrawal
 from .ids import checksum, content_id, random_id
 from .trial import TrialError
 
@@ -81,11 +81,11 @@ def question_id(session_id: str, phase: int, text: str) -> str:
 
 
 def within_sessions(conn: sqlite3.Connection, experiment_id: str) -> list[sqlite3.Row]:
-    """参加者内比較のセッション．以前の第二の群（g2）のセッションは含めない."""
+    """参加者内比較のセッション．以前の第二の群（g2）のセッションと，撤回した購入検討者のセッションは含めない."""
     return list(conn.execute(
         "SELECT s.*, i.seq AS seq, i.stratum AS stratum FROM trial_session s "
         "JOIN trial_invite i ON i.id = s.invite_id "
-        "WHERE s.experiment_id = ? AND s.grp = ? ORDER BY s.started_at",
+        f"WHERE s.experiment_id = ? AND s.grp = ? AND {withdrawal.buyer_clause('s.id')} ORDER BY s.started_at",
         (experiment_id, trial.WITHIN_GROUP),
     ))
 
@@ -374,6 +374,9 @@ def mapping_sheet(conn: sqlite3.Connection, experiment_id: str, pass_: str = "1"
 
     方式名，購入検討者，相，作成の履歴（候補，起点，確定の時刻），ほかの回の判定は出さない．両方式の質問を
     回ごとに異なる種で無作為に並べる．判定者は need_key に知りたい情報の鍵か none を書く．
+
+    使用経験者に示す前の個人の情報の確認（presentation）は，任意の欄 personal_info と presentation_text で行う．
+    記録済みの値を書き出す（確認は判定の回と関係なく，質問ごとに最後の記録を使う）．
     """
     if pass_ not in ("1", "2"):
         raise TrialError("判定表の回は 1 か 2")
@@ -381,6 +384,7 @@ def mapping_sheet(conn: sqlite3.Connection, experiment_id: str, pass_: str = "1"
         raise TrialError("この計画は，質問を商品属性で知りたい情報に対応づける計画ではない（以前の計画は採点表を使う）")
     units = sorted(mapping_units(conn, experiment_id), key=lambda u: u["question_id"])
     _mapping_rng(experiment_id, pass_).shuffle(units)
+    shown = presentation.latest(conn, experiment_id)
     return [
         {
             "pass": pass_,
@@ -389,6 +393,7 @@ def mapping_sheet(conn: sqlite3.Connection, experiment_id: str, pass_: str = "1"
             "question": u["question"],
             "choices": _choices_text(_frame_needs(conn, u["scenario_id"])),
             "need_key": "",
+            **presentation.sheet_values(shown.get(u["question_id"])),
         }
         for u in units
     ]
@@ -420,6 +425,7 @@ def mapping_disagreements(conn: sqlite3.Connection, experiment_id: str) -> list[
     if not uses_mapping(conn, experiment_id):
         raise TrialError("この計画は，質問を商品属性で知りたい情報に対応づける計画ではない")
     latest = _latest_mapping(conn, experiment_id)
+    shown = presentation.latest(conn, experiment_id)
     rows = []
     for u in sorted(mapping_units(conn, experiment_id), key=lambda x: x["question_id"]):
         status, _ = _mapping_status(latest, u["question_id"])
@@ -436,6 +442,7 @@ def mapping_disagreements(conn: sqlite3.Connection, experiment_id: str) -> list[
                 "pass1": keys.get(latest["1"][u["question_id"]], NO_NEED),
                 "pass2": keys.get(latest["2"][u["question_id"]], NO_NEED),
                 "need_key": keys.get(latest["final"].get(u["question_id"], ""), NO_NEED) if status == "resolved" else "",
+                **presentation.sheet_values(shown.get(u["question_id"])),
             }
         )
     _mapping_rng(experiment_id, "final").shuffle(rows)
@@ -447,6 +454,9 @@ def import_mapping(conn: sqlite3.Connection, experiment_id: str, pass_: str, row
 
     need_key は，その質問の商品の知りたい情報の鍵（need_id も可）か none．2回目は1回目を判定した質問だけ，
     決め直し（final）は2回の判定が異なった質問だけを受け付ける．
+
+    任意の欄 personal_info と presentation_text があれば，使用経験者に示す前の個人の情報の確認として
+    question_presentation に追記する（presentation.parse．need_key が空の行でも取り込む）．
     """
     if pass_ not in MAPPING_PASSES:
         raise TrialError(f"判定の回は {', '.join(MAPPING_PASSES)} のいずれか")
@@ -454,10 +464,13 @@ def import_mapping(conn: sqlite3.Connection, experiment_id: str, pass_: str, row
         raise TrialError("この計画は，質問を商品属性で知りたい情報に対応づける計画ではない")
     units = {u["question_id"]: u for u in mapping_units(conn, experiment_id)}
     latest = _latest_mapping(conn, experiment_id)
+    shown = presentation.latest(conn, experiment_id)
     out = []
+    checked = []
     for i, row in enumerate(rows, start=2):
         value = str(row.get("need_key", "")).strip()
-        if not value:
+        privacy = str(row.get("personal_info", "") or "").strip()
+        if not value and not privacy:
             continue
         marked = str(row.get("pass", "")).strip()
         if marked and marked != pass_:
@@ -466,6 +479,12 @@ def import_mapping(conn: sqlite3.Connection, experiment_id: str, pass_: str, row
         unit = units.get(qid)
         if unit is None:
             raise TrialError(f"{i}行目：この実験の対応づけの対象ではない（{qid}）")
+        record = presentation.parse(row, experiment_id=experiment_id, question_id=qid, original=unit["question"],
+                                    current=shown.get(qid), line=i)
+        if record is not None:
+            checked.append(record)
+        if not value:
+            continue
         needs = _frame_needs(conn, unit["scenario_id"])
         if value == NO_NEED:
             need_id = ""
@@ -489,7 +508,19 @@ def import_mapping(conn: sqlite3.Connection, experiment_id: str, pass_: str, row
         )
     with db.transaction(conn):
         db.insert_many(conn, "frame_mapping", out)
+        db.insert_many(conn, "question_presentation", checked)
     return len(out)
+
+
+def presentation_counts(conn: sqlite3.Connection, experiment_id: str) -> dict[str, dict[str, int]]:
+    """方式ごとの，個人の情報の確認の件数（as_is，redact，withhold，unchecked＝記録なし）．置き換えた件数の報告に使う."""
+    shown = presentation.latest(conn, experiment_id)
+    out: dict[str, dict[str, int]] = {}
+    for u in mapping_units(conn, experiment_id):
+        counts = out.setdefault(u["condition"], {k: 0 for k in (*presentation.DECISIONS, "unchecked")})
+        current = shown.get(u["question_id"])
+        counts[current["decision"] if current else "unchecked"] += 1
+    return out
 
 
 def mapping_agreement(conn: sqlite3.Connection, experiment_id: str) -> dict[str, Any]:
@@ -533,6 +564,7 @@ def mapping_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str,
         raise TrialError("この計画は，質問を商品属性で知りたい情報に対応づける計画ではない")
     latest = _latest_mapping(conn, experiment_id)
     sent = {link["question_id"] for link in frame_links(conn, experiment_id) if link["status"] == "linked"}
+    shown = presentation.latest(conn, experiment_id)
     out = []
     for u in mapping_units(conn, experiment_id):
         qid = u["question_id"]
@@ -553,6 +585,9 @@ def mapping_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str,
                 "need_topic": needs[decided]["topic"] if decided else "",
                 "status": status,
                 "sent": "" if decided is None else int(qid in sent),
+                # 使用経験者に示す前の個人の情報の確認（記録がなければ空．そのまま示す）
+                "presentation": shown[qid]["decision"] if qid in shown else "",
+                "presentation_text": shown[qid]["presentation_text"] if qid in shown else "",
             }
         )
     return out
@@ -964,6 +999,7 @@ FRAME_STATUS_JA = {
     "declined": "不成功：回答の辞退（「回答しない」を選んだ）",
     "no_question": "不成功：一致する質問なし（生成失敗・無関係の質問を含む）",
     "not_assigned": "欠測：回答者への割り付け漏れ",
+    "withheld": "欠測：個人の情報を含むため使用経験者に示さなかった",
     "not_collected": "欠測：回収漏れ（割り付け後に未回答で終了）",
     "pending": "未確定：回答待ち",
     "question_unscored": "未確定：質問の採点待ち（以前の計画）",
@@ -973,19 +1009,21 @@ FRAME_STATUS_JA = {
     "not_started": "対象外：招待が使われていない",
 }
 FRAME_SUCCESS = {"success": 1, "partial": 0, "answer_none": 0, "unable": 0, "declined": 0, "no_question": 0}
-FRAME_MISSING = ("not_assigned", "not_collected")
+FRAME_MISSING = ("not_assigned", "not_collected", "withheld")
 
 
 def frame_links(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
     """回答枠ごとの，回答を求める質問（依頼）.
 
     新しい計画（frame_link = attribute）では，その知りたい情報に対応づけた質問のうち最初に確定した
-    質問である．その相に対応づけの決まっていない質問があれば unmapped（未確定）にする．以前の計画では，
-    一致と採点された最終質問のうち最も早く作った記録を使う.
+    質問である．その相に対応づけの決まっていない質問があれば unmapped（未確定）にする．その質問を個人の情報の
+    確認で「示さない」とした場合は withheld（欠測）にし，割り当てない（次の質問で代えない）．以前の計画では，
+    一致と採点された最終質問のうち最も早く作った記録を使う．撤回した購入検討者の枠は含めない.
     """
     mapped = uses_mapping(conn, experiment_id)
     scores = {} if mapped else consolidated(conn, experiment_id, "question")
     decisions = mapping_decisions(conn, experiment_id) if mapped else {}
+    shown = presentation.latest(conn, experiment_id) if mapped else {}
     units: dict[tuple[str, int], list[dict[str, Any]]] = {}
     for u in (mapping_units if mapped else question_units)(conn, experiment_id):
         units.setdefault((u["session_id"], u["phase"]), []).append(u)
@@ -1003,6 +1041,8 @@ def frame_links(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, 
         ).fetchone()
         row: dict[str, Any] = {"frame_id": f["id"], "need_id": f["need_id"], "phase": f["phase"], "seq": f["seq"],
                                "question_id": "", "mapped_questions": ""}
+        if session is not None and withdrawal.buyer_withdrawn(conn, session["id"]):
+            continue
         if session is None:
             out.append({**row, "status": "not_started", "session": None, "request_id": "", "question": ""})
             continue
@@ -1018,6 +1058,8 @@ def frame_links(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, 
                 # 一つの知りたい情報には，最初に確定した質問を一つだけ回す．質問の内容の良さでは選ばない．
                 hit = hits[0] if hits else None
                 status = "linked" if hit else "no_question"
+                if hit and hit["question_id"] in shown and shown[hit["question_id"]]["decision"] == "withhold":
+                    status = "withheld"
             out.append(
                 {
                     **row,
@@ -1078,8 +1120,15 @@ def linked_requests(conn: sqlite3.Connection, experiment_id: str) -> dict[str, d
 
 
 def frame_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, Any]]:
-    """回答枠ごとの行．分母は登録した枠のすべてであり，作られた質問から選び直さない."""
+    """回答枠ごとの行．分母は登録した枠のすべてであり，作られた質問から選び直さない.
+
+    撤回した購入検討者の枠は含めず，撤回した使用経験者の割り当て・回答・辞退は使わない（ほかの使用経験者に割り当て
+    直すまで not_assigned）．presentation は，使用経験者に質問を初めて示した時点で有効だった示し方（as_is，redact．
+    示していなければ空）であり，採点には元の文（question）を使う．
+    """
     answers = _answer_levels(conn, experiment_id)
+    mapped = uses_mapping(conn, experiment_id)
+    live = withdrawal.answer_clause("s")
     need_info = {
         r["id"]: dict(r)
         for r in conn.execute(
@@ -1118,20 +1167,33 @@ def frame_rows(conn: sqlite3.Connection, experiment_id: str) -> list[dict[str, A
             "answer_number": "",
             "answer_text": "",
             "answer_level": "",
+            "presentation": "",
         }
         status = link["status"]
         if status == "linked":
             assigned = conn.execute(
                 "SELECT g.session_id, s.ended_at FROM answer_assignment g JOIN answer_session s ON s.id = g.session_id "
-                "WHERE g.request_id = ? ORDER BY g.rowid",
+                f"WHERE g.request_id = ? AND {live} ORDER BY g.rowid",
                 (link["request_id"],),
             ).fetchall()
             answered = conn.execute(
-                "SELECT * FROM answer WHERE request_id = ? ORDER BY rowid LIMIT 1", (link["request_id"],)
+                f"SELECT a.* FROM answer a JOIN answer_session s ON s.id = a.session_id WHERE a.request_id = ? AND {live} "
+                "ORDER BY a.rowid LIMIT 1", (link["request_id"],)
             ).fetchone()
             declined = conn.execute(
-                "SELECT * FROM answer_decline WHERE request_id = ? ORDER BY rowid LIMIT 1", (link["request_id"],)
+                f"SELECT d.* FROM answer_decline d JOIN answer_session s ON s.id = d.session_id WHERE d.request_id = ? "
+                f"AND {live} ORDER BY d.rowid LIMIT 1", (link["request_id"],)
             ).fetchone()
+            shown_at = conn.execute(
+                f"SELECT e.created_at FROM answer_event e JOIN answer_session s ON s.id = e.session_id "
+                f"WHERE e.name = 'request_shown' AND e.payload = ? AND {live} ORDER BY e.rowid LIMIT 1",
+                (db.jdump({"request_id": link["request_id"]}),),
+            ).fetchone()
+            if shown_at is not None and mapped:
+                pres = presentation.at(conn, experiment_id, link["question_id"], shown_at["created_at"])
+                row["presentation"] = pres["decision"] if pres else "as_is"
+            elif shown_at is not None:
+                row["presentation"] = "as_is"
             if answered is not None:
                 row |= {
                     "owner_session_id": answered["session_id"],
@@ -1379,15 +1441,15 @@ TABLES = {
     ),
     "mapping-sheet-1": (
         lambda conn, experiment_id: mapping_sheet(conn, experiment_id, "1"),
-        ["pass", "question_id", "product", "question", "choices", "need_key"],
+        ["pass", "question_id", "product", "question", "choices", "need_key", *presentation.COLUMNS],
     ),
     "mapping-sheet-2": (
         lambda conn, experiment_id: mapping_sheet(conn, experiment_id, "2"),
-        ["pass", "question_id", "product", "question", "choices", "need_key"],
+        ["pass", "question_id", "product", "question", "choices", "need_key", *presentation.COLUMNS],
     ),
     "mapping-final": (
         mapping_disagreements,
-        ["pass", "question_id", "product", "question", "choices", "pass1", "pass2", "need_key"],
+        ["pass", "question_id", "product", "question", "choices", "pass1", "pass2", "need_key", *presentation.COLUMNS],
     ),
     "rubric": (
         rubric_rows,
@@ -1428,12 +1490,12 @@ TABLES = {
         frame_rows,
         [*_BASE, "frame_id", "need_id", "need_key", "need_kind", "need_topic", "status", "success",
          "success_partial_ok", "success_missing_as_fail", "request_id", "question_id", "question",
-         "mapped_questions", "owner_session_id", "answer_id", "gate", "answer_level"],
+         "mapped_questions", "owner_session_id", "answer_id", "gate", "answer_level", "presentation"],
     ),
     "mapping": (
         lambda conn, experiment_id: mapping_rows(conn, experiment_id),
         [*_BASE, "end", "question_id", "request_id", "question", "confirmed_at", "pass1", "pass2", "final",
-         "need_id", "need_key", "need_topic", "status", "sent"],
+         "need_id", "need_key", "need_topic", "status", "sent", "presentation", "presentation_text"],
     ),
     "phases": (
         phase_rows,
