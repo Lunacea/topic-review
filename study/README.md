@@ -182,13 +182,13 @@ uv sync --package review-study --group dev
 
 接続先は許可した先に限ります．許可していない先には，生成，補助分析の生成し直し，埋め込みのどれも送らず，理由を示して止めます（参加者の画面の生成は失敗として記録し，操作は止めません）．既定で許可するのは，同じ計算機（127.0.0.0/8，::1，localhost）と研究室の中のアドレス（10.0.0.0/8，172.16.0.0/12，192.168.0.0/16，fc00::/7）と `*.local` の名前です．研究室のサーバを名前で指定する場合は，`STUDY_LLM_ALLOWED` に「,」で区切って書きます（名前，`*.` で始まる名前，名前:ポート，IPアドレスの範囲，URL．書くと既定の範囲は含めないので，必要なら `private` も書きます）．名前の解決は行いません．各呼び出しの記録（`llm_run`）には，接続先（方式://名前:ポート．利用者名とパスワードは含めない）とモデル名を残します．サーバ側での外部への転送とログの保存の有無はアプリからは分からないので，研究室のサーバの設定で確認して記録します．
 
-研究室のサーバの接続先とモデル名はまだ決まっていません．次の `<…>` を実際の値に置き換えます．
+研究室のサーバ（Ollama 0.32.1）の接続先とモデル名は次のとおりです（2026-11-09に接続と生成を確認）．サーバのOllama標準のパス（`/api/chat` など）を使います．サーバには埋め込みのモデルがないので，埋め込みは `hash` で代替します（研究1・研究2の手順は埋め込みを使いません）．
 
 ```shell
 export STUDY_DB=study.db
-export STUDY_BASE_URL=http://<研究室のサーバの名前かアドレス>:<ポート>   # 例の形：http://10.0.0.5:11434
-export STUDY_CHAT_MODEL=<モデル名>                                        # 例の形：qwen3:8b
-export STUDY_LLM_ALLOWED=<研究室のサーバの名前>                            # 研究室の中のアドレスなら不要
+export STUDY_BASE_URL=https://stqlabo.soft.iwate-pu.ac.jp/qwen/v1
+export STUDY_CHAT_MODEL=qwen3.8-custom:latest
+export STUDY_LLM_ALLOWED=stqlabo.soft.iwate-pu.ac.jp
 export STUDY_EMBED_PROVIDER=hash
 uv run --package review-study study llm check             # 接続先とモデル名，許可した先かを表示する（接続しない）
 uv run --package review-study study llm check --connect   # 許可した先に実際に接続して確かめる

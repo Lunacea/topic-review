@@ -123,7 +123,21 @@ class OllamaChat:
             self._digest = str(
                 body.get("digest") or (body.get("details") or {}).get("digest") or ""
             )
-        except httpx.HTTPError:
+            if not self._digest:
+                # /api/show は版によってダイジェストを返さない．一覧（/api/tags）の値で補う．
+                with httpx.Client(timeout=30.0) as client:
+                    res = client.get(self._endpoint("/api/tags"))
+                    res.raise_for_status()
+                    tags = res.json().get("models") or []
+                self._digest = next(
+                    (
+                        str(m.get("digest") or "")
+                        for m in tags
+                        if self.model in (m.get("name"), m.get("model"))
+                    ),
+                    "",
+                )
+        except (httpx.HTTPError, ValueError):
             self._digest = ""
         return self._digest
 
