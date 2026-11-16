@@ -1,6 +1,6 @@
 # 修士論文の参考文献
 
-更新日：2026-11-09
+更新日：2026-11-16
 
 　修士論文.docxの参考文献と同じ内容である．番号は本文で初めて引用した順である．
 
@@ -40,5 +40,7 @@
 [34] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
 [35] Saris, W.E., Revilla, M., Krosnick, J.A. and Shaeffer, E.M.: Comparing Questions with Agree/Disagree Response Options to Questions with Item-Specific Response Options, Survey Research Methods, Vol.4, No.1, pp.61–79（2010）．  
 [36] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．  
-[37] Lakens, D.: Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses, Social Psychological and Personality Science, Vol.8, No.4, pp.355–362（2017）．  
-[38] Piaggio, G., Elbourne, D.R., Pocock, S.J., Evans, S.J. and Altman, D.G.: Reporting of Noninferiority and Equivalence Randomized Trials: Extension of the CONSORT 2010 Statement, JAMA, Vol.308, No.24, pp.2594–2604（2012）．  
+[37] Wilson, E.B.: Probable Inference, the Law of Succession, and Statistical Inference, Journal of the American Statistical Association, Vol.22, No.158, pp.209–212（1927）．  
+[38] Cameron, A.C., Gelbach, J.B. and Miller, D.L.: Robust Inference with Multiway Clustering, Journal of Business & Economic Statistics, Vol.29, No.2, pp.238–249（2011）．  
+[39] Lakens, D.: Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses, Social Psychological and Personality Science, Vol.8, No.4, pp.355–362（2017）．  
+[40] Piaggio, G., Elbourne, D.R., Pocock, S.J., Evans, S.J. and Altman, D.G.: Reporting of Noninferiority and Equivalence Randomized Trials: Extension of the CONSORT 2010 Statement, JAMA, Vol.308, No.24, pp.2594–2604（2012）．  
