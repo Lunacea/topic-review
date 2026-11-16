@@ -20,8 +20,8 @@
 [14] Amazon Japan：Amazonの生成AIを搭載した対話型ショッピングアシスタント Rufus（ルーファス），日本のすべてのお客様が利用可能に，About Amazon Japan，https://www.aboutamazon.jp/news/retail/amazon-ai-shopping-assistant-rufus（参照 2026-10-26）．  
 [15] Bazaarvoice：Answer Assistant FAQs，https://docs.bazaarvoice.com/articles/ratings-reviews/answer-assistant-faqs/（参照 2026-10-26）．  
 [16] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
-[17] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
-[18] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
+[17] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
+[18] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
 [19] Li, X. and Hitt, L.M.: Self-Selection and Information Role of Online Product Reviews, Information Systems Research, Vol.19, No.4, pp.456–474（2008）．  
 [20] Erlebach, S., Züllig, K., Kupfer, A., Embacher, L. and Zimmermann, S.: Beyond Helpfulness Votes: Examining the Helpfulness of Content in Online Customer Review Text, Decision Support Systems, Vol.200, 114546（2026）．  
 [21] Gamzu, I., Gonen, H., Kutiel, G., Levy, R. and Agichtein, E.: Identifying Helpful Sentences in Product Reviews, Proc. NAACL-HLT 2021, pp.678–691（2021）．  
