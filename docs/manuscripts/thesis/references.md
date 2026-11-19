@@ -11,8 +11,8 @@
 [5] Dellarocas, C. and Narayan, R.: A Statistical Measure of a Population's Propensity to Engage in Post-Purchase Online Word-of-Mouth, Statistical Science, Vol.21, No.2, pp.277–285（2006）．  
 [6] Belkin, N.J., Oddy, R.N. and Brooks, H.M.: ASK for Information Retrieval: Part I. Background and Theory, Journal of Documentation, Vol.38, No.2, pp.61–71（1982）．  
 [7] Taylor, R.S.: Question-Negotiation and Information Seeking in Libraries, College & Research Libraries, Vol.29, No.3, pp.178–194（1968）．  
-[8] Bazaarvoice：Comment Submission，https://developers.bazaarvoice.com/docs/comment-submission（参照 2026-11-19）．  
-[9] Danescu-Niculescu-Mizil, C., Kossinets, G., Kleinberg, J. and Lee, L.: How Opinions Are Received by Online Communities: A Case Study on Amazon.com Helpfulness Votes, Proc. WWW 2009, pp.141–150（2009）．  
+[8] Danescu-Niculescu-Mizil, C., Kossinets, G., Kleinberg, J. and Lee, L.: How Opinions Are Received by Online Communities: A Case Study on Amazon.com Helpfulness Votes, Proc. WWW 2009, pp.141–150（2009）．  
+[9] Bazaarvoice：Comment Submission，https://developers.bazaarvoice.com/docs/comment-submission（参照 2026-11-19）．  
 [10] Amazon Services：Upcoming removal of comments feature on reviews，Amazon Seller Forums（2020），https://sellercentral.amazon.com/forums/t/upcoming-removal-of-comments-feature-on-reviews/751518（参照 2026-11-19）．  
 [11] Bazaarvoice：Create Client Response，https://developers.bazaarvoice.com/v1.0-ResponseAPI/docs/create-client-response（参照 2026-11-19）．  
 [12] Bazaarvoice：Overview of display，https://docs.bazaarvoice.com/articles/ratings-reviews/overview（参照 2026-11-19）．  
