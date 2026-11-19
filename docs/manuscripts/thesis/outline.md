@@ -4,9 +4,9 @@
 
 　検証まで終えたと仮定した場合の修士論文の章と節の構成である．Word版はリポジトリ直下の修士論文.docx（以前の原稿の書式を流用）にある．本文は，英語の要旨（Abstract），[第1章](introduction.md)，[第2章](chapter2.md)，[第3章](chapter3.md)，各章の「本章の概要」まで記述し，ほかの節は見出しだけにしている．参考文献は[参考文献](references.md)に置く．過去の修士論文の例に合わせ，Word版には日本語の要旨を入れていない（日本語の要旨は[要旨](abstract.md)に置く）．
 
-題目：レビューの記述箇所を介して購入検討者が使用経験者から情報を得るオンラインカスタマーレビューシステムに関する研究
+題目：記述箇所を介した双方向のやりとりにより購入前の情報収集を支援するレビューシステムに関する研究
 
-英題：A Study on an Online Customer Review System That Helps Prospective Buyers Obtain Information from Experienced Users through Review Statements
+英題：A Study on a Review System That Supports Pre-Purchase Information Gathering through Two-Way Exchanges on Review Statements
 
 ## 目次
 
