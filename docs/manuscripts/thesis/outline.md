@@ -6,7 +6,7 @@
 
 題目：選択式の投稿により双方向のコミュニケーションを活性化するオンラインカスタマーレビューシステム
 
-英題：An Online Customer Review System That Promotes Two-Way Communication through Selection-Based Posting
+英題：An Online Customer Review System That Fosters Two-Way Communication through Multiple-Choice Responses
 
 ## 目次
 
