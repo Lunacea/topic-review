@@ -22,22 +22,22 @@
 [16] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
 [17] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
 [18] Li, X. and Hitt, L.M.: Self-Selection and Information Role of Online Product Reviews, Information Systems Research, Vol.19, No.4, pp.456–474（2008）．  
-[19] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
-[20] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
-[21] Vedula, N., Rokhlenko, O. and Malmasi, S.: Question Suggestion for Conversational Shopping Assistants Using Product Metadata, Proc. SIGIR 2024, pp.2960–2964（2024）．  
-[22] Kuzi, S., Chen, Z. and Malmasi, S.: Shoppers Also Asked: Generating Related Questions for E-commerce Search, SIGIR Workshop on eCommerce, CEUR Workshop Proceedings, Vol.4123, paper 6（2025）．  
-[23] Kostric, I., Balog, K. and Radlinski, F.: Generating Usage-related Questions for Preference Elicitation in Conversational Recommender Systems, ACM Transactions on Recommender Systems, Vol.2, No.2, Article 12（2024）．  
-[24] Zamani, H., Mitra, B., Chen, E., Lueck, G., Diaz, F., Bennett, P.N., Craswell, N. and Dumais, S.T.: Analyzing and Learning from User Interactions for Search Clarification, Proc. SIGIR 2020, pp.1181–1190（2020）．  
-[25] Schnabel, T., Ramos, G. and Amershi, S.: “Who Doesn't Like Dinosaurs?” Finding and Eliciting Richer Preferences for Recommendation, Proc. RecSys 2020, pp.398–407（2020）．  
-[26] Gupta, M., Kulkarni, N., Chanda, R., Rayasam, A. and Lipton, Z.C.: AmazonQA: A Review-Based Question Answering Task, Proc. IJCAI-19, pp.4996–5002（2019）．  
-[27] Kulkarni, A., Mehta, K., Garg, S., Bansal, V., Rasiwasia, N. and Sengamedu, S.H.: ProductQnA: Answering User Questions on E-Commerce Product Pages, Companion Proc. WWW 2019, pp.354–360（2019）．  
-[28] Tanaka, Y. and Inaba, M.: User Review Writing via Interview with Dialogue Systems, Proc. SIGDIAL 2024, pp.428–439（2024）．  
-[29] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
-[30] Erlebach, S., Züllig, K., Kupfer, A., Embacher, L. and Zimmermann, S.: Beyond Helpfulness Votes: Examining the Helpfulness of Content in Online Customer Review Text, Decision Support Systems, Vol.200, 114546（2026）．  
-[31] Gamzu, I., Gonen, H., Kutiel, G., Levy, R. and Agichtein, E.: Identifying Helpful Sentences in Product Reviews, Proc. NAACL-HLT 2021, pp.678–691（2021）．  
-[32] 喩思綪，牛尼剛聡：商品レビュー内の特徴評価の信頼性に基づいた商品選別支援手法の提案，DEIM2020，P1-3（2020）．  
-[33] Paolillo, J.C.: The Awkward Semantics of Facebook Reactions, First Monday, Vol.28, No.8（2023）．  
-[34] 佐々木海地，佐藤究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7，pp.1–8（2026）．  
+[19] Vedula, N., Rokhlenko, O. and Malmasi, S.: Question Suggestion for Conversational Shopping Assistants Using Product Metadata, Proc. SIGIR 2024, pp.2960–2964（2024）．  
+[20] Kuzi, S., Chen, Z. and Malmasi, S.: Shoppers Also Asked: Generating Related Questions for E-commerce Search, SIGIR Workshop on eCommerce, CEUR Workshop Proceedings, Vol.4123, paper 6（2025）．  
+[21] Kostric, I., Balog, K. and Radlinski, F.: Generating Usage-related Questions for Preference Elicitation in Conversational Recommender Systems, ACM Transactions on Recommender Systems, Vol.2, No.2, Article 12（2024）．  
+[22] Zamani, H., Mitra, B., Chen, E., Lueck, G., Diaz, F., Bennett, P.N., Craswell, N. and Dumais, S.T.: Analyzing and Learning from User Interactions for Search Clarification, Proc. SIGIR 2020, pp.1181–1190（2020）．  
+[23] Schnabel, T., Ramos, G. and Amershi, S.: “Who Doesn't Like Dinosaurs?” Finding and Eliciting Richer Preferences for Recommendation, Proc. RecSys 2020, pp.398–407（2020）．  
+[24] Gupta, M., Kulkarni, N., Chanda, R., Rayasam, A. and Lipton, Z.C.: AmazonQA: A Review-Based Question Answering Task, Proc. IJCAI-19, pp.4996–5002（2019）．  
+[25] Kulkarni, A., Mehta, K., Garg, S., Bansal, V., Rasiwasia, N. and Sengamedu, S.H.: ProductQnA: Answering User Questions on E-Commerce Product Pages, Companion Proc. WWW 2019, pp.354–360（2019）．  
+[26] Tanaka, Y. and Inaba, M.: User Review Writing via Interview with Dialogue Systems, Proc. SIGDIAL 2024, pp.428–439（2024）．  
+[27] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
+[28] Erlebach, S., Züllig, K., Kupfer, A., Embacher, L. and Zimmermann, S.: Beyond Helpfulness Votes: Examining the Helpfulness of Content in Online Customer Review Text, Decision Support Systems, Vol.200, 114546（2026）．  
+[29] Gamzu, I., Gonen, H., Kutiel, G., Levy, R. and Agichtein, E.: Identifying Helpful Sentences in Product Reviews, Proc. NAACL-HLT 2021, pp.678–691（2021）．  
+[30] 喩思綪，牛尼剛聡：商品レビュー内の特徴評価の信頼性に基づいた商品選別支援手法の提案，DEIM2020，P1-3（2020）．  
+[31] Paolillo, J.C.: The Awkward Semantics of Facebook Reactions, First Monday, Vol.28, No.8（2023）．  
+[32] 佐々木海地，佐藤究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7，pp.1–8（2026）．  
+[33] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
+[34] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
 [35] Saris, W.E., Revilla, M., Krosnick, J.A. and Shaeffer, E.M.: Comparing Questions with Agree/Disagree Response Options to Questions with Item-Specific Response Options, Survey Research Methods, Vol.4, No.1, pp.61–79（2010）．  
 [36] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．  
 [37] Wilson, E.B.: Probable Inference, the Law of Succession, and Statistical Inference, Journal of the American Statistical Association, Vol.22, No.158, pp.209–212（1927）．  
