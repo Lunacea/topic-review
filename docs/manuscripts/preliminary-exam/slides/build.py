@@ -66,7 +66,7 @@ def text_box(sl, x, y, w, h, runs, size=18, bold=False, color=MSO_THEME_COLOR.TE
         if bullet:
             set_bullet(p)
             p.space_after = Pt(6)
-        parts = para if isinstance(para, list) else [(para, {})]
+        parts = para if isinstance(para, list) else [(fin(para), {})]
         for txt, o in parts:
             add_run(p, txt, size=o.get("size", size), bold=o.get("bold", bold), color=o.get("color", color),
                     rgb=o.get("rgb"))
@@ -127,7 +127,7 @@ def cell(sl, x, y, w, h, txt, fill=MSO_THEME_COLOR.BACKGROUND_1, size=16, bold=F
     tf.margin_left = tf.margin_right = Inches(0.1)
     tf.margin_top = tf.margin_bottom = Inches(0.03)
     tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    lines = txt.split("\n")
+    lines = fin(txt).split("\n")
     for i, ln in enumerate(lines):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.alignment = align
@@ -140,7 +140,20 @@ def head(sl, x, y, w, h, txt, size=16, align=PP_ALIGN.CENTER):
                 color=MSO_THEME_COLOR.BACKGROUND_1, align=align)
 
 
-def grid(sl, headers, rows, x, y, widths, row_h=0.55, size=15, head_h=0.45, highlight=(), first_bold=False):
+SENT_END = tuple("るたいすうくぬ")
+
+
+def fin(t, table=False):
+    """文の終わりに句点を付ける．表のセルは文であれば付け，ほかは途中に句点がある文章だけに付ける"""
+    if not isinstance(t, str) or not t or t.endswith("．") or t.startswith("【"):
+        return t
+    core = t.split("§")[0] if t.endswith("§") else t
+    if "．" in core.rstrip("．") or (table and core.endswith(SENT_END) and "\n" not in core):
+        return t + "．"
+    return t
+
+
+def grid(sl, headers, rows, x, y, widths, row_h=0.55, size=15, head_h=0.45, highlight=(), first_bold=False, plain_cols=()):
     gap = 0.04
     xs = [x]
     for w in widths[:-1]:
@@ -152,6 +165,7 @@ def grid(sl, headers, rows, x, y, widths, row_h=0.55, size=15, head_h=0.45, high
         hl = i in highlight
         for j, v in enumerate(row):
             fill = MSO_THEME_COLOR.ACCENT_3 if hl and j == 0 else MSO_THEME_COLOR.BACKGROUND_1
+            v = v if j in plain_cols else fin(v, table=True)
             cell(sl, xs[j], yy, widths[j], row_h, v, fill=fill, size=size, bold=(j == 0 and first_bold) or hl)
     return y + head_h + gap + len(rows) * (row_h + gap)
 
@@ -281,7 +295,7 @@ def new_slide(chapter, section, message, cites=(), notes=""):
 
 LR = "レビュアーや潜在的レビュアー"
 C1, C2, C3, C4, C5, C6 = ("01 はじめに", "02 既存のレビューシステムと課題", "03 関連研究と本研究の位置づけ",
-                          "04 提案システムと実装", "05 生成した質問の候補の精度", "06 評価計画と今後の予定")
+                          "04 提案システムと実装", "05 質問候補と記述箇所の分類の精度", "06 評価計画と今後の予定")
 CZ, CA = "公開ゼミナールでの指摘への対応", "付録"
 
 # ---------------- 表紙（テンプレートの1枚目を書き換える）
@@ -435,7 +449,7 @@ def merged_grid(sl, headers, groups, x, y, widths, row_h=0.6, size=15, head_h=0.
         cell(sl, xs[0], yy, widths[0], hgt, label, size=size)
         for i, row in enumerate(rows):
             for j, v in enumerate(row):
-                cell(sl, xs[j + 1], yy + i * (row_h + gap), widths[j + 1], row_h, v, size=size)
+                cell(sl, xs[j + 1], yy + i * (row_h + gap), widths[j + 1], row_h, fin(v, table=True), size=size)
         yy += hgt + gap
     return yy
 
@@ -587,7 +601,6 @@ for e in FLOW_ELMS:
             end.addprevious(r)
         else:
             p.append(r)
-note(sl, "現時点（2026年11月）：機能A〜Dを実装済み．予備審査までに質問の候補の精度を確認．その後に評価実験1・2を実施", 0.3, 5.9, 12.2, 0.4, 14)
 
 sl = new_slide(C1, "1.8 発表論文", "発表済みの論文と発表予定")
 for k, (tag, kind, txt) in enumerate([
@@ -769,11 +782,11 @@ grid(sl, ["設計", "根拠"], [
     ["質問の候補を提示する", f"閲覧者が知りたい情報を最初から明確な質問として表せるとは限らない§{ref(7)}§"]], 0.3, 2.05, [5.0, 7.1], row_h=0.95, size=15)
 
 sl = new_slide(C4, "4.5 システム構成", "Webアプリケーションとしての提案システムの実装")
-figure(sl, "fig_system.png", "図15　提案システムの構成", 0.3, 1.95, 7.6, 4.5)
+figure(sl, "fig_system_s.png", "図15　提案システムの構成", 0.3, 1.95, 7.6, 4.5, base=D)
 text_box(sl, 8.2, 2.1, 4.3, 4.2, [
     "Webサーバ：FastAPI（Python）",
     "データベース：SQLite",
-    "質問の候補の生成：研究室内のサーバで動作する大規模言語モデル（LLM）",
+    "質問候補の生成：ローカルで動作するLLM（Qwen3.8-27B）",
     "画面：閲覧者用・回答用・管理者用",
     "機能Bの集計の表示は設定で切り替える（評価実験では表示しない）"], size=15, bullet=True)
 
@@ -800,26 +813,27 @@ sl = new_slide(C4, "4.7 質問の候補の生成方法", "LLMを用いた質問�
 text_box(sl, 0.3, 1.95, 7.3, 0.35, "表4　質問の候補を生成する際にモデルに入力する情報", size=12, align=PP_ALIGN.CENTER)
 picture(sl, FIG / "table4.png", 0.3, 2.3, 7.3, 3.9)
 text_box(sl, 7.9, 2.1, 4.6, 4.2, [
-    "使用したモデル：○○【要確認】",
-    "生成する候補の数：○件",
+    "使用したモデル：Qwen3.8-27B（4ビット量子化，Ollamaでローカルに実行）",
+    "生成する候補の数：3件（予備調査の後に確定）",
     f"候補を提示する理由：閲覧者が知りたい情報を最初から明確な質問として表せるとは限らない§{ref(7)}§"], size=16, bullet=True)
 
 # ================================================================ 05 生成した質問の候補の精度
 mark("c5")
-sl = new_slide(C5, "5.1 精度確認の目的と方法", "評価実験の前の質問候補の品質の確認")
-grid(sl, ["項目", "内容"], [
-    ["対象", "2商品（○○・○○）の記述箇所○件と商品属性○件を起点に生成した候補○件【要確認】"],
-    ["観点", "(1) 起点について尋ねているか　(2) 使用経験がないと答えられない質問か　(3) 一つの意味に読めるか　(4) 誤りや不適切な表現がないか"],
-    ["判定", "筆者が判定し2週間以上あけて再判定（一致率を算出）【要確認】第三者の判定"],
-    ["基準", "不適切な候補が○%を超えたら指示文を修正して再確認．評価実験の前に指示文を固定【要確認】"]],
-     0.3, 1.95, [1.5, 10.6], row_h=0.8, size=14)
-note(sl, "この確認は評価実験で検証すること（必要な情報が得られるか）の代わりにはならない", 0.3, 5.95, 10, 0.35, 13)
+sl = new_slide(C5, "5.1 精度確認の目的と方法", "評価実験の前の，LLMの出力の品質の確認")
+grid(sl, ["項目", "質問候補の生成", "記述箇所の分類"], [
+    ["対象", "2商品の記述箇所と商品属性を起点に生成した候補（件数は【要確認】）", "同じ2商品のレビューをLLMで記述箇所に分けた結果"],
+    ["観点", "(1) 起点について尋ねているか\n(2) 使用経験がないと答えられないか\n(3) 一つの意味に読めるか\n(4) 誤りや不適切な表現がないか",
+     "(1) 範囲は適切か\n(2) 商品属性は適切か\n(3) 抜けている記述箇所はないか"],
+    ["判定", "筆者が判定し，2週間以上あけて再判定する．", "筆者が判定し，2週間以上あけて再判定する．"],
+    ["基準", "不適切な候補が多ければ指示文を修正して再確認する．", "誤りが多ければ指示文を修正して再確認する．"]],
+     0.3, 1.95, [1.5, 5.3, 5.3], row_h=0.82, size=13, plain_cols=(0,))
+note(sl, "この確認は評価実験で検証すること（必要な情報が得られるか）の代わりにはならない", 0.3, 5.98, 12, 0.35, 13)
 
-sl = new_slide(C5, "5.2 精度確認の結果（1/2）", "観点別・起点の種類別の適切な候補の割合")
-pending(sl, "【要準備】観点ごとの適切な候補の割合，起点の種類（記述箇所，商品属性）別の割合，再判定の一致率（表）", 0.3, 2.0, 12.2, 4.2)
+sl = new_slide(C5, "5.2 精度確認の結果（1/2）", "観点別の適切な割合と再判定の一致率")
+pending(sl, "【要準備】質問候補と記述箇所の分類の，観点ごとの適切な割合と再判定の一致率（表）", 0.3, 2.0, 12.2, 4.2)
 
-sl = new_slide(C5, "5.2 精度確認の結果（2/2）", "不適切な候補の例と指示文の修正")
-pending(sl, "【要準備】観点ごとの不適切な候補の例，指示文の修正内容，修正後の再確認の結果", 0.3, 2.0, 12.2, 4.2)
+sl = new_slide(C5, "5.2 精度確認の結果（2/2）", "不適切な例と指示文の修正")
+pending(sl, "【要準備】不適切な候補と分類の例，指示文の修正内容，修正後の再確認の結果", 0.3, 2.0, 12.2, 4.2)
 
 # ================================================================ 06 評価計画と今後の予定
 mark("c6")
@@ -864,24 +878,23 @@ grid(sl, ["指標", "定義", "改善と判断する条件"], [
     ["回答する負担", "知りたい情報1件あたりの回答時間", "(3) 差の95%信頼区間の上限が30秒を下回る"]], 0.3, 2.3, [2.8, 5.2, 4.1], row_h=0.9, size=14)
 note(sl, "差は提案の方式−自由記述．3つの条件をすべて満たせば方式全体として改善したと判断する．許容幅は事前に決定", 0.3, 5.75, 12.2, 0.4, 13)
 
-sl = new_slide(C6, "6.4 今後の予定", "質問候補の精度確認・評価実験・修士論文の執筆")
-grid(sl, ["時期", "予定"], [
-    ["【要確認】", "質問の候補の精度確認と指示文の固定"],
-    ["【要確認】", "予備調査と評価実験1・2の実施と分析"],
+sl = new_slide(C6, "6.4 現状と今後の予定", "実装は完了，精度確認の後に評価実験")
+grid(sl, ["時期", "内容"], [
+    ["〜2026年11月", "機能A〜Dの実装（完了）"],
+    ["予備審査まで", "質問候補の生成と記述箇所の分類の精度確認"],
+    ["予備審査の後", "予備調査と評価実験1・2"],
     ["2026年12月18日", "第130回CN研究会の原稿提出"],
     ["2027年1月21〜22日", "第130回CN研究会で発表"],
-    ["【要確認】", "修士論文（第9・10章）の執筆と提出・本審査"]], 0.3, 1.95, [2.9, 9.2], row_h=0.46, size=14)
-note(sl, "結果のまとめ方：評価実験1は得られた情報の範囲を示し，評価実験2は3つの条件で判断する．自発的な利用の程度とレビュアーへの提示の効果は限界として扱う",
-     0.3, 5.55, 12.2, 0.7, 13)
+    ["【要確認】", "修士論文の提出と本審査"]], 0.3, 1.95, [2.9, 9.2], row_h=0.5, size=15, plain_cols=(0,))
 
 # ================================================================ 公開ゼミナールの指摘・参考文献
 mark("cz")
 sl = new_slide(CZ, "指摘と修正点", "公開ゼミナールでの指摘と修正点")
 grid(sl, ["指摘", "修正した点"], [
-    ["ゴール（目的）が分かりづらい", "課題をレビューの偏りと一方向性の2つに整理して課題と機能の対応を明示．目的を閲覧者が何をできるようになるかで1文にした"],
-    ["評価実験の統制群をもっと練るべき", "評価実験2の比較の相手を自由記述とし，商品ページ・シナリオ・回答を得る手順をそろえた．順序の影響を相殺して方式名を伏せて採点．判断の条件と許容幅は事前に決定"],
-    ["技術的背景が分かりづらい（必要か・新規性はないか）", "質問の候補を生成する理由と既存の質問生成の研究との違いを明示．閲覧者が指定した起点を介して回答を得る仕組みとその評価が新しい点を整理"]],
-     0.3, 1.95, [3.4, 8.7], row_h=1.1, size=14)
+    ["ゴール（目的）が分かりづらい", "課題を2つに整理し，目的を1文にした．"],
+    ["評価実験の統制群をもっと練るべき", "比較の相手を自由記述とし，条件をそろえた．"],
+    ["技術的背景が分かりづらい（必要か・新規性はないか）", "質問候補を生成する理由と新規性を示した．"]],
+     0.3, 1.95, [5.0, 7.1], row_h=0.8, size=15, plain_cols=(0,))
 note(sl, "【要確認】指摘の正確な言い回しと，ゼミナール後に実際に変えた点", 0.3, 5.85, 10, 0.35, 12)
 
 sl = new_slide("参考文献", "参考文献", "参考文献")
@@ -973,7 +986,7 @@ text_box(sl, 0.3, 1.95, 12.2, 4.5, [f"{REFNO[n]}) {TREF[n]}" for n in APPX_REFS]
 # ---------------- 目次（テンプレートの2枚目を書き換える）
 s2 = tpl_slides[1]
 INDEX = [("はじめに", PAGE["c1"]), ("既存のレビューシステムと課題", PAGE["c2"]), ("関連研究と本研究の位置づけ", PAGE["c3"]),
-         ("提案システムと実装", PAGE["c4"]), ("生成した質問の候補の精度", PAGE["c5"]), ("評価計画と今後の予定", PAGE["c6"])]
+         ("提案システムと実装", PAGE["c4"]), ("質問候補と記述箇所の分類の精度", PAGE["c5"]), ("評価計画と今後の予定", PAGE["c6"])]
 name_idx, page_idx = [13, 21, 24, 27, 30, 33], [19, 22, 25, 28, 31, 34]
 for ph in s2.placeholders:
     idx = ph.placeholder_format.idx
