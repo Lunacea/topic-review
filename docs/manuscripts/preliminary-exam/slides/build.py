@@ -246,24 +246,24 @@ def short_cite(n):
 
 
 def footnotes(ph, cites):
-    """テンプレートと同じ「n) 書誌」の脚注．収まらない場合は略記にし，書誌は参考文献のスライドに示す"""
+    """テンプレートと同じ「n) 書誌」の脚注を，区切り線（y=6.43）の下に省略せずに置く"""
     full = [f"{num(n)}) {TREF[n]}" for n in cites]
-    lines = sum(-(-int(text_width(f) * 2) // 180) for f in full)
     tf = ph.text_frame
     bp = tf._txBody.bodyPr
     for e in list(bp):
         bp.remove(e)
-    bp.set("anchor", "b")
-    ph.left, ph.top, ph.width, ph.height = Inches(0.24), Inches(6.45), Inches(10.4), Inches(0.62)
-    if lines <= 3:
-        paras = full
-    else:
-        paras = ["　".join(f"{num(n)}) {short_cite(n)}" for n in cites)]
-    for i, t in enumerate(paras):
+    bp.set("anchor", "t")
+    for k in ("lIns", "rIns", "tIns", "bIns"):
+        bp.set(k, "0")
+    ph.left, ph.top, ph.width, ph.height = Inches(0.24), Inches(6.48), Inches(12.26), Inches(0.62)
+    size = 7 if len(full) <= 5 else 6.5
+    for i, t in enumerate(full):
         p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
         p.text = t
+        p.line_spacing = 0.95
+        p.space_before = Pt(0)
         for r in p.runs:
-            r.font.size = Pt(8)
+            r.font.size = Pt(size)
 
 
 def new_slide(chapter, section, message, cites=(), notes="", concl=None):
@@ -293,6 +293,9 @@ def new_slide(chapter, section, message, cites=(), notes="", concl=None):
                 ph._element.getparent().remove(ph._element)
     if notes:
         sl.notes_slide.notes_text_frame.text = notes
+    for ph in list(sl.placeholders):
+        if ph.placeholder_format.idx in (19, 20):
+            ph._element.getparent().remove(ph._element)   # 使っていないプレースホルダー
     for ph in sl.placeholders:
         if ph.placeholder_format.idx in (16, 17, 18):
             for p in ph.text_frame.paragraphs:
@@ -581,8 +584,22 @@ callout(sl, 6.3, 2.5, 6.2, 1.1, "1", "何を記述するかはレビュアーに
 callout(sl, 6.3, 3.95, 6.2, 0.9, "2", "「参考になった」投票はレビュー全体が対象．詳しく知りたい記述（ごみ捨ては簡単）を示せない")
 callout(sl, 6.3, 4.95, 6.2, 0.9, "3", f"尋ねるには対象と前提を質問文だけで説明する必要がある．知りたいことを最初から明確な質問として表せるとは限らない§{ref(7, 6)}§", size=14)
 
+mark("needs")
+sl = new_slide(C1, "1.5 求められる機能", "求められる機能",
+               concl="どちらも選択式にすることで，文章記述のような心理的負荷を減らせる可能性がある")
+for k, (hd, goal, items) in enumerate([
+        ("レビューの偏りへの対応", "潜在的レビュアーが使用経験に基づく情報を容易に投稿できる",
+         ["投稿してほしい項目を明確にする", "選択式にして心理的負荷を下げ，投稿しやすくする"]),
+        ("レビューの一方向性への対応", "閲覧者が疑問や詳細な情報への欲求を容易に表明できる",
+         ["レビューの記述を自由に選択できる", "選択式にして，選択肢（質問）を自動生成する"])]):
+    xx = 0.3 + k * 6.2
+    head(sl, xx, 1.95, 6.0, 0.5, hd, size=16)
+    cell(sl, xx, 2.5, 6.0, 0.8, goal, size=16)
+    text_box(sl, xx, 3.45, 6.0, 1.5, items, size=16, bullet=True)
+note(sl, "学部の研究では，選択式は文章記述より心理的負荷が低い可能性が示された．本研究の評価実験で回答する負担を測り，再確認する", 0.3, 5.15, 12.2, 0.6, 14)
+
 mark("purpose")
-sl = new_slide(C1, "1.5 研究目的", "研究目的",
+sl = new_slide(C1, "1.6 研究目的", "研究目的",
                notes="公開ゼミナールで，ゴールが分かりづらいとの指摘を受けました．目的は，閲覧者が何をできるようになるかで書いています．",
                concl="閲覧者が有用な情報を容易に入手可能となるオンラインレビューシステムを実現する")
 cell(sl, 0.3, 2.0, 12.2, 1.55, "購入したがレビューを投稿していない潜在的レビュアーと疑問等を持つ閲覧者を対象に，回答や自動生成された質問の選択肢を選択・投稿することにより，文章記述のような心理的負荷を与えることなく，相互のコミュニケーションを活性化し，閲覧者が有用な情報を容易に入手可能となるオンラインレビューシステムを実現する．",
@@ -591,7 +608,7 @@ grid(sl, ["対象", "選択・投稿するもの"], [["潜在的レビュアー"
                                        ["疑問等を持つ閲覧者", "自動生成された質問の選択肢"]],
      0.3, 3.8, [3.2, 8.9], row_h=0.55, size=16, plain_cols=(0,))
 
-sl = new_slide(C1, "1.6 研究の流れ", "研究全体の流れ", concl="学部の研究の選択式リアクションを，2つの課題に対応する機能へ発展させた")
+sl = new_slide(C1, "1.7 研究の流れ", "研究全体の流れ", concl="学部の研究の選択式リアクションを，2つの課題に対応する機能へ発展させた")
 # 公開ゼミナールのスライド（テンプレートの6枚目）の図形を複製し，文字だけを書き換える
 FLOW_TEXT = {
     "正方形/長方形 7": "-2025前半",
@@ -639,7 +656,7 @@ for e in FLOW_ELMS:
         else:
             p.append(r)
 
-sl = new_slide(C1, "1.7 発表論文", "発表論文と履修")
+sl = new_slide(C1, "1.8 発表論文", "発表論文と履修")
 for k, (tag, txt) in enumerate([
         ("発表済", "佐々木 海地，佐藤 究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7（2026年1月）"),
         ("発表予定", "情報処理学会 第130回CN（コラボレーションとネットワーク）研究会（2027年1月21〜22日）"),
@@ -647,20 +664,6 @@ for k, (tag, txt) in enumerate([
     y = 2.1 + k * 1.15
     chip(sl, 0.3, y, 1.6, 0.6, tag, "navy", size=16)
     text_box(sl, 2.1, y + 0.08, 10.4, 1.0, txt, size=17)
-
-mark("needs")
-sl = new_slide(C1, "1.8 求められる機能", "求められる機能",
-               concl="どちらも選択式にすることで，文章記述のような心理的負荷を減らせる可能性がある")
-for k, (hd, goal, items) in enumerate([
-        ("レビューの偏りへの対応", "潜在的レビュアーが使用経験に基づく情報を容易に投稿できる",
-         ["投稿してほしい項目を明確にする", "選択式にして心理的負荷を下げ，投稿しやすくする"]),
-        ("レビューの一方向性への対応", "閲覧者が疑問や詳細な情報への欲求を容易に表明できる",
-         ["レビューの記述を自由に選択できる", "選択式にして，選択肢（質問）を自動生成する"])]):
-    xx = 0.3 + k * 6.2
-    head(sl, xx, 1.95, 6.0, 0.5, hd, size=16)
-    cell(sl, xx, 2.5, 6.0, 0.8, goal, size=16)
-    text_box(sl, xx, 3.45, 6.0, 1.5, items, size=16, bullet=True)
-note(sl, "学部の研究では，選択式は文章記述より心理的負荷が低い可能性が示された．本研究の評価実験で回答する負担を測り，再確認する", 0.3, 5.15, 12.2, 0.6, 14)
 
 # ================================================================ 02 既存のレビューシステム
 mark("c2")
@@ -1062,6 +1065,26 @@ for idx, ph in row7:
         tb.remove(p_)
     for p_ in src.findall(qn("a:p")):
         tb.append(p_)
+    # プレースホルダーでなくなると継承が切れるので，マスターの本文の書式とレイアウトの書式を合わせて書く
+    mlvl = copy.deepcopy(prs.slide_master.element.find(".//" + qn("p:bodyStyle")).find(qn("a:lvl1pPr")))
+    mlvl.set("marL", "0")
+    mlvl.set("indent", "0")
+    for tag in ("a:buFont", "a:buChar"):
+        for e in mlvl.findall(qn(tag)):
+            mlvl.remove(e)
+    mlvl.find(qn("a:defRPr")).addprevious(mlvl.makeelement(qn("a:buNone"), {}))
+    ldef = el.find(qn("p:txBody")).find(qn("a:lstStyle")).find(qn("a:lvl1pPr")).find(qn("a:defRPr"))
+    mdef = mlvl.find(qn("a:defRPr"))
+    mdef.set("sz", ldef.get("sz"))
+    lfill = ldef.find(qn("a:solidFill"))
+    if lfill is not None:
+        mfill = mdef.find(qn("a:solidFill"))
+        mfill.addnext(copy.deepcopy(lfill))
+        mdef.remove(mfill)
+    ls = tb.find(qn("a:lstStyle"))
+    for e in list(ls):
+        ls.remove(e)
+    ls.append(mlvl)
     set_text(el, {33: "まとめと今後", 34: f"P.{PAGE['c7']}", 35: "07"}[idx])
 for sh in lay.shapes:
     if sh.shape_type == 9 and abs(sh.top - Inches(5.41)) < Inches(0.05):
@@ -1072,5 +1095,8 @@ for sh in list(s2.shapes):
     if not sh.is_placeholder and sh.has_text_frame and "参考文献" in sh.text_frame.text:
         sh._element.getparent().remove(sh._element)
 
+for k, sld in enumerate(prs.slides._sldIdLst):
+    if k + 1 >= PAGE["ca"]:
+        prs.slides[k]._element.set("show", "0")   # 付録は非表示のスライド
 prs.save(OUT)
 print("wrote", OUT, len(prs.slides), "slides")
