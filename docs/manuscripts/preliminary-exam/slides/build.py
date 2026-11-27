@@ -480,6 +480,25 @@ def merged_grid(sl, headers, groups, x, y, widths, row_h=0.6, size=15, head_h=0.
     return yy
 
 
+REVIEW = [("吸引力は十分で，音は少し大きい．", None), ("ごみ捨ては簡単．ボタンを押すだけで容器が外れる．", "gomi")]
+
+
+def review_card(sl, x, y, w, h, hl=None, size=15, title="例：ロボット掃除機のレビュー（★★★★☆）"):
+    """例として使うレビュー．hl に指定した部分を黄色で強調する"""
+    head(sl, x, y, w, 0.45, title, size=13, align=PP_ALIGN.LEFT)
+    rect(sl, x, y + 0.49, w, h - 0.49)
+    tb = text_box(sl, x + 0.08, y + 0.55, w - 0.16, h - 0.6, "", size=size)
+    p = tb.text_frame.paragraphs[0]
+    for txt, key in REVIEW:
+        add_run(p, txt, size=size)
+        if hl and key == hl:
+            rPr = p.runs[-1]._r.get_or_add_rPr()
+            hlt = rPr.makeelement(qn("a:highlight"), {})
+            hlt.append(hlt.makeelement(qn("a:srgbClr"), {"val": "F6E02F"}))
+            rPr.append(hlt)
+    return tb
+
+
 def shot(sl, file, caption, x, y, w, h):
     """スクリーンショットを枠付きで置き，下に説明を付ける"""
     px, py, pw, ph = picture(sl, D / file, x, y, w, h - 0.4, top=True)
@@ -560,27 +579,24 @@ chip(sl, 0.5, 2.45, 2.7, 0.95, "レビュアー\n（投稿した一部の者）"
 s = cell(sl, 0.5, 3.55, 6.3, 1.6, "潜在的レビュアー\n（投稿していない多くの者）", fill=MSO_THEME_COLOR.BACKGROUND_2,
          size=15, align=PP_ALIGN.CENTER, line=MSO_THEME_COLOR.TEXT_1)
 s.line.dash_style = 4
-head(sl, 8.3, 1.95, 4.2, 0.45, "レビュー", size=15)
-for k, ln in enumerate(["吸引力は十分．", "ごみ捨ては簡単．", "音は少し大きい．"]):
-    cell(sl, 8.3, 2.45 + k * 0.5, 4.2, 0.46, ln, size=15)
+review_card(sl, 8.3, 1.95, 4.2, 1.6, size=14)
 arrow(sl, 3.25, 2.92, 8.25, 2.92)
 text_box(sl, 3.35, 2.4, 4.9, 0.45, f"投稿：強い満足や不満を持つ者に偏る§{ref(4)}§", size=13)
 dashed_arrow(sl, 6.85, 4.35, 8.25, 3.7)
-text_box(sl, 8.3, 4.0, 4.2, 0.9, "ほかの者も同じ経験をしたかを\n確認する機能がない", size=15)
+text_box(sl, 8.3, 3.85, 4.2, 0.9, "ほかの者も同じ経験をしたかを\n確認する機能がない", size=15)
 note(sl, "レビュー本文を作成する負担も偏りを生む一因となりうる", 0.3, 5.4, 12.2, 0.4, 15)
 
 mark("issue2")
 sl = new_slide(C1, "1.4 課題(2)", "課題(2) レビューの一方向性", [7, 6],
                concl="閲覧者が内容への疑問や詳細な情報への欲求を表明し，回答を得ることが困難である")
-head(sl, 0.3, 1.95, 5.6, 0.45, "レビュー", size=15)
-for k, (ln, f) in enumerate([("吸引力は十分．", None), ("ごみ捨ては簡単．", MSO_THEME_COLOR.ACCENT_2), ("音は少し大きい．", None)]):
-    cell(sl, 0.3, 2.45 + k * 0.5, 5.6, 0.46, ln, fill=f or MSO_THEME_COLOR.BACKGROUND_1, size=15)
+review_card(sl, 0.3, 1.95, 5.6, 1.45, hl="gomi", size=14)
+note(sl, "黄色：閲覧者が詳しく知りたい記述", 0.3, 3.45, 5.6, 0.3, 11)
 chip(sl, 0.3, 4.0, 2.2, 0.45, "参考になった", "white", size=14)
 text_box(sl, 0.3, 4.5, 5.6, 0.4, "閲覧者「容器に残ったごみを手で取り除く必要はある？」", size=13)
 head(sl, 0.3, 4.95, 5.6, 0.4, "商品Q&A（商品について質問と回答を投稿できる機能）", size=13)
 cell(sl, 0.3, 5.38, 5.6, 0.42, "質問文を入力してください", fill=MSO_THEME_COLOR.BACKGROUND_2, size=13,
      line=MSO_THEME_COLOR.TEXT_1)
-callout(sl, 6.3, 2.5, 6.2, 1.1, "1", "何を記述するかはレビュアーに委ねられる．知りたい情報（手が汚れるか）の記述は不十分")
+callout(sl, 6.3, 2.4, 6.2, 1.1, "1", "何を記述するかはレビュアーに委ねられる．知りたい情報（容器を外すときに手が汚れるか）の記述は不十分")
 callout(sl, 6.3, 3.95, 6.2, 0.9, "2", "「参考になった」投票はレビュー全体が対象．詳しく知りたい記述（ごみ捨ては簡単）を示せない")
 callout(sl, 6.3, 4.95, 6.2, 0.9, "3", f"尋ねるには対象と前提を質問文だけで説明する必要がある．知りたいことを最初から明確な質問として表せるとは限らない§{ref(7, 6)}§", size=14)
 
@@ -738,16 +754,17 @@ merged_grid(sl, ["提案する機能", "利用者", "すること"], [
 note(sl, "どちらも選択・投稿にすることで，文章記述のような心理的負荷を減らすことを意図している", 0.3, 5.35, 12.2, 0.4, 15)
 
 sl = new_slide(C4, "4.2 記述箇所", "記述箇所", concl="文ではなく商品属性ごとに区切った記述箇所を対象とする")
-text_box(sl, 0.3, 2.0, 6.6, 3.8, [
+text_box(sl, 0.3, 2.0, 6.4, 3.8, [
     "記述箇所：レビュー本文のうち1つの商品属性（商品の性質）について述べた部分",
-    "1つの文で複数の商品属性に触れる → 商品属性ごとに分類する",
-    "複数の文で1つの商品属性について述べる → 1つの記述箇所に統合する",
-    "商品属性の一覧にはどのレビューにも記述されていない商品属性も含める"], size=16, bullet=True)
-head(sl, 7.3, 2.05, 5.2, 0.5, "例：掃除機のレビュー", size=15, align=PP_ALIGN.LEFT)
-for k, (ln, f) in enumerate([("吸引力は十分．", None), ("ごみ捨ては簡単．", MSO_THEME_COLOR.ACCENT_2),
-                             ("音は少し大きい．", None)]):
-    cell(sl, 7.3, 2.61 + k * 0.56, 5.2, 0.52, ln, fill=f or MSO_THEME_COLOR.BACKGROUND_1, size=17)
-note(sl, "黄色の部分：「ごみ捨て」についての記述箇所", 7.3, 4.35, 5.2, 0.35, 13)
+    "1つの文で複数の商品属性に触れる → 商品属性ごとに分割する（例：吸引力と音）",
+    "複数の文で1つの商品属性について述べる → 1つの記述箇所に統合する（例：ごみ捨て）",
+    "商品属性の一覧にはどのレビューにも記述されていない商品属性も含める"], size=15, bullet=True)
+review_card(sl, 6.9, 1.95, 5.6, 1.35, size=14)
+arrow(sl, 9.7, 3.35, 9.7, 3.7)
+text_box(sl, 9.8, 3.33, 2.7, 0.35, "商品属性ごとに分割", size=12)
+grid(sl, ["商品属性", "記述箇所"], [["吸引力", "吸引力は十分"], ["音", "音は少し大きい"],
+                                ["ごみ捨て", "ごみ捨ては簡単．ボタンを押すだけで容器が外れる．"]],
+     6.9, 3.75, [1.4, 4.16], row_h=0.42, size=13, head_h=0.4, plain_cols=(0, 1))
 
 sl = new_slide(C4, "4.3 使用経験が記述と一致するかの回答と集計", "機能1：使用経験が記述と一致するかの回答と集計",
                concl="記述箇所ごとに選択式で回答してもらい，その集計を閲覧者に提示する")
