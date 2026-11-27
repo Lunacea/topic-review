@@ -293,10 +293,27 @@ def new_slide(chapter, section, message, cites=(), notes="", concl=None):
                 ph._element.getparent().remove(ph._element)
     if notes:
         sl.notes_slide.notes_text_frame.text = notes
+    for ph in sl.placeholders:
+        if ph.placeholder_format.idx in (16, 17, 18):
+            for p in ph.text_frame.paragraphs:
+                no_bullet(p)
     if concl:
         # 上は題名，下に結論を置く
-        text_box(sl, 0.3, 5.9, 12.2, 0.5, concl, size=18, bold=True, color=MSO_THEME_COLOR.ACCENT_1)
+        tb = text_box(sl, 0.3, 5.9, 12.2, 0.5, concl, size=18, bold=True, color=MSO_THEME_COLOR.ACCENT_1)
+        for p in tb.text_frame.paragraphs:
+            no_bullet(p)
     return sl
+
+
+def no_bullet(p):
+    """箇条書きの記号と字下げを付けない"""
+    pPr = p._p.get_or_add_pPr()
+    pPr.set("marL", "0")
+    pPr.set("indent", "0")
+    for tag in ("a:buNone", "a:buChar", "a:buAutoNum", "a:buFont"):
+        for e in pPr.findall(qn(tag)):
+            pPr.remove(e)
+    pPr.append(pPr.makeelement(qn("a:buNone"), {}))
 
 
 LR = "レビュアーや潜在的レビュアー"
@@ -513,12 +530,13 @@ mark("c1")
 sl = new_slide(C1, "1.1 レビューシステム", "オンラインカスタマーレビューシステムとは",
                notes="潜在的レビュアーは，使ったけれどレビューを書いていない人です．本研究で重要な立場です．",
                concl="閲覧者はレビューを読んで，レビュアーから使用経験に基づく情報を得る")
-note(sl, "ECサイトの商品ページに，商品を使用した者が投稿したレビュー（評価点と本文）を表示する仕組み．評価点は商品を段階（例：星1〜5）で評価した点数", 0.3, 1.95, 12.2, 0.7, 16)
+note(sl, "ECサイトの商品ページに，商品を使用した者が投稿したレビュー（評価点と本文）を表示する仕組み．評価点は商品を段階（例：星1〜5）で評価した点数", 0.3, 1.95, 8.6, 0.7, 15)
 grid(sl, ["立場", "定義"], [["販売事業者", "商品ページで商品を提示して説明する事業者"],
                           ["レビュアー", "商品を使用した経験をレビューとして投稿した者"],
                           ["潜在的レビュアー", "商品を使用したがレビューを投稿していない者"],
                           ["閲覧者", "まだ購入していないが購入する可能性があり，商品ページを閲覧する者"]],
-     0.3, 2.75, [2.6, 9.5], row_h=0.55, size=16, plain_cols=(0,))
+     0.3, 2.75, [2.2, 6.36], row_h=0.55, size=14, plain_cols=(0,))
+figure(sl, "fig_amazon.png", "図　Amazonのレビューの例", 9.1, 1.95, 3.4, 3.9, size=11)
 
 sl = new_slide(C1, "1.2 研究背景", "研究背景", [1, 3],
                concl="使用経験に基づく第三者のレビューが購入前の重要な情報源となっている")
