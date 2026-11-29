@@ -306,7 +306,7 @@ def footnotes(ph, cites):
             r.font.size = Pt(size)
 
 
-def new_slide(chapter, section, message, cites=(), notes="", concl=None):
+def new_slide(chapter, section, message, cites=(), notes="", concl=None, lead=None):
     sl = prs.slides.add_slide(LAYOUT)
     for e in FOOTER_ELMS:
         sl.shapes._spTree.append(copy.deepcopy(e))
@@ -340,11 +340,13 @@ def new_slide(chapter, section, message, cites=(), notes="", concl=None):
         if ph.placeholder_format.idx in (16, 17, 18):
             for p in ph.text_frame.paragraphs:
                 no_bullet(p)
-    if concl:
-        # 上は題名，下に結論を置く
-        rect(sl, 0.3, 5.86, 12.2, 0.52, fill=MSO_THEME_COLOR.BACKGROUND_1)
-        rect(sl, 0.3, 5.86, 0.09, 0.52, fill=MSO_THEME_COLOR.ACCENT_1)
-        tb = text_box(sl, 0.5, 5.86, 11.95, 0.52, concl, size=18, bold=True, color=MSO_THEME_COLOR.ACCENT_1,
+    # 上は題名，下に結論を置く．lead は課題の説明として題名のすぐ下に置く
+    for txt, y in ((concl, 5.86), (lead, 1.95)):
+        if not txt:
+            continue
+        rect(sl, 0.3, y, 12.2, 0.52, fill=MSO_THEME_COLOR.BACKGROUND_1)
+        rect(sl, 0.3, y, 0.09, 0.52, fill=MSO_THEME_COLOR.ACCENT_1)
+        tb = text_box(sl, 0.5, y, 11.95, 0.52, txt, size=18, bold=True, color=MSO_THEME_COLOR.ACCENT_1,
                       anchor=MSO_ANCHOR.MIDDLE)
         for p in tb.text_frame.paragraphs:
             no_bullet(p)
@@ -745,31 +747,39 @@ figure(sl, "fig_trust.png", f"図2　情報の信頼度§{ref(1)}§", 9.4, 1.95,
 
 mark("issue1")
 sl = new_slide(C1, "1.4 課題(1)", "課題(1) レビューの偏り", [4, 101],
-               concl="レビュアーは購入者の一部で強い満足や不満を持つ者に偏ることが多く，内容が偏り一般性に欠ける")
-rect(sl, 0.3, 1.95, 6.7, 3.4)
-text_box(sl, 0.45, 2.0, 6.4, 0.4, "商品を使用した者", size=16)
-chip(sl, 0.5, 2.45, 2.7, 0.95, "レビュアー\n（投稿した一部の者）", "navy", size=15)
-s = cell(sl, 0.5, 3.55, 6.3, 1.6, "潜在的レビュアー\n（投稿していない多くの者）", fill=MSO_THEME_COLOR.BACKGROUND_2,
-         size=15, align=PP_ALIGN.CENTER, line=MSO_THEME_COLOR.TEXT_1)
+               lead="レビュアーは購入者の一部で強い満足や不満を持つ者に偏ることが多く，内容が偏り一般性に欠ける")
+# 上の行：投稿した者の経験はレビューになる．下の行：投稿していない者の経験は反映されない
+rect(sl, 0.3, 2.7, 4.0, 2.95)
+head(sl, 0.3, 2.7, 4.0, 0.42, "商品を使用した者", size=14, align=PP_ALIGN.LEFT)
+chip(sl, 0.5, 3.32, 2.3, 0.8, "レビュアー\n（投稿した一部の者）", "navy", size=14)
+s = cell(sl, 0.5, 4.3, 3.6, 1.2, "潜在的レビュアー\n（投稿していない多くの者）", fill=MSO_THEME_COLOR.BACKGROUND_2,
+         size=14, align=PP_ALIGN.CENTER, line=MSO_THEME_COLOR.TEXT_1)
 s.line.dash_style = 4
-review_card(sl, 8.3, 1.95, 4.2, 1.6, size=14)
-arrow(sl, 3.25, 2.92, 8.25, 2.92)
-text_box(sl, 3.35, 2.4, 4.9, 0.45, f"投稿：強い満足や不満を持つ者に偏る§{ref(4, 101)}§", size=13)
-dashed_arrow(sl, 6.85, 4.35, 8.25, 3.7)
-text_box(sl, 8.3, 3.85, 4.2, 0.9, "ほかの者も同じ経験をしたかを\n確認する機能がない", size=15)
-note(sl, "レビュー本文を作成する負担も偏りを生む一因となりうる", 0.3, 5.4, 12.2, 0.4, 15)
+review_card(sl, 7.3, 2.7, 5.2, 1.6, size=14)
+arrow(sl, 2.85, 3.72, 7.25, 3.72)
+text_box(sl, 4.4, 3.3, 2.8, 0.4, "投稿", size=14, bold=True, align=PP_ALIGN.CENTER)
+text_box(sl, 4.4, 3.77, 2.8, 0.4, f"強い満足や不満を持つ者に偏る§{ref(4, 101)}§", size=13, align=PP_ALIGN.CENTER)
+dashed_arrow(sl, 4.15, 4.9, 7.25, 4.9)
+text_box(sl, 4.4, 4.48, 2.8, 0.4, "投稿しない", size=14, bold=True, align=PP_ALIGN.CENTER)
+s = cell(sl, 7.3, 4.35, 5.2, 1.1, "ほかの者も同じ経験をしたかを\n確認する機能がない", fill=MSO_THEME_COLOR.BACKGROUND_2,
+         size=14, align=PP_ALIGN.CENTER, line=MSO_THEME_COLOR.TEXT_1)
+s.line.dash_style = 4
+note(sl, "レビュー本文を作成する負担も偏りを生む一因となりうる", 0.3, 5.85, 12.2, 0.4, 14)
 
 mark("issue2")
 sl = new_slide(C1, "1.5 課題(2)", "課題(2) レビューの一方向性",
                notes="この段階では商品Q&Aは出さない．",
-               concl="閲覧者が内容への疑問や詳細な情報への欲求を表明し，回答を得ることが困難である")
-# 左に既存の画面の要素，右にその問題点を，行をそろえて置く
-review_card(sl, 7.1, 1.95, 5.4, 1.3, hl="oto", size=14, title="例：ロボット掃除機のレビュー（黄色：詳しく知りたい記述）")
-cell(sl, 0.3, 1.95, 6.5, 1.3, "何を記述するかはレビュアーに委ねられる．知りたい情報（音がどの程度大きいか）の記述は不十分", size=15)
-rect(sl, 7.1, 3.45, 5.4, 0.85)
-chip(sl, 7.3, 3.65, 2.0, 0.45, "参考になった", "white", size=14)
-text_box(sl, 9.45, 3.7, 3.0, 0.4, "レビュー全体への投票", size=13)
-cell(sl, 0.3, 3.45, 6.5, 0.85, "「参考になった」投票はレビュー全体が対象．詳しく知りたい記述（音量）を示せない", size=15)
+               lead="閲覧者が内容への疑問や詳細な情報への欲求を表明し，回答を得ることが困難である")
+# 左に既存のレビュー欄，右にその問題点を，行をそろえて置く
+review_card(sl, 0.3, 2.7, 5.9, 2.95, hl="oto", size=15, title="例：ロボット掃除機のレビュー（黄色：詳しく知りたい記述）")
+chip(sl, 0.5, 4.72, 2.0, 0.45, "参考になった", "white", size=14)
+text_box(sl, 2.65, 4.72, 3.4, 0.45, "レビュー全体への投票", size=13, anchor=MSO_ANCHOR.MIDDLE)
+for y, hd, body in ((3.19, "何を記述するかはレビュアーに委ねられる", "知りたい情報（音がどの程度大きいか）の記述は不十分"),
+                    (4.45, "「参考になった」投票はレビュー全体が対象", "詳しく知りたい記述（音量）を示せない")):
+    rect(sl, 6.9, y, 5.6, 1.0)
+    text_box(sl, 7.0, y, 5.4, 1.0, [[(hd, {"bold": True, "size": 15})], body], size=14, anchor=MSO_ANCHOR.MIDDLE)
+arrow(sl, 6.25, 3.69, 6.85, 3.69)
+arrow(sl, 6.25, 4.95, 6.85, 4.95)
 
 mark("needs")
 sl = new_slide(C1, "1.6 求められる機能", "求められる機能",
