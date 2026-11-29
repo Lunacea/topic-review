@@ -23,6 +23,13 @@ TEMPLATE = ROOT / "公開ゼミナール発表スライド0807.pptx"
 FIG = ROOT / "docs/manuscripts/thesis/figures"
 TREF = {int(k): v for k, v in json.loads((D / "thesis-refs.json").read_text(encoding="utf-8")).items()}
 # 修士論文にまだない文献（スライドで追加したもの）
+TREF[102] = ("Burtch, G., Hong, Y., Bapna, R. and Griskevicius, V.: Stimulating Online Reviews by Combining Financial Incentives and Social Norms, "
+             "Management Science, Vol.64, No.5, pp.2065–2082（2018）．")
+TREF[103] = ("Anderson, E.T. and Simester, D.I.: Reviews Without a Purchase: Low Ratings, Loyal Customers, and Deception, "
+             "Journal of Marketing Research, Vol.51, No.3, pp.249–269（2014）．")
+TREF[104] = "Smith, A. and Anderson, M.: Online Shopping and E-Commerce, Pew Research Center（2016年12月19日），https://www.pewresearch.org/internet/2016/12/19/online-reviews/．"
+TREF[105] = ("Chakraborty, I., Kim, M. and Sudhir, K.: Attribute Sentiment Scoring with Online Text Reviews: Accounting for Language Structure and Missing Attributes, "
+             "Journal of Marketing Research, Vol.59, No.3, pp.600–622（2022）．")
 TREF[101] = ("Schoenmueller, V., Netzer, O. and Stahl, F.: The Polarity of Online Reviews: Prevalence, Drivers and Implications, "
              "Journal of Marketing Research, Vol.57, No.5, pp.853–877（2020）．")
 OUT = D / "preliminary-exam.pptx"
@@ -762,17 +769,28 @@ for k, (tag, txt) in enumerate([
 
 # ================================================================ 02 既存のレビューシステム
 mark("c2")
-sl = new_slide(C2, "2.1 課題(1) レビューの偏り（1/2）", "レビュアーの割合と偏り", [5, 101, 4],
-               concl="レビュアーは購入者の一部で強い満足や不満を持つ者に偏り，内容が偏り一般性に欠ける")
-head(sl, 0.3, 1.95, 4.6, 0.45, "レビュアーは購入者の一部で，偏る", size=15)
-text_box(sl, 0.3, 2.5, 4.6, 3.2, [
-    f"映画の評価サイトで，推定鑑賞者100万人あたりの評価の投稿数は週平均79件であった§{ref(5)}§",
-    f"25のプラットフォームの約2.8億件のレビューで，評価が両極に偏る傾向が見られた．極端な評価を持つ者ほど投稿しやすいこと（自己選択）が主な要因である§{ref(101)}§",
-    f"ある音楽CDを全員に評価してもらった実験では評価点3〜4が多かった一方，Amazonのレビューでは評価点5と1に偏った§{ref(4)}§（右図）"], size=14, bullet=True)
-head(sl, 5.1, 1.95, 7.4, 0.45, "全員の評価とレビューの評価点の比較", size=15)
-figure(sl, "fig_hu_exp.png", f"図　音楽CDの評価点の分布（Experimental：実験の参加者全員，Amazon：レビュー）§{ref(4)}§", 5.1, 2.45, 7.4, 3.35, base=D, size=10)
+sl = new_slide(C2, "2.1 課題(1) レビューの偏り（1/3）", "購入者に対するレビュアーの割合", [102, 19, 103, 5, 104],
+               concl="依頼のない状態でレビューを投稿するのは購入者の数%以下で，レビューを読む者に比べて少ない")
+grid(sl, ["対象", "レビューを投稿した者", "出典"], [
+    ["ECサイトで子ども服を購入した者（依頼なし）", "4%", au("Burtchら", 102)],
+    ["ホテルの宿泊者（満足度調査の回答者，依頼なし）", "約0.5%（依頼すると約49%）", au("Karaman", 19)],
+    ["衣料品小売の過去5年の顧客", "約1.5%（投稿したことがある者）", au("Anderson・Simester", 103)],
+    ["映画の推定鑑賞者", "100万人あたり週79件", au("Dellarocas・Narayan", 5)]],
+     0.3, 1.95, [5.2, 3.6, 3.3], row_h=0.58, size=14, plain_cols=(0, 1, 2))
+note(sl, f"一方，米国の成人の82%が初めて購入する商品のレビューを購入前に読む§{ref(104)}§", 0.3, 4.95, 12.2, 0.4, 14)
 
-sl = new_slide(C2, "2.1 課題(1) レビューの偏り（2/2）", "既存の機能による対応", [11],
+sl = new_slide(C2, "2.1 課題(1) レビューの偏り（2/3）", "レビューの記述の偏り", [105, 29, 32, 101],
+               concl="レビューの記述は一部の観点に偏り，閲覧者の知りたいことに答えられないことが多い")
+bar_chart(sl, 6.6, 1.95, 5.9, 3.3, ["料理", "サービス", "雰囲気", "価格", "立地"], [90.2, 79.9, 49.6, 46.7, 27.5],
+          "各観点に触れたレビューの割合（Yelpの飲食店）")
+text_box(sl, 6.6, 5.3, 5.9, 0.4, f"Chakrabortyら（2022）§{ref(105)}§の表から作成", size=10, align=PP_ALIGN.CENTER)
+text_box(sl, 0.3, 2.0, 6.0, 3.7, [
+    f"どの観点を書くかはレビュアーが選ぶ．期待どおりだった観点は書かれにくい§{ref(105)}§",
+    f"Amazonの質問約92万件のうち，既存のレビューで少なくとも部分的に答えられると判定されたのは約57万件で，約4割は答えられない§{ref(29)}§",
+    f"商品の質問は寸法や互換性を多く尋ね，レビューは品質や感想に集まる§{ref(32)}§",
+    f"極端な評価を持つ者ほど投稿しやすい（自己選択）§{ref(101)}§"], size=14, bullet=True)
+
+sl = new_slide(C2, "2.1 課題(1) レビューの偏り（3/3）", "既存の機能による対応", [11],
                concl="既存の機能では，潜在的レビュアーの経験を集めて内容の偏りを補うことができない")
 grid(sl, ["機能", "文章の作成", "偏りを補えない理由"], [
     ["コメント", "必要", f"1件のレビューに文章で返信する機能で，ほかの者も同じ経験をしたかは示せない．利用が少なく，Amazonは終了を告知した§{ref(11)}§"],
