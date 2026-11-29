@@ -831,16 +831,30 @@ text_box(sl, 0.3, 2.0, 4.4, 3.7, [
 
 sl = new_slide(C2, "2.1 課題(1) レビューの偏り（3/4）", "レビューで答えられない質問", [29, 32],
                concl="閲覧者が知りたいことの多くは，投稿済みのレビューに書かれていない")
-head(sl, 0.3, 1.95, 12.2, 0.42, f"既存のレビューで答えられるか（Amazonの質問約92万件）§{ref(29)}§", size=14)
-w1 = 12.2 * 570 / 923
-cell(sl, 0.3, 2.45, w1, 0.6, "少なくとも部分的に答えられる：約57万件（62%）", fill=MSO_THEME_COLOR.ACCENT_1, size=14,
-     color=MSO_THEME_COLOR.BACKGROUND_2, align=PP_ALIGN.CENTER)
-cell(sl, 0.3 + w1 + 0.04, 2.45, 12.2 - w1 - 0.04, 0.6, "答えられない：約4割", size=14, align=PP_ALIGN.CENTER)
-note(sl, "判定は分類器による（適合率72%）", 0.3, 3.08, 12.2, 0.3, 11)
-grid(sl, ["", "主な話題（小売サイト1社の分析）"], [
-    ["商品の質問", "寸法・互換性など，商品が自分に合うか"],
-    ["レビュー", "品質や全体の感想"]], 0.3, 3.55, [2.2, 9.96], row_h=0.5, size=14, plain_cols=(0, 1))
-note(sl, f"Banerjeeら（2021）§{ref(32)}§", 0.3, 5.15, 12.2, 0.3, 11)
+points(sl, 0.3, 2.0, 6.6, 3.8, [
+    (f"Amazonの質問約92万件のうち，既存のレビューで答えられないのは約4割§{ref(29)}§", "答えられる側には部分的に答えられるものを含む．判定は分類器による（適合率72%）"),
+    (f"質問とレビューで話題が異なる§{ref(32)}§", ["質問：寸法・互換性など，商品が自分に合うか", "レビュー：品質や全体の感想"])], size=18, sub=15)
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION, XL_LABEL_POSITION
+cd = CategoryChartData()
+cd.categories = ["少なくとも部分的に答えられる", "答えられない"]
+cd.add_series("質問", [62, 38])
+gf = sl.shapes.add_chart(XL_CHART_TYPE.DOUGHNUT, Inches(7.0), Inches(1.95), Inches(3.4), Inches(3.6), cd)
+ch = gf.chart
+ch.has_title = True
+ch.chart_title.text_frame.text = "レビューで答えられるか"
+for r in ch.chart_title.text_frame.paragraphs[0].runs:
+    r.font.size, r.font.bold = Pt(14), True
+ch.has_legend = False
+pl = ch.plots[0]
+for k, col in enumerate([MSO_THEME_COLOR.ACCENT_1, MSO_THEME_COLOR.ACCENT_3]):
+    pt = pl.series[0].points[k]
+    pt.format.fill.solid()
+    pt.format.fill.fore_color.theme_color = col
+text_box(sl, 10.45, 2.75, 2.1, 0.9, [[("答えられない", {"size": 14})], [("約38%", {"size": 22, "bold": True})]], size=14)
+text_box(sl, 10.45, 3.95, 2.1, 0.9, [[("答えられる", {"size": 14})], [("約62%", {"size": 22, "bold": True})]], size=12)
+chip(sl, 10.2, 2.83, 0.22, 0.22, "", "green")
+chip(sl, 10.2, 4.03, 0.22, 0.22, "", "navy")
 
 sl = new_slide(C2, "2.1 課題(1) レビューの偏り（4/4）", "既存の機能による対応", [11],
                concl="既存の機能では，潜在的レビュアーの経験を集めて内容の偏りを補うことができない")
