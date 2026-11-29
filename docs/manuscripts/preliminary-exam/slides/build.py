@@ -22,6 +22,9 @@ ROOT = D.parents[3]
 TEMPLATE = ROOT / "公開ゼミナール発表スライド0807.pptx"
 FIG = ROOT / "docs/manuscripts/thesis/figures"
 TREF = {int(k): v for k, v in json.loads((D / "thesis-refs.json").read_text(encoding="utf-8")).items()}
+# 修士論文にまだない文献（スライドで追加したもの）
+TREF[101] = ("Schoenmueller, V., Netzer, O. and Stahl, F.: The Polarity of Online Reviews: Prevalence, Drivers and Implications, "
+             "Journal of Marketing Research, Vol.57, No.5, pp.853–877（2020）．")
 OUT = D / "preliminary-exam.pptx"
 
 prs = Presentation(TEMPLATE)
@@ -606,22 +609,38 @@ grid(sl, ["用語", "定義"], [
     ["レビュー群", "1つの商品ページに投稿されたレビューの集まり"],
     ["レビュー", "1人のレビュアーが投稿した評価点と本文"],
     ["レビュー要素", "レビュー本文のうち，1つの商品属性（商品の性質）について述べた部分"]],
-     0.3, 1.95, [2.0, 4.6], row_h=0.72, size=14, plain_cols=(0,))
-note(sl, "「参考になった」投票やコメントはレビュー単位で，レビュー要素を指定できない", 0.3, 4.9, 6.6, 0.7, 14)
-# 右：入れ子の図（レビュー群 ⊃ レビュー ⊃ レビュー要素）
-GX, GY, GW, GH = 7.2, 1.95, 5.3, 3.85
-rect(sl, GX, GY, GW, GH, fill=MSO_THEME_COLOR.BACKGROUND_2, line=MSO_THEME_COLOR.ACCENT_1)
-text_box(sl, GX + 0.1, GY + 0.05, GW - 0.2, 0.35, "レビュー群（ロボット掃除機の商品ページ）", size=13, bold=True, color=MSO_THEME_COLOR.ACCENT_1)
-r = rect(sl, GX + 0.2, GY + 0.45, GW - 0.4, 2.35, fill=MSO_THEME_COLOR.BACKGROUND_1, line=MSO_THEME_COLOR.TEXT_1)
-text_box(sl, GX + 0.3, GY + 0.5, GW - 0.6, 0.35, "レビュー（★★★★☆　レビュアーA）", size=12, bold=True)
-for k, (txt, attr) in enumerate([("吸引力は十分", "吸引力"), ("音は少し大きい", "音"), ("ごみ捨ては簡単．ボタンを押すだけで容器が外れる", "ごみ捨て")]):
-    yy = GY + 0.92 + k * 0.6
-    cell(sl, GX + 0.35, yy, 3.55, 0.5, txt, fill=MSO_THEME_COLOR.ACCENT_2, size=12)
-    text_box(sl, GX + 3.95, yy + 0.08, 1.2, 0.35, f"← {attr}", size=11)
-text_box(sl, GX + 0.35, GY + 2.82, GW - 0.6, 0.3, "黄色：レビュー要素（右は商品属性）", size=11)
-for k, t in enumerate(["レビュー（★★☆☆☆　レビュアーB）", "レビュー（★★★★★　レビュアーC）"]):
-    cell(sl, GX + 0.2, GY + 3.15 + k * 0.33, GW - 0.4, 0.3, t, fill=MSO_THEME_COLOR.BACKGROUND_1, size=11,
-         line=MSO_THEME_COLOR.TEXT_1)
+     0.3, 1.95, [1.7, 4.0], row_h=0.72, size=14, plain_cols=(0,))
+note(sl, "「参考になった」投票やコメントはレビュー単位で，レビュー要素を指定できない", 0.3, 4.9, 5.8, 0.7, 14)
+
+
+def outline(x, y, w, h, color, width=2.5):
+    b = sl.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(x), Inches(y), Inches(w), Inches(h))
+    b.fill.background()
+    b.line.color.theme_color = color
+    b.line.width = Pt(width)
+    b.shadow.inherit = False
+    return b
+
+
+# 実装したシステムの商品ページのレビュー欄に，3つの範囲を重ねて示す
+IW = 4.45
+IX, IY = 12.45 - IW + 0.45, 1.95
+px, py, pw, ph = picture(sl, D / "shot_structure.png", IX, IY, IW, 3.45, top=True)
+k = pw / 560          # 縮小画像（560×497）の1画素あたりの幅
+outline(px - 0.06, py - 0.06, pw + 0.12, ph + 0.12, MSO_THEME_COLOR.ACCENT_1, 3)
+outline(px + 0.02, py + 2 * k, pw - 0.04, 122 * k, MSO_THEME_COLOR.ACCENT_6, 2.5)
+outline(px + 78 * k, py + 93 * k, 222 * k, 24 * k, MSO_THEME_COLOR.ACCENT_4, 2.5)
+LX = 6.35
+c1 = cell(sl, LX, py + 0.1, 1.45, 0.42, "レビュー", fill=MSO_THEME_COLOR.ACCENT_6, size=13, bold=True,
+          color=MSO_THEME_COLOR.BACKGROUND_2, align=PP_ALIGN.CENTER)
+arrow(sl, LX + 1.47, py + 0.31, px + 0.02, py + 0.31)
+c2 = cell(sl, LX, py + 0.85, 1.45, 0.42, "レビュー要素", fill=MSO_THEME_COLOR.ACCENT_4, size=13, bold=True,
+          color=MSO_THEME_COLOR.BACKGROUND_2, align=PP_ALIGN.CENTER)
+arrow(sl, LX + 1.47, py + 1.06, px + 78 * k, py + 105 * k)
+c3 = cell(sl, LX, py + ph - 0.55, 1.45, 0.42, "レビュー群", fill=MSO_THEME_COLOR.ACCENT_1, size=13, bold=True,
+          color=MSO_THEME_COLOR.BACKGROUND_2, align=PP_ALIGN.CENTER)
+arrow(sl, LX + 1.47, py + ph - 0.34, px - 0.06, py + ph - 0.34)
+text_box(sl, LX, py + ph + 0.1, 12.5 - LX, 0.35, "図　実装したシステムの商品ページのレビュー欄（デモの画面）", size=11, align=PP_ALIGN.RIGHT)
 
 sl = new_slide(C1, "1.3 研究背景", "研究背景", [1, 3],
                concl="使用経験のある第三者によるレビューが，閲覧者の購買判断のための情報源となっている")
@@ -634,7 +653,7 @@ figure(sl, "fig_market.png", f"図1　国内BtoC-EC市場規模の推移§{ref(1
 figure(sl, "fig_trust.png", f"図2　情報の信頼度§{ref(1)}§", 9.4, 1.95, 3.2, 3.85)
 
 mark("issue1")
-sl = new_slide(C1, "1.4 課題(1)", "課題(1) レビューの偏り", [4],
+sl = new_slide(C1, "1.4 課題(1)", "課題(1) レビューの偏り", [4, 101],
                concl="レビュアーは購入者の一部で強い満足や不満を持つ者に偏ることが多く，内容が偏り一般性に欠ける")
 rect(sl, 0.3, 1.95, 6.7, 3.4)
 text_box(sl, 0.45, 2.0, 6.4, 0.4, "商品を使用した者", size=16)
@@ -644,7 +663,7 @@ s = cell(sl, 0.5, 3.55, 6.3, 1.6, "潜在的レビュアー\n（投稿してい�
 s.line.dash_style = 4
 review_card(sl, 8.3, 1.95, 4.2, 1.6, size=14)
 arrow(sl, 3.25, 2.92, 8.25, 2.92)
-text_box(sl, 3.35, 2.4, 4.9, 0.45, f"投稿：強い満足や不満を持つ者に偏る§{ref(4)}§", size=13)
+text_box(sl, 3.35, 2.4, 4.9, 0.45, f"投稿：強い満足や不満を持つ者に偏る§{ref(4, 101)}§", size=13)
 dashed_arrow(sl, 6.85, 4.35, 8.25, 3.7)
 text_box(sl, 8.3, 3.85, 4.2, 0.9, "ほかの者も同じ経験をしたかを\n確認する機能がない", size=15)
 note(sl, "レビュー本文を作成する負担も偏りを生む一因となりうる", 0.3, 5.4, 12.2, 0.4, 15)
@@ -741,11 +760,12 @@ for k, (tag, txt) in enumerate([
 
 # ================================================================ 02 既存のレビューシステム
 mark("c2")
-sl = new_slide(C2, "2.1 レビューの偏り（1/2）", "評価点に基づくレビュアーの偏り", [5, 4],
+sl = new_slide(C2, "2.1 レビューの偏り（1/2）", "評価点に基づくレビュアーの偏り", [5, 101, 4],
                concl="レビュアーは購入者の一部で，レビューの評価は購入者全体の評価を代表しない")
-head(sl, 0.3, 1.95, 4.6, 0.45, "レビューを投稿する者の割合", size=15)
+head(sl, 0.3, 1.95, 4.6, 0.45, "レビューを投稿する者とその偏り", size=15)
 text_box(sl, 0.3, 2.5, 4.6, 3.2, [
     f"映画の評価サイトで，推定鑑賞者100万人あたりの評価の投稿数は週平均79件であった§{ref(5)}§",
+    f"25のプラットフォームの約2.8億件のレビューで，評価が両極に偏る傾向が見られた．極端な評価を持つ者ほど投稿しやすいこと（自己選択）が主な要因である§{ref(101)}§",
     f"ある音楽CDを全員に評価してもらった実験では評価点3〜4が多かった一方，Amazonのレビューでは評価点5と1に偏った§{ref(4)}§（右図）"], size=14, bullet=True)
 head(sl, 5.1, 1.95, 7.4, 0.45, "全員の評価とレビューの評価点の比較", size=15)
 figure(sl, "fig_hu_exp.png", f"図　音楽CDの評価点の分布（Experimental：実験の参加者全員，Amazon：レビュー）§{ref(4)}§", 5.1, 2.45, 7.4, 3.35, base=D, size=10)
