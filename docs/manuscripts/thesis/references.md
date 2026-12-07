@@ -11,22 +11,22 @@
 [5] Parasuraman, A., Zeithaml, V.A. and Berry, L.L.: A Conceptual Model of Service Quality and Its Implications for Future Research, Journal of Marketing, Vol.49, No.4, pp.41–50（1985）．  
 [6] Sun, M.: How Does the Variance of Product Ratings Matter?, Management Science, Vol.58, No.4, pp.696–707（2012）．  
 [7] Hu, N., Zhang, J. and Pavlou, P.A.: Overcoming the J-shaped Distribution of Product Reviews, Communications of the ACM, Vol.52, No.10, pp.144–147（2009）．  
-[8] Dellarocas, C. and Narayan, R.: A Statistical Measure of a Population's Propensity to Engage in Post-Purchase Online Word-of-Mouth, Statistical Science, Vol.21, No.2, pp.277–285（2006）．  
-[9] McAuley, J. and Yang, A.: Addressing Complex and Subjective Product-Related Queries with Customer Reviews, Proc. WWW 2016, pp.625–635（2016）．  
-[10] Belkin, N.J., Oddy, R.N. and Brooks, H.M.: ASK for Information Retrieval: Part I. Background and Theory, Journal of Documentation, Vol.38, No.2, pp.61–71（1982）．  
-[11] Taylor, R.S.: Question-Negotiation and Information Seeking in Libraries, College & Research Libraries, Vol.29, No.3, pp.178–194（1968）．  
-[12] 佐々木海地，佐藤究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7，pp.1–8（2026）．  
-[13] Marketplace Pulse：More Reviews on Amazon as a Result of the New “Ratings” System（2019年12月3日），https://www.marketplacepulse.com/articles/more-reviews-on-amazon-as-a-result-of-the-new-ratings-system（参照 2026-11-19）．  
-[14] Danescu-Niculescu-Mizil, C., Kossinets, G., Kleinberg, J. and Lee, L.: How Opinions Are Received by Online Communities: A Case Study on Amazon.com Helpfulness Votes, Proc. WWW 2009, pp.141–150（2009）．  
-[15] Bazaarvoice：Comment Submission，https://developers.bazaarvoice.com/docs/comment-submission（参照 2026-11-19）．  
-[16] Amazon Seller Forums：Upcoming removal of comments feature on reviews（Amazon Servicesから出品者への通知の転載，2020），https://sellercentral.amazon.com/forums/t/upcoming-removal-of-comments-feature-on-reviews/751518（参照 2026-11-19）．  
-[17] Bazaarvoice：Create Client Response，https://developers.bazaarvoice.com/v1.0-ResponseAPI/docs/create-client-response（参照 2026-11-19）．  
-[18] Bazaarvoice：Overview of display，https://docs.bazaarvoice.com/articles/ratings-reviews/overview（参照 2026-11-19）．  
-[19] Schermerhorn, V.: How Amazon Continues to Improve the Customer Reviews Experience with Generative AI, About Amazon（2023年8月14日），https://www.aboutamazon.com/news/amazon-ai/amazon-improves-customer-reviews-with-generative-ai（参照 2026-10-26）．  
-[20] Amazon Japan：Amazonの生成AIを搭載した対話型ショッピングアシスタント Rufus（ルーファス），日本のすべてのお客様が利用可能に，About Amazon Japan（2024年11月7日），https://www.aboutamazon.jp/news/retail/amazon-ai-shopping-assistant-rufus（参照 2026-10-26）．  
-[21] Bazaarvoice：Questions & Answers，https://www.bazaarvoice.com/products/questions-and-answers/（参照 2026-10-26）．  
-[22] PowerReviews：Everything You Need to Know About Product Q&A Software，https://www.powerreviews.com/question-and-answer-software-guide/（参照 2026-10-26）．  
-[23] Bazaarvoice：Answer Assistant FAQs，https://docs.bazaarvoice.com/articles/ratings-reviews/answer-assistant-faqs/（参照 2026-10-26）．  
+[8] McAuley, J. and Yang, A.: Addressing Complex and Subjective Product-Related Queries with Customer Reviews, Proc. WWW 2016, pp.625–635（2016）．  
+[9] Belkin, N.J., Oddy, R.N. and Brooks, H.M.: ASK for Information Retrieval: Part I. Background and Theory, Journal of Documentation, Vol.38, No.2, pp.61–71（1982）．  
+[10] Taylor, R.S.: Question-Negotiation and Information Seeking in Libraries, College & Research Libraries, Vol.29, No.3, pp.178–194（1968）．  
+[11] 佐々木海地，佐藤究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7，pp.1–8（2026）．  
+[12] Marketplace Pulse：More Reviews on Amazon as a Result of the New “Ratings” System（2019年12月3日），https://www.marketplacepulse.com/articles/more-reviews-on-amazon-as-a-result-of-the-new-ratings-system（参照 2026-11-19）．  
+[13] Danescu-Niculescu-Mizil, C., Kossinets, G., Kleinberg, J. and Lee, L.: How Opinions Are Received by Online Communities: A Case Study on Amazon.com Helpfulness Votes, Proc. WWW 2009, pp.141–150（2009）．  
+[14] Bazaarvoice：Comment Submission，https://developers.bazaarvoice.com/docs/comment-submission（参照 2026-11-19）．  
+[15] Amazon Seller Forums：Upcoming removal of comments feature on reviews（Amazon Servicesから出品者への通知の転載，2020），https://sellercentral.amazon.com/forums/t/upcoming-removal-of-comments-feature-on-reviews/751518（参照 2026-11-19）．  
+[16] Bazaarvoice：Create Client Response，https://developers.bazaarvoice.com/v1.0-ResponseAPI/docs/create-client-response（参照 2026-11-19）．  
+[17] Bazaarvoice：Overview of display，https://docs.bazaarvoice.com/articles/ratings-reviews/overview（参照 2026-11-19）．  
+[18] Schermerhorn, V.: How Amazon Continues to Improve the Customer Reviews Experience with Generative AI, About Amazon（2023年8月14日），https://www.aboutamazon.com/news/amazon-ai/amazon-improves-customer-reviews-with-generative-ai（参照 2026-10-26）．  
+[19] Amazon Japan：Amazonの生成AIを搭載した対話型ショッピングアシスタント Rufus（ルーファス），日本のすべてのお客様が利用可能に，About Amazon Japan（2024年11月7日），https://www.aboutamazon.jp/news/retail/amazon-ai-shopping-assistant-rufus（参照 2026-10-26）．  
+[20] Bazaarvoice：Questions & Answers，https://www.bazaarvoice.com/products/questions-and-answers/（参照 2026-10-26）．  
+[21] PowerReviews：Everything You Need to Know About Product Q&A Software，https://www.powerreviews.com/question-and-answer-software-guide/（参照 2026-10-26）．  
+[22] Bazaarvoice：Answer Assistant FAQs，https://docs.bazaarvoice.com/articles/ratings-reviews/answer-assistant-faqs/（参照 2026-10-26）．  
+[23] Dellarocas, C. and Narayan, R.: A Statistical Measure of a Population's Propensity to Engage in Post-Purchase Online Word-of-Mouth, Statistical Science, Vol.21, No.2, pp.277–285（2006）．  
 [24] Schoenmueller, V., Netzer, O. and Stahl, F.: The Polarity of Online Reviews: Prevalence, Drivers and Implications, Journal of Marketing Research, Vol.57, No.5, pp.853–877（2020）．  
 [25] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
 [26] Burtch, G., Hong, Y., Bapna, R. and Griskevicius, V.: Stimulating Online Reviews by Combining Financial Incentives and Social Norms, Management Science, Vol.64, No.5, pp.2065–2082（2018）．  
