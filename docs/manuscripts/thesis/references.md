@@ -1,6 +1,6 @@
 # 修士論文の参考文献
 
-更新日：2026-11-30
+更新日：2026-12-07
 
 　修士論文.docxの参考文献と同じ内容である．番号は本文で初めて引用した順である．
 
@@ -46,12 +46,15 @@
 [40] Kostric, I., Balog, K. and Radlinski, F.: Generating Usage-related Questions for Preference Elicitation in Conversational Recommender Systems, ACM Transactions on Recommender Systems, Vol.2, No.2, Article 12, pp.1–24（2024）．  
 [41] Zamani, H., Mitra, B., Chen, E., Lueck, G., Diaz, F., Bennett, P.N., Craswell, N. and Dumais, S.T.: Analyzing and Learning from User Interactions for Search Clarification, Proc. SIGIR 2020, pp.1181–1190（2020）．  
 [42] Schnabel, T., Ramos, G. and Amershi, S.: “Who Doesn't Like Dinosaurs?” Finding and Eliciting Richer Preferences for Recommendation, Proc. RecSys 2020, pp.398–407（2020）．  
-[43] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
-[44] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
-[45] Preece, J., Nonnecke, B. and Andrews, D.: The Top Five Reasons for Lurking: Improving Community Experiences for Everyone, Computers in Human Behavior, Vol.20, No.2, pp.201–223（2004）．  
-[46] Saris, W.E., Revilla, M., Krosnick, J.A. and Shaeffer, E.M.: Comparing Questions with Agree/Disagree Response Options to Questions with Item-Specific Response Options, Survey Research Methods, Vol.4, No.1, pp.61–79（2010）．  
-[47] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．  
-[48] Wilson, E.B.: Probable Inference, the Law of Succession, and Statistical Inference, Journal of the American Statistical Association, Vol.22, No.158, pp.209–212（1927）．  
-[49] Cameron, A.C., Gelbach, J.B. and Miller, D.L.: Robust Inference with Multiway Clustering, Journal of Business & Economic Statistics, Vol.29, No.2, pp.238–249（2011）．  
-[50] Lakens, D.: Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses, Social Psychological and Personality Science, Vol.8, No.4, pp.355–362（2017）．  
-[51] Piaggio, G., Elbourne, D.R., Pocock, S.J., Evans, S.J. and Altman, D.G.: Reporting of Noninferiority and Equivalence Randomized Trials: Extension of the CONSORT 2010 Statement, JAMA, Vol.308, No.24, pp.2594–2604（2012）．  
+[43] Rao, S. and Daumé III, H.: Learning to Ask Good Questions: Ranking Clarification Questions using Neural Expected Value of Perfect Information, Proc. ACL 2018, pp.2737–2746（2018）．  
+[44] Aliannejadi, M., Zamani, H., Crestani, F. and Croft, W.B.: Asking Clarifying Questions in Open-Domain Information-Seeking Conversations, Proc. SIGIR 2019, pp.475–484（2019）．  
+[45] Zamani, H., Dumais, S.T., Craswell, N., Bennett, P.N. and Lueck, G.: Generating Clarifying Questions for Information Retrieval, Proc. WWW 2020, pp.418–428（2020）．  
+[46] Horowitz, D. and Kamvar, S.D.: The Anatomy of a Large-Scale Social Search Engine, Proc. WWW 2010, pp.431–440（2010）．  
+[47] Liu, Z. and Jansen, B.J.: Analysis of Question and Answering Behavior in Question Routing Services, Collaboration and Technology, LNCS, Vol.9334, pp.72–85（2015）．  
+[48] Preece, J., Nonnecke, B. and Andrews, D.: The Top Five Reasons for Lurking: Improving Community Experiences for Everyone, Computers in Human Behavior, Vol.20, No.2, pp.201–223（2004）．  
+[49] Saris, W.E., Revilla, M., Krosnick, J.A. and Shaeffer, E.M.: Comparing Questions with Agree/Disagree Response Options to Questions with Item-Specific Response Options, Survey Research Methods, Vol.4, No.1, pp.61–79（2010）．  
+[50] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．  
+[51] Wilson, E.B.: Probable Inference, the Law of Succession, and Statistical Inference, Journal of the American Statistical Association, Vol.22, No.158, pp.209–212（1927）．  
+[52] Cameron, A.C., Gelbach, J.B. and Miller, D.L.: Robust Inference with Multiway Clustering, Journal of Business & Economic Statistics, Vol.29, No.2, pp.238–249（2011）．  
+[53] Lakens, D.: Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses, Social Psychological and Personality Science, Vol.8, No.4, pp.355–362（2017）．  
+[54] Piaggio, G., Elbourne, D.R., Pocock, S.J., Evans, S.J. and Altman, D.G.: Reporting of Noninferiority and Equivalence Randomized Trials: Extension of the CONSORT 2010 Statement, JAMA, Vol.308, No.24, pp.2594–2604（2012）．  
