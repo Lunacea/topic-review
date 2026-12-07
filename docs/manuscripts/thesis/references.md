@@ -32,18 +32,18 @@
 [26] Anderson, E.T. and Simester, D.I.: Reviews Without a Purchase: Low Ratings, Loyal Customers, and Deception, Journal of Marketing Research, Vol.51, No.3, pp.249–269（2014）．  
 [27] Smith, A. and Anderson, M.: Online Shopping and E-Commerce, Pew Research Center（2016年12月19日），https://www.pewresearch.org/internet/2016/12/19/online-reviews/．  
 [28] Chakraborty, I., Kim, M. and Sudhir, K.: Attribute Sentiment Scoring with Online Text Reviews: Accounting for Language Structure and Missing Attributes, Journal of Marketing Research, Vol.59, No.3, pp.600–622（2022）．  
-[29] Gupta, M., Kulkarni, N., Chanda, R., Rayasam, A. and Lipton, Z.C.: AmazonQA: A Review-Based Question Answering Task, Proc. IJCAI-19, pp.4996–5002（2019）．  
-[30] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
-[31] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
+[29] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
+[30] Gupta, M., Kulkarni, N., Chanda, R., Rayasam, A. and Lipton, Z.C.: AmazonQA: A Review-Based Question Answering Task, Proc. IJCAI-19, pp.4996–5002（2019）．  
+[31] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
 [32] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
 [33] Hu, M. and Liu, B.: Mining and Summarizing Customer Reviews, Proc. KDD 2004, pp.168–177（2004）．  
 [34] Li, X. and Hitt, L.M.: Self-Selection and Information Role of Online Product Reviews, Information Systems Research, Vol.19, No.4, pp.456–474（2008）．  
 [35] Gamzu, I., Gonen, H., Kutiel, G., Levy, R. and Agichtein, E.: Identifying Helpful Sentences in Product Reviews, Proc. NAACL-HLT 2021, pp.678–691（2021）．  
 [36] 喩思綪，牛尼剛聡：商品レビュー内の特徴評価の信頼性に基づいた商品選別支援手法の提案，DEIM2020，P1-3（2020）．  
-[37] Erlebach, S., Züllig, K., Kupfer, A., Embacher, L. and Zimmermann, S.: Beyond Helpfulness Votes: Examining the Helpfulness of Content in Online Customer Review Text, Decision Support Systems, Vol.200, 114546（2026）．  
-[38] Paolillo, J.C.: The Awkward Semantics of Facebook Reactions, First Monday, Vol.28, No.8（2023）．  
-[39] Kulkarni, A., Mehta, K., Garg, S., Bansal, V., Rasiwasia, N. and Sengamedu, S.H.: ProductQnA: Answering User Questions on E-Commerce Product Pages, Companion Proc. WWW 2019, pp.354–360（2019）．  
-[40] Tanaka, Y. and Inaba, M.: User Review Writing via Interview with Dialogue Systems, Proc. SIGDIAL 2024, pp.428–439（2024）．  
+[37] Tanaka, Y. and Inaba, M.: User Review Writing via Interview with Dialogue Systems, Proc. SIGDIAL 2024, pp.428–439（2024）．  
+[38] Erlebach, S., Züllig, K., Kupfer, A., Embacher, L. and Zimmermann, S.: Beyond Helpfulness Votes: Examining the Helpfulness of Content in Online Customer Review Text, Decision Support Systems, Vol.200, 114546（2026）．  
+[39] Paolillo, J.C.: The Awkward Semantics of Facebook Reactions, First Monday, Vol.28, No.8（2023）．  
+[40] Kulkarni, A., Mehta, K., Garg, S., Bansal, V., Rasiwasia, N. and Sengamedu, S.H.: ProductQnA: Answering User Questions on E-Commerce Product Pages, Companion Proc. WWW 2019, pp.354–360（2019）．  
 [41] Vedula, N., Rokhlenko, O. and Malmasi, S.: Question Suggestion for Conversational Shopping Assistants Using Product Metadata, Proc. SIGIR 2024, pp.2960–2964（2024）．  
 [42] Kuzi, S., Chen, Z. and Malmasi, S.: Shoppers Also Asked: Generating Related Questions for E-commerce Search, SIGIR Workshop on eCommerce, CEUR Workshop Proceedings, Vol.4123, paper 6（2025）．  
 [43] Kostric, I., Balog, K. and Radlinski, F.: Generating Usage-related Questions for Preference Elicitation in Conversational Recommender Systems, ACM Transactions on Recommender Systems, Vol.2, No.2, Article 12, pp.1–24（2024）．  
