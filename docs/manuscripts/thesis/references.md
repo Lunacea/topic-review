@@ -60,6 +60,5 @@
 [54] Hou, Y., Li, J., Fu, X., He, Z., Yan, A., Chen, X. and McAuley, J.: Bridging Language and Items for Retrieval and Recommendation: Benchmarking LLMs as Semantic Encoders, Proc. ACL 2026, pp.3251–3265（2026）．  
 [55] Wilson, E.B.: Probable Inference, the Law of Succession, and Statistical Inference, Journal of the American Statistical Association, Vol.22, No.158, pp.209–212（1927）．  
 [56] Cameron, A.C., Gelbach, J.B. and Miller, D.L.: Robust Inference with Multiway Clustering, Journal of Business & Economic Statistics, Vol.29, No.2, pp.238–249（2011）．  
-[57] Lakens, D.: Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses, Social Psychological and Personality Science, Vol.8, No.4, pp.355–362（2017）．  
-[58] Piaggio, G., Elbourne, D.R., Pocock, S.J., Evans, S.J. and Altman, D.G.: Reporting of Noninferiority and Equivalence Randomized Trials: Extension of the CONSORT 2010 Statement, JAMA, Vol.308, No.24, pp.2594–2604（2012）．  
-[59] Hong, Y., Huang, N., Burtch, G. and Li, C.: Culture, Conformity, and Emotional Suppression in Online Reviews, Journal of the Association for Information Systems, Vol.17, No.11, pp.737–758（2016）．  
+[57] Piaggio, G., Elbourne, D.R., Pocock, S.J., Evans, S.J. and Altman, D.G.: Reporting of Noninferiority and Equivalence Randomized Trials: Extension of the CONSORT 2010 Statement, JAMA, Vol.308, No.24, pp.2594–2604（2012）．  
+[58] Hong, Y., Huang, N., Burtch, G. and Li, C.: Culture, Conformity, and Emotional Suppression in Online Reviews, Journal of the Association for Information Systems, Vol.17, No.11, pp.737–758（2016）．  
