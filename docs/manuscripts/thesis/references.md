@@ -57,7 +57,7 @@
 [51] Preece, J., Nonnecke, B. and Andrews, D.: The Top Five Reasons for Lurking: Improving Community Experiences for Everyone, Computers in Human Behavior, Vol.20, No.2, pp.201–223（2004）．  
 [52] Saris, W.E., Revilla, M., Krosnick, J.A. and Shaeffer, E.M.: Comparing Questions with Agree/Disagree Response Options to Questions with Item-Specific Response Options, Survey Research Methods, Vol.4, No.1, pp.61–79（2010）．  
 [53] Muchnik, L., Aral, S. and Taylor, S.J.: Social Influence Bias: A Randomized Experiment, Science, Vol.341, No.6146, pp.647–651（2013）．  
-[54] Hou, Y., Li, J., He, Z., Yan, A., Chen, X. and McAuley, J.: Bridging Language and Items for Retrieval and Recommendation, arXiv:2403.03952（2024）．  
+[54] Hou, Y., Li, J., Fu, X., He, Z., Yan, A., Chen, X. and McAuley, J.: Bridging Language and Items for Retrieval and Recommendation: Benchmarking LLMs as Semantic Encoders, Proc. ACL 2026, pp.3251–3265（2026）．  
 [55] Wilson, E.B.: Probable Inference, the Law of Succession, and Statistical Inference, Journal of the American Statistical Association, Vol.22, No.158, pp.209–212（1927）．  
 [56] Cameron, A.C., Gelbach, J.B. and Miller, D.L.: Robust Inference with Multiway Clustering, Journal of Business & Economic Statistics, Vol.29, No.2, pp.238–249（2011）．  
 [57] Lakens, D.: Equivalence Tests: A Practical Primer for t Tests, Correlations, and Meta-Analyses, Social Psychological and Personality Science, Vol.8, No.4, pp.355–362（2017）．  

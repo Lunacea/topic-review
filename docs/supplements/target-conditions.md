@@ -73,4 +73,4 @@
 - Sun, M.: How Does the Variance of Product Ratings Matter?, Management Science, Vol.58, No.4, pp.696–707（2012）．
 - Parasuraman, A., Zeithaml, V.A. and Berry, L.L.: A Conceptual Model of Service Quality and Its Implications for Future Research, Journal of Marketing, Vol.49, No.4, pp.41–50（1985）．
 - Hong, Y., Huang, N., Burtch, G. and Li, C.: Culture, Conformity, and Emotional Suppression in Online Reviews, Journal of the Association for Information Systems, Vol.17, No.11, pp.737–758（2016）．
-- Hou, Y., Li, J., He, Z., Yan, A., Chen, X. and McAuley, J.: Bridging Language and Items for Retrieval and Recommendation, arXiv:2403.03952（2024）．（Amazon Reviews 2023）
+- Hou, Y., Li, J., Fu, X., He, Z., Yan, A., Chen, X. and McAuley, J.: Bridging Language and Items for Retrieval and Recommendation: Benchmarking LLMs as Semantic Encoders, Proc. ACL 2026, pp.3251–3265（2026）．（Amazon Reviews 2023）
