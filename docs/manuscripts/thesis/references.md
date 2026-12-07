@@ -8,8 +8,8 @@
 [2] Mudambi, S.M. and Schuff, D.: What Makes a Helpful Online Review? A Study of Customer Reviews on Amazon.com, MIS Quarterly, Vol.34, No.1, pp.185–200（2010）．  
 [3] 株式会社ラクス：【人はなぜレビューを書くのか？】消費者9割が参考にする“声”の裏にあった“不満”の正体を徹底調査，メールディーラー お知らせ（2025年7月7日），https://www.maildealer.jp/info/days/250707.php（参照 2026-10-26）．  
 [4] Nelson, P.: Information and Consumer Behavior, Journal of Political Economy, Vol.78, No.2, pp.311–329（1970）．  
-[5] Sun, M.: How Does the Variance of Product Ratings Matter?, Management Science, Vol.58, No.4, pp.696–707（2012）．  
-[6] Parasuraman, A., Zeithaml, V.A. and Berry, L.L.: A Conceptual Model of Service Quality and Its Implications for Future Research, Journal of Marketing, Vol.49, No.4, pp.41–50（1985）．  
+[5] Parasuraman, A., Zeithaml, V.A. and Berry, L.L.: A Conceptual Model of Service Quality and Its Implications for Future Research, Journal of Marketing, Vol.49, No.4, pp.41–50（1985）．  
+[6] Sun, M.: How Does the Variance of Product Ratings Matter?, Management Science, Vol.58, No.4, pp.696–707（2012）．  
 [7] Hu, N., Zhang, J. and Pavlou, P.A.: Overcoming the J-shaped Distribution of Product Reviews, Communications of the ACM, Vol.52, No.10, pp.144–147（2009）．  
 [8] Dellarocas, C. and Narayan, R.: A Statistical Measure of a Population's Propensity to Engage in Post-Purchase Online Word-of-Mouth, Statistical Science, Vol.21, No.2, pp.277–285（2006）．  
 [9] McAuley, J. and Yang, A.: Addressing Complex and Subjective Product-Related Queries with Customer Reviews, Proc. WWW 2016, pp.625–635（2016）．  
