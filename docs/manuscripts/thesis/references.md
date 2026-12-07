@@ -26,12 +26,12 @@
 [20] Bazaarvoice：Questions & Answers，https://www.bazaarvoice.com/products/questions-and-answers/（参照 2026-10-26）．  
 [21] PowerReviews：Everything You Need to Know About Product Q&A Software，https://www.powerreviews.com/question-and-answer-software-guide/（参照 2026-10-26）．  
 [22] Bazaarvoice：Answer Assistant FAQs，https://docs.bazaarvoice.com/articles/ratings-reviews/answer-assistant-faqs/（参照 2026-10-26）．  
-[23] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
-[24] Burtch, G., Hong, Y., Bapna, R. and Griskevicius, V.: Stimulating Online Reviews by Combining Financial Incentives and Social Norms, Management Science, Vol.64, No.5, pp.2065–2082（2018）．  
-[25] Anderson, E.T. and Simester, D.I.: Reviews Without a Purchase: Low Ratings, Loyal Customers, and Deception, Journal of Marketing Research, Vol.51, No.3, pp.249–269（2014）．  
-[26] Smith, A. and Anderson, M.: Online Shopping and E-Commerce, Pew Research Center（2016年12月19日），https://www.pewresearch.org/internet/2016/12/19/online-reviews/．  
-[27] Chakraborty, I., Kim, M. and Sudhir, K.: Attribute Sentiment Scoring with Online Text Reviews: Accounting for Language Structure and Missing Attributes, Journal of Marketing Research, Vol.59, No.3, pp.600–622（2022）．  
-[28] Schoenmueller, V., Netzer, O. and Stahl, F.: The Polarity of Online Reviews: Prevalence, Drivers and Implications, Journal of Marketing Research, Vol.57, No.5, pp.853–877（2020）．  
+[23] Schoenmueller, V., Netzer, O. and Stahl, F.: The Polarity of Online Reviews: Prevalence, Drivers and Implications, Journal of Marketing Research, Vol.57, No.5, pp.853–877（2020）．  
+[24] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
+[25] Burtch, G., Hong, Y., Bapna, R. and Griskevicius, V.: Stimulating Online Reviews by Combining Financial Incentives and Social Norms, Management Science, Vol.64, No.5, pp.2065–2082（2018）．  
+[26] Anderson, E.T. and Simester, D.I.: Reviews Without a Purchase: Low Ratings, Loyal Customers, and Deception, Journal of Marketing Research, Vol.51, No.3, pp.249–269（2014）．  
+[27] Smith, A. and Anderson, M.: Online Shopping and E-Commerce, Pew Research Center（2016年12月19日），https://www.pewresearch.org/internet/2016/12/19/online-reviews/．  
+[28] Chakraborty, I., Kim, M. and Sudhir, K.: Attribute Sentiment Scoring with Online Text Reviews: Accounting for Language Structure and Missing Attributes, Journal of Marketing Research, Vol.59, No.3, pp.600–622（2022）．  
 [29] Gupta, M., Kulkarni, N., Chanda, R., Rayasam, A. and Lipton, Z.C.: AmazonQA: A Review-Based Question Answering Task, Proc. IJCAI-19, pp.4996–5002（2019）．  
 [30] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
 [31] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
