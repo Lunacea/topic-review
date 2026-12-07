@@ -12,31 +12,31 @@
 [6] Belkin, N.J., Oddy, R.N. and Brooks, H.M.: ASK for Information Retrieval: Part I. Background and Theory, Journal of Documentation, Vol.38, No.2, pp.61–71（1982）．  
 [7] Taylor, R.S.: Question-Negotiation and Information Seeking in Libraries, College & Research Libraries, Vol.29, No.3, pp.178–194（1968）．  
 [8] 佐々木海地，佐藤究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7，pp.1–8（2026）．  
-[9] Marketplace Pulse：More Reviews on Amazon as a Result of the New “Ratings” System（2019年12月3日），https://www.marketplacepulse.com/articles/more-reviews-on-amazon-as-a-result-of-the-new-ratings-system（参照 2026-11-19）．  
-[10] Danescu-Niculescu-Mizil, C., Kossinets, G., Kleinberg, J. and Lee, L.: How Opinions Are Received by Online Communities: A Case Study on Amazon.com Helpfulness Votes, Proc. WWW 2009, pp.141–150（2009）．  
-[11] Bazaarvoice：Comment Submission，https://developers.bazaarvoice.com/docs/comment-submission（参照 2026-11-19）．  
-[12] Amazon Seller Forums：Upcoming removal of comments feature on reviews（Amazon Servicesから出品者への通知の転載，2020），https://sellercentral.amazon.com/forums/t/upcoming-removal-of-comments-feature-on-reviews/751518（参照 2026-11-19）．  
-[13] Bazaarvoice：Create Client Response，https://developers.bazaarvoice.com/v1.0-ResponseAPI/docs/create-client-response（参照 2026-11-19）．  
-[14] Bazaarvoice：Overview of display，https://docs.bazaarvoice.com/articles/ratings-reviews/overview（参照 2026-11-19）．  
-[15] Schermerhorn, V.: How Amazon Continues to Improve the Customer Reviews Experience with Generative AI, About Amazon（2023年8月14日），https://www.aboutamazon.com/news/amazon-ai/amazon-improves-customer-reviews-with-generative-ai（参照 2026-10-26）．  
-[16] Amazon Japan：Amazonの生成AIを搭載した対話型ショッピングアシスタント Rufus（ルーファス），日本のすべてのお客様が利用可能に，About Amazon Japan（2024年11月7日），https://www.aboutamazon.jp/news/retail/amazon-ai-shopping-assistant-rufus（参照 2026-10-26）．  
-[17] Bazaarvoice：Questions & Answers，https://www.bazaarvoice.com/products/questions-and-answers/（参照 2026-10-26）．  
-[18] PowerReviews：Everything You Need to Know About Product Q&A Software，https://www.powerreviews.com/question-and-answer-software-guide/（参照 2026-10-26）．  
-[19] Bazaarvoice：Answer Assistant FAQs，https://docs.bazaarvoice.com/articles/ratings-reviews/answer-assistant-faqs/（参照 2026-10-26）．  
-[20] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
-[21] Burtch, G., Hong, Y., Bapna, R. and Griskevicius, V.: Stimulating Online Reviews by Combining Financial Incentives and Social Norms, Management Science, Vol.64, No.5, pp.2065–2082（2018）．  
-[22] Anderson, E.T. and Simester, D.I.: Reviews Without a Purchase: Low Ratings, Loyal Customers, and Deception, Journal of Marketing Research, Vol.51, No.3, pp.249–269（2014）．  
-[23] Smith, A. and Anderson, M.: Online Shopping and E-Commerce, Pew Research Center（2016年12月19日），https://www.pewresearch.org/internet/2016/12/19/online-reviews/．  
-[24] Chakraborty, I., Kim, M. and Sudhir, K.: Attribute Sentiment Scoring with Online Text Reviews: Accounting for Language Structure and Missing Attributes, Journal of Marketing Research, Vol.59, No.3, pp.600–622（2022）．  
-[25] Schoenmueller, V., Netzer, O. and Stahl, F.: The Polarity of Online Reviews: Prevalence, Drivers and Implications, Journal of Marketing Research, Vol.57, No.5, pp.853–877（2020）．  
-[26] Gupta, M., Kulkarni, N., Chanda, R., Rayasam, A. and Lipton, Z.C.: AmazonQA: A Review-Based Question Answering Task, Proc. IJCAI-19, pp.4996–5002（2019）．  
-[27] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
-[28] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
-[29] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
-[30] Hu, M. and Liu, B.: Mining and Summarizing Customer Reviews, Proc. KDD 2004, pp.168–177（2004）．  
-[31] Nelson, P.: Information and Consumer Behavior, Journal of Political Economy, Vol.78, No.2, pp.311–329（1970）．  
-[32] Sun, M.: How Does the Variance of Product Ratings Matter?, Management Science, Vol.58, No.4, pp.696–707（2012）．  
-[33] Parasuraman, A., Zeithaml, V.A. and Berry, L.L.: A Conceptual Model of Service Quality and Its Implications for Future Research, Journal of Marketing, Vol.49, No.4, pp.41–50（1985）．  
+[9] Nelson, P.: Information and Consumer Behavior, Journal of Political Economy, Vol.78, No.2, pp.311–329（1970）．  
+[10] Sun, M.: How Does the Variance of Product Ratings Matter?, Management Science, Vol.58, No.4, pp.696–707（2012）．  
+[11] Parasuraman, A., Zeithaml, V.A. and Berry, L.L.: A Conceptual Model of Service Quality and Its Implications for Future Research, Journal of Marketing, Vol.49, No.4, pp.41–50（1985）．  
+[12] Marketplace Pulse：More Reviews on Amazon as a Result of the New “Ratings” System（2019年12月3日），https://www.marketplacepulse.com/articles/more-reviews-on-amazon-as-a-result-of-the-new-ratings-system（参照 2026-11-19）．  
+[13] Danescu-Niculescu-Mizil, C., Kossinets, G., Kleinberg, J. and Lee, L.: How Opinions Are Received by Online Communities: A Case Study on Amazon.com Helpfulness Votes, Proc. WWW 2009, pp.141–150（2009）．  
+[14] Bazaarvoice：Comment Submission，https://developers.bazaarvoice.com/docs/comment-submission（参照 2026-11-19）．  
+[15] Amazon Seller Forums：Upcoming removal of comments feature on reviews（Amazon Servicesから出品者への通知の転載，2020），https://sellercentral.amazon.com/forums/t/upcoming-removal-of-comments-feature-on-reviews/751518（参照 2026-11-19）．  
+[16] Bazaarvoice：Create Client Response，https://developers.bazaarvoice.com/v1.0-ResponseAPI/docs/create-client-response（参照 2026-11-19）．  
+[17] Bazaarvoice：Overview of display，https://docs.bazaarvoice.com/articles/ratings-reviews/overview（参照 2026-11-19）．  
+[18] Schermerhorn, V.: How Amazon Continues to Improve the Customer Reviews Experience with Generative AI, About Amazon（2023年8月14日），https://www.aboutamazon.com/news/amazon-ai/amazon-improves-customer-reviews-with-generative-ai（参照 2026-10-26）．  
+[19] Amazon Japan：Amazonの生成AIを搭載した対話型ショッピングアシスタント Rufus（ルーファス），日本のすべてのお客様が利用可能に，About Amazon Japan（2024年11月7日），https://www.aboutamazon.jp/news/retail/amazon-ai-shopping-assistant-rufus（参照 2026-10-26）．  
+[20] Bazaarvoice：Questions & Answers，https://www.bazaarvoice.com/products/questions-and-answers/（参照 2026-10-26）．  
+[21] PowerReviews：Everything You Need to Know About Product Q&A Software，https://www.powerreviews.com/question-and-answer-software-guide/（参照 2026-10-26）．  
+[22] Bazaarvoice：Answer Assistant FAQs，https://docs.bazaarvoice.com/articles/ratings-reviews/answer-assistant-faqs/（参照 2026-10-26）．  
+[23] Karaman, H.: Online Review Solicitations Reduce Extremity Bias in Online Review Distributions and Increase Their Representativeness, Management Science, Vol.67, No.7, pp.4420–4445（2021）．  
+[24] Burtch, G., Hong, Y., Bapna, R. and Griskevicius, V.: Stimulating Online Reviews by Combining Financial Incentives and Social Norms, Management Science, Vol.64, No.5, pp.2065–2082（2018）．  
+[25] Anderson, E.T. and Simester, D.I.: Reviews Without a Purchase: Low Ratings, Loyal Customers, and Deception, Journal of Marketing Research, Vol.51, No.3, pp.249–269（2014）．  
+[26] Smith, A. and Anderson, M.: Online Shopping and E-Commerce, Pew Research Center（2016年12月19日），https://www.pewresearch.org/internet/2016/12/19/online-reviews/．  
+[27] Chakraborty, I., Kim, M. and Sudhir, K.: Attribute Sentiment Scoring with Online Text Reviews: Accounting for Language Structure and Missing Attributes, Journal of Marketing Research, Vol.59, No.3, pp.600–622（2022）．  
+[28] Schoenmueller, V., Netzer, O. and Stahl, F.: The Polarity of Online Reviews: Prevalence, Drivers and Implications, Journal of Marketing Research, Vol.57, No.5, pp.853–877（2020）．  
+[29] Gupta, M., Kulkarni, N., Chanda, R., Rayasam, A. and Lipton, Z.C.: AmazonQA: A Review-Based Question Answering Task, Proc. IJCAI-19, pp.4996–5002（2019）．  
+[30] Banerjee, S., Dellarocas, C. and Zervas, G.: Interacting User-Generated Content Technologies: How Questions and Answers Affect Consumer Reviews, Journal of Marketing Research, Vol.58, No.4, pp.742–761（2021）．  
+[31] Rozen, O., Carmel, D., Mejer, A., Mirkis, V. and Ziser, Y.: Answering Product-Questions by Utilizing Questions from Other Contextually Similar Products, Proc. NAACL-HLT 2021, pp.242–253（2021）．  
+[32] Wan, M. and McAuley, J.: Modeling Ambiguity, Subjectivity, and Diverging Viewpoints in Opinion Question Answering Systems, Proc. ICDM 2016, pp.489–498（2016）．  
+[33] Hu, M. and Liu, B.: Mining and Summarizing Customer Reviews, Proc. KDD 2004, pp.168–177（2004）．  
 [34] Li, X. and Hitt, L.M.: Self-Selection and Information Role of Online Product Reviews, Information Systems Research, Vol.19, No.4, pp.456–474（2008）．  
 [35] Gamzu, I., Gonen, H., Kutiel, G., Levy, R. and Agichtein, E.: Identifying Helpful Sentences in Product Reviews, Proc. NAACL-HLT 2021, pp.678–691（2021）．  
 [36] 喩思綪，牛尼剛聡：商品レビュー内の特徴評価の信頼性に基づいた商品選別支援手法の提案，DEIM2020，P1-3（2020）．  
