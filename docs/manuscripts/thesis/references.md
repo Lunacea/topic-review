@@ -7,15 +7,15 @@
 [1] 消費者庁：令和8年版消費者白書，第1部第2章（2026）．  
 [2] Mudambi, S.M. and Schuff, D.: What Makes a Helpful Online Review? A Study of Customer Reviews on Amazon.com, MIS Quarterly, Vol.34, No.1, pp.185–200（2010）．  
 [3] 株式会社ラクス：【人はなぜレビューを書くのか？】消費者9割が参考にする“声”の裏にあった“不満”の正体を徹底調査，メールディーラー お知らせ（2025年7月7日），https://www.maildealer.jp/info/days/250707.php（参照 2026-10-26）．  
-[4] Hu, N., Zhang, J. and Pavlou, P.A.: Overcoming the J-shaped Distribution of Product Reviews, Communications of the ACM, Vol.52, No.10, pp.144–147（2009）．  
-[5] Dellarocas, C. and Narayan, R.: A Statistical Measure of a Population's Propensity to Engage in Post-Purchase Online Word-of-Mouth, Statistical Science, Vol.21, No.2, pp.277–285（2006）．  
-[6] McAuley, J. and Yang, A.: Addressing Complex and Subjective Product-Related Queries with Customer Reviews, Proc. WWW 2016, pp.625–635（2016）．  
-[7] Belkin, N.J., Oddy, R.N. and Brooks, H.M.: ASK for Information Retrieval: Part I. Background and Theory, Journal of Documentation, Vol.38, No.2, pp.61–71（1982）．  
-[8] Taylor, R.S.: Question-Negotiation and Information Seeking in Libraries, College & Research Libraries, Vol.29, No.3, pp.178–194（1968）．  
-[9] 佐々木海地，佐藤究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7，pp.1–8（2026）．  
-[10] Nelson, P.: Information and Consumer Behavior, Journal of Political Economy, Vol.78, No.2, pp.311–329（1970）．  
-[11] Sun, M.: How Does the Variance of Product Ratings Matter?, Management Science, Vol.58, No.4, pp.696–707（2012）．  
-[12] Parasuraman, A., Zeithaml, V.A. and Berry, L.L.: A Conceptual Model of Service Quality and Its Implications for Future Research, Journal of Marketing, Vol.49, No.4, pp.41–50（1985）．  
+[4] Nelson, P.: Information and Consumer Behavior, Journal of Political Economy, Vol.78, No.2, pp.311–329（1970）．  
+[5] Sun, M.: How Does the Variance of Product Ratings Matter?, Management Science, Vol.58, No.4, pp.696–707（2012）．  
+[6] Parasuraman, A., Zeithaml, V.A. and Berry, L.L.: A Conceptual Model of Service Quality and Its Implications for Future Research, Journal of Marketing, Vol.49, No.4, pp.41–50（1985）．  
+[7] Hu, N., Zhang, J. and Pavlou, P.A.: Overcoming the J-shaped Distribution of Product Reviews, Communications of the ACM, Vol.52, No.10, pp.144–147（2009）．  
+[8] Dellarocas, C. and Narayan, R.: A Statistical Measure of a Population's Propensity to Engage in Post-Purchase Online Word-of-Mouth, Statistical Science, Vol.21, No.2, pp.277–285（2006）．  
+[9] McAuley, J. and Yang, A.: Addressing Complex and Subjective Product-Related Queries with Customer Reviews, Proc. WWW 2016, pp.625–635（2016）．  
+[10] Belkin, N.J., Oddy, R.N. and Brooks, H.M.: ASK for Information Retrieval: Part I. Background and Theory, Journal of Documentation, Vol.38, No.2, pp.61–71（1982）．  
+[11] Taylor, R.S.: Question-Negotiation and Information Seeking in Libraries, College & Research Libraries, Vol.29, No.3, pp.178–194（1968）．  
+[12] 佐々木海地，佐藤究：センテンス単位の選択式リアクションを用いたオンラインレビュー評価システムの提案，情報処理学会研究報告，Vol.2026-CN-127，No.7，pp.1–8（2026）．  
 [13] Marketplace Pulse：More Reviews on Amazon as a Result of the New “Ratings” System（2019年12月3日），https://www.marketplacepulse.com/articles/more-reviews-on-amazon-as-a-result-of-the-new-ratings-system（参照 2026-11-19）．  
 [14] Danescu-Niculescu-Mizil, C., Kossinets, G., Kleinberg, J. and Lee, L.: How Opinions Are Received by Online Communities: A Case Study on Amazon.com Helpfulness Votes, Proc. WWW 2009, pp.141–150（2009）．  
 [15] Bazaarvoice：Comment Submission，https://developers.bazaarvoice.com/docs/comment-submission（参照 2026-11-19）．  
