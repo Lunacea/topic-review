@@ -1,13 +1,23 @@
 {% extends "p_base.html" %}
 {% from "_ui.html" import need %}
-{% block title %}振り返り{% endblock %}
+{% block title %}答えかたについて{% endblock %}
 {% block main_class %}narrow{% endblock %}
 {% block content %}
 <section class="card">
-  <h1>振り返り</h1>
-  <p>書くことがなければ，そのまま「終える」を押してください．</p>
+  <h1>「{{ product }}」で答えたことについて</h1>
+  <p>いま，レビューの記述ごとにあなたの経験に近いものを選びました．そのときのことを思い出して答えてください．</p>
   {% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
   <form method="post" action="/o/reflection">
+  {% for key, text in survey.items() %}
+    <fieldset class="likert">
+      <legend>{{ text }}{{ need() }}</legend>
+      <div class="scale">
+      {% for value, label in scale.items() %}
+        <label class="scale-option"><input type="radio" name="{{ key }}" value="{{ value }}" required><span><span class="scale-num">{{ value }}</span>{{ label }}</span></label>
+      {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
     {% for key, q in questions.items() %}
     <label for="r-{{ key }}">{{ q }}{{ need("opt") }}</label>
     <textarea id="r-{{ key }}" name="{{ key }}" rows="3" maxlength="{{ max_chars }}"></textarea>

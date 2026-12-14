@@ -24,15 +24,15 @@
   {% if view.ui.confirm %}
   <form method="post" action="/p/task/{{ phase }}/request" data-ajax class="confirm-box {{ 'pending' if req.origin == 'pending' else 'done' }}" id="confirm-{{ rid }}">
     <input type="hidden" name="record_id" value="{{ rid }}"><input type="hidden" name="target" value="{{ tid }}">
-    <p class="card-step">使用経験者に伝わる質問{{ need("opt") }}</p>
+    <p class="card-step">この商品を使った人への質問{{ need("opt") }}</p>
     {% if not req.candidates %}<p class="card-hint" role="status"><span class="tag warn">候補なし</span> 書かなければ質問なしになります</p>{% endif %}
-    <div class="options" role="radiogroup" aria-label="使用経験者に伝わる質問">
+    <div class="options" role="radiogroup" aria-label="この商品を使った人への質問">
     {% for c in req.candidates %}<label class="option"><input type="radio" name="choice" value="{{ loop.index0 }}" id="choice-{{ rid }}-{{ loop.index0 }}"{% if req.chosen == loop.index0 %} checked{% endif %} required data-autosubmit><span class="option-text"><span>{{ c.text }}</span></span></label>{% endfor %}
     <label class="option"><input type="radio" name="choice" value="-1" id="choice-{{ rid }}-own"{% if req.chosen == -1 %} checked{% endif %}><span>どれでもない（自分で短く書く）<input type="text" name="text" id="own-{{ rid }}" maxlength="200" value="{{ req.text if req.chosen == -1 else '' }}" aria-label="知りたいことを短く書く" data-compose></span></label>
     </div>
     <button type="submit" id="confirm-btn-{{ rid }}" class="pill solid small confirm-submit">{{ "これにする" if req.origin == "pending" else "選び直す" }}</button>
   </form>
-  {% elif req.text %}<p class="note confirm-note">使用経験者には，次のように伝わります：{{ req.text }}</p>{% endif %}
+  {% elif req.text %}<p class="note confirm-note">この商品を使った人には，次の質問が届きます：{{ req.text }}</p>{% endif %}
 {% endmacro %}
 {% macro buyer_tags(tid) %}{% set rec = buyer_detail.get(tid) %}{% if tid in buyer_used %}<span class="reaction-tag">{{ buyer_reactions.used }}</span>{% endif %}{% if rec %}<span class="reaction-tag">{{ buyer_label(rec) }}</span>{% endif %}{% endmacro %}
 {% macro mark_class(tid) %}{% if method == "role" %}{% if buyer_detail.get(tid) %}reacted-detail{% elif tid in buyer_used %}reacted-used{% endif %}{% elif method == "reactions" %}{% if reactions_by_span.get(tid) %}reacted-detail{% endif %}{% elif method == "comments" %}{% if comments_by_span.get(tid) %}reacted-detail{% endif %}{% endif %}{% endmacro %}
@@ -60,29 +60,23 @@
   <div class="topic-card">
     <form method="post" action="/p/task/{{ phase }}/topic-want" data-ajax><input type="hidden" name="topic" value="{{ topic }}"><input type="hidden" name="on" value="{{ 0 if rec else 1 }}"><button type="submit" id="want-{{ idx }}" class="pill pill-detail {{ 'on' if rec else '' }}" aria-pressed="{{ 'true' if rec else 'false' }}">{{ icon("circle-help", "pill-icon") }}知りたいことがある</button></form>
     {% if rec and requests.get(rec.id) %}{{ confirm_box(requests[rec.id], "") }}{% endif %}
-    {% if rec and detail_mode == "cases_forms" %}{% set cases = rec.detail.cases if rec.detail.cases else {} %}{% set forms_on = rec.detail.forms if rec.detail.forms else [] %}
-    <details class="optional" id="opt-topic-{{ idx }}"{% if cases or forms_on %} open{% endif %}>
-      <summary>{{ icon("chevron-down", "disclosure") }}知りたいことを具体的にする{{ need("opt") }}</summary>
+    {% if rec and detail_mode == "cases_forms" %}{% set note = rec.detail.note or "" %}
+    <details class="optional" id="opt-topic-{{ idx }}"{% if note %} open{% endif %}>
+      <summary>{{ icon("chevron-down", "disclosure") }}知りたいことを書き添える{{ need("opt") }}</summary>
       <form method="post" action="/p/task/{{ phase }}/topic-want" data-ajax class="card-section">
         <input type="hidden" name="topic" value="{{ topic }}"><input type="hidden" name="on" value="1">
-        {{ refine_fields("topic-" ~ idx, cases, forms_on) }}
+        {{ note_field("topic-" ~ idx, note) }}
         <div class="row"><button type="submit" id="refine-topic-{{ idx }}" class="pill solid small">候補を作り直す</button></div>
       </form>
     </details>
     {% endif %}
   </div>
 {% endmacro %}
-{% macro refine_fields(key, cases, forms_on) %}
-        <p class="card-step">どの場合について知りたいか</p>
-        {% for f, label in case_fields.items() if vocab.get(f) %}
-        <div class="chip-line"><span class="chip-label">{{ label }}</span><div class="chip-set">
-          <label class="chip-toggle"><input type="radio" name="case_{{ f }}" value="" id="case-{{ key }}-{{ f }}"{% if not cases.get(f) %} checked{% endif %}><span>指定しない</span></label>
-          {% for v in vocab[f] %}<label class="chip-toggle"><input type="radio" name="case_{{ f }}" value="{{ v }}" id="case-{{ key }}-{{ f }}-{{ loop.index }}"{% if cases.get(f) == v %} checked{% endif %}><span>{{ v }}</span></label>{% endfor %}
-        </div></div>
-        {% endfor %}
-        <p class="card-step">どんな情報がほしいか（複数可）</p>
-        <div class="chip-set">{% for k, label in forms.items() %}<label class="chip-toggle"><input type="checkbox" name="forms" value="{{ k }}" id="form-{{ key }}-{{ k }}"{% if k in forms_on %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div>
+{% macro note_field(key, note) %}
+        <label for="note-{{ key }}" class="card-step">どんな場合について何を知りたいか</label>
+        <textarea id="note-{{ key }}" name="note" maxlength="{{ note_max }}" rows="2" placeholder="例：子どもが使う場合に，音がどのくらい大きいか" data-compose>{{ note }}</textarea>
 {% endmacro %}
+{% macro agreement(tid) %}{% set a = agreements.get(tid) %}{% if a %}<span class="agree-tally" id="agree-{{ tid }}" role="note" aria-label="この商品を使った人の回答：同じ経験 {{ a.consistent }}人，違う経験 {{ a.inconsistent }}人，経験していない・覚えていない {{ a.not_experienced }}人">{{ icon("circle-user", "agree-icon") }}<span class="agree-part agree-same">同じ経験 <b>{{ a.consistent }}</b>人</span><span class="agree-part agree-diff">違う経験 <b>{{ a.inconsistent }}</b>人</span><span class="agree-part agree-none">経験していない・覚えていない <b>{{ a.not_experienced }}</b>人</span></span>{% endif %}{% endmacro %}
 {% macro react_card(tid, quote) %}{% set used = tid in buyer_used %}{% set rec = buyer_detail.get(tid) %}
   <div class="react-card" id="m-{{ tid }}" data-card role="group" aria-label="{{ quote|truncate(30, true, '…')|quote }}への反応">
     <div class="card-head"><p class="excerpt clamp">{{ quote }}</p><a href="#reviews" class="card-close" data-close aria-label="閉じる">×</a></div>
@@ -100,14 +94,14 @@
       <div class="row"><button type="submit" id="detail-{{ tid }}" class="pill solid small">{{ "変える" if rec else "付ける" }}</button>{% if rec %}<button type="submit" name="clear" value="1" id="detail-{{ tid }}-clear" class="pill ghost small">取り消す</button>{% endif %}</div>
     </form>
     {% if rec and requests.get(rec.id) %}{{ confirm_box(requests[rec.id], tid) }}{% endif %}
-    {% elif rec %}{% set cases = rec.detail.cases if rec.detail.cases else {} %}{% set forms_on = rec.detail.forms if rec.detail.forms else [] %}
+    {% elif rec %}{% set note = rec.detail.note or "" %}
     <div class="card-optional">
     {% if requests.get(rec.id) %}{{ confirm_box(requests[rec.id], tid) }}{% endif %}
-    <details class="optional" id="opt-{{ tid }}"{% if cases or forms_on %} open{% endif %}>
-      <summary>{{ icon("chevron-down", "disclosure") }}知りたいことを具体的にする{{ need("opt") }}</summary>
+    <details class="optional" id="opt-{{ tid }}"{% if note %} open{% endif %}>
+      <summary>{{ icon("chevron-down", "disclosure") }}知りたいことを書き添える{{ need("opt") }}</summary>
       <form method="post" action="/p/task/{{ phase }}/buyer-detail" data-ajax class="card-section">
         <input type="hidden" name="target" value="{{ tid }}">
-        {{ refine_fields(tid, cases, forms_on) }}
+        {{ note_field(tid, note) }}
         <div class="row"><button type="submit" id="refine-{{ tid }}" class="pill solid small">候補を作り直す</button></div>
       </form>
     </details>
@@ -242,6 +236,7 @@
     <li><span class="swatch sw-detail" aria-hidden="true"></span>{{ buyer_reactions.detail }}</li>
     <li><span class="swatch sw-ctx" aria-hidden="true"></span>書き手の使い方などの文脈</li>
   </ul>
+  {% if agreements %}<p class="note agree-legend">{{ icon("circle-user", "agree-icon") }}記述のあとの人数は，この商品を使った人が，その記述と同じ経験をしたか違う経験をしたかを答えた結果です．</p>{% endif %}
   </div>
   {% elif method == "role" %}<p class="hint">文を押すと，「{{ buyer_reactions.used }}」と「{{ buyer_reactions.detail }}」を付けられます．</p>
   {% elif method == "reactions" %}<p class="hint">文を押すと，反応を付けられます．</p>
@@ -252,7 +247,7 @@
     {% if method == "role" and unit == "mention" %}{% set pcs = pieces.get(review.id) %}{% set rtopics = review_topics.get(review.id, []) %}{% set active_rt = review_topic.get(review.id, "") %}
     {% if rtopics %}<div class="review-topics" role="group" aria-label="このレビューのトピック"><span class="review-topics-label">トピック</span>{% for t in rtopics %}{% set on = t == active_rt %}<form method="post" action="/p/task/{{ phase }}/review-topic" data-ajax><input type="hidden" name="review" value="{{ review.id }}"><input type="hidden" name="topic" value="{{ '' if on else t }}"><button type="submit" id="rtopic-{{ review.id }}-{{ loop.index }}" class="chip small {{ 'on' if on else '' }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ t }}</button></form>{% endfor %}</div>{% endif %}
     {% if pcs and active_rt %}{% set firsts = pcs|selectattr("first")|list %}
-    <p class="review-text">{% for p in pcs %}{% if p.kind == "target" %}<a class="mention-mark {{ mark_class(p.mention_id) }}" href="#m-{{ p.mention_id }}" data-open="m-{{ p.mention_id }}" data-span="{{ p.mention_id }}" data-event="mention_open">{{ p.text }}</a>{% elif p.kind == "context" %}<span class="ctx">{{ p.text }}</span>{% else %}{{ p.text }}{% endif %}{% endfor %}</p>
+    <p class="review-text">{% for p in pcs %}{% if p.kind == "target" %}<a class="mention-mark {{ mark_class(p.mention_id) }}" href="#m-{{ p.mention_id }}" data-open="m-{{ p.mention_id }}" data-span="{{ p.mention_id }}" data-event="mention_open">{{ p.text }}</a>{% if p.last %}{{ agreement(p.mention_id) }}{% endif %}{% elif p.kind == "context" %}<span class="ctx">{{ p.text }}</span>{% else %}{{ p.text }}{% endif %}{% endfor %}</p>
     {% for p in firsts %}{{ react_card(p.mention_id, view.mentions[p.mention_id].target_text) }}{% endfor %}
     {% else %}
     <p class="review-text">{{ review.text }}</p>
@@ -278,7 +273,7 @@
     {% if method == "role" and record_rows %}
     <ul class="record-list">{% for row in record_rows %}<li>
       <p class="excerpt">{{ row.excerpt }}</p>
-      <span class="record-tags">{% for t in row.tags %}<span class="tag {{ t.tone }}">{{ t.label }}</span>{% endfor %}{% if row.failed and not row.question %}<span class="tag warn">候補なし</span>{% elif row.pending %}<span class="tag warn" title="選んで「これにする」を押さないと，使用経験者には送られません">未確認</span>{% endif %}</span>
+      <span class="record-tags">{% for t in row.tags %}<span class="tag {{ t.tone }}">{{ t.label }}</span>{% endfor %}{% if row.failed and not row.question %}<span class="tag warn">候補なし</span>{% elif row.pending %}<span class="tag warn" title="選んで「これにする」を押さないと，この商品を使った人には送られません">未確認</span>{% endif %}</span>
       {% if row.question %}<p class="record-question">{{ icon("circle-help", "pill-icon") }} {{ row.question }}</p>{% endif %}
     </li>{% endfor %}</ul>
     {% elif method == "comments" and sentence_records %}
@@ -331,7 +326,7 @@
     <a class="bar-jump" href="#input">{{ icon("arrow-down") }}記録の欄へ</a>
     <span class="bar-count" id="bar-count">{{ {"role": "記録", "items": "選んだ質問", "free_text": "書いた質問", "comments": "書いた質問・コメント", "reactions": "付けた反応"}[method] }}：<span class="bar-num">{{ records|rejectattr("kind", "equalto", "no_match")|list|length }}</span>件</span>
     {% if remaining is not none %}<span class="bar-timer{{ ' low' if remaining < 60 else '' }}" id="time-left" data-remaining="{{ remaining }}">残り時間 <span class="bar-num" data-clock>{{ remaining // 60 }}分{{ '%02d' % (remaining % 60) }}秒</span></span>{% endif %}
-    <form method="post" action="/p/task/{{ phase }}/confirm" onsubmit="return confirm('{% if pending_requests %}「これにする」を押していない質問は，使用経験者に送られません．{% endif %}終了すると，この商品ページには戻れません．終了しますか．');">
+    <form method="post" action="/p/task/{{ phase }}/confirm" onsubmit="return confirm('{% if pending_requests %}「これにする」を押していない質問は，この商品を使った人に送られません．{% endif %}終了すると，この商品ページには戻れません．終了しますか．');">
       <button type="submit" id="finish" class="primary">終了</button>
     </form>
   </div>

@@ -23,3 +23,10 @@ export*.zip
 # ゼミの資料と個人のメモ
 *.pptx
 memo
+
+# APIキーなどの接続設定
+.env
+*.env
+
+# 研究目的で集めた実在のレビュー（GitHubに置かない．docs/management/review-source-terms.md）
+study/data/collected/

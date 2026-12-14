@@ -10,6 +10,10 @@
   {% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
   <form method="post" action="/p/profile">
   {% for key, (text, options) in questions.items() %}
+    {% if not options %}
+    <label for="profile-{{ key }}">{{ text }}{{ need() }}</label>
+    <input type="number" id="profile-{{ key }}" name="{{ key }}" min="18" max="99" inputmode="numeric" required value="{{ values.get(key, '') }}">
+    {% else %}
     <fieldset class="question">
       <legend>{{ text }}{{ need() }}</legend>
       <div class="choices">
@@ -18,6 +22,7 @@
       {% endfor %}
       </div>
     </fieldset>
+    {% endif %}
   {% endfor %}
     <p><button type="submit" class="primary wide">回答を送って終える</button></p>
   </form>

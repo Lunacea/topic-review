@@ -1,0 +1,57 @@
+{% extends "accuracy_base.html" %}
+{% block content %}
+<p><a href="{{ root }}">精度確認の一覧</a></p>
+<h1>{{ "生成される質問の精度" if task.kind == "questions" else kind_labels[task.kind] ~ "の判定" }}</h1>
+<p>{{ task.material_name }}{% if task.label %}（{{ task.label }}）{% endif %}</p>
+<p class="r-meta">{{ task.model }} / {{ task.prompt_version }} / {{ when(task.finished_at) }} UTC</p>
+{% if task.provider == "offline" %}<p class="accuracy-notice">動作確認用の課題です．研究の結果には使いません．</p>{% endif %}
+{% if failed %}<p class="accuracy-notice">生成に失敗した{{ failed }}件は判定対象から除き，集計に件数を示します．</p>{% endif %}
+{% if has_reference %}<p class="r-meta">1回目の未判定項目には，確認用の暫定正解を初期値として表示します．</p>{% endif %}
+{% if error %}<p class="accuracy-notice" role="alert">{{ error }}</p>{% endif %}
+{% if early is not none %}
+<section class="accuracy-notice" aria-labelledby="early">
+  <h2 id="early">2回目を始める前に確認してください</h2>
+  <p>1回目を終えてから{{ num(early) }}日です．再判定は{{ min_days }}日以上あけて行います．今始めると，予定より早く始めたことを記録します．</p>
+  <form method="post" action="{{ root }}/{{ task.id }}/start">
+    <input type="hidden" name="rater" value="{{ rater }}">
+    <input type="hidden" name="round" value="2">
+    <button type="submit" name="override" value="true">確認して2回目を始める</button>
+  </form>
+</section>
+{% endif %}
+{% for person in passes %}
+<section class="r-section">
+  <h2>{{ person.rater }}</h2>
+  {% for p, state in person.passes.items() %}
+  <form class="accuracy-actions" method="post" action="{{ root }}/{{ task.id }}/start">
+    <input type="hidden" name="rater" value="{{ person.rater }}">
+    <input type="hidden" name="round" value="{{ p }}">
+    <span>{{ p }}回目　{{ state.done }}/{{ state.total }}件</span>
+    {% if state.finished_at %}
+      <span>終了（{{ when(state.finished_at) }} UTC）</span>
+    {% elif p == "1" or person.passes["1"].finished_at %}
+      {% if p == "2" and not state.started_at and not person.pass2_ready %}<span>1回目の終了から{{ num(person.days_since_pass1) }}日</span>{% endif %}
+      <button class="secondary small" type="submit">{{ "続きから判定" if state.started_at else "2回目を始める" }}</button>
+    {% else %}<span>1回目の終了後に開始できます</span>{% endif %}
+    {% if state.override %}<span>14日未満で開始</span>{% endif %}
+  </form>
+  {% endfor %}
+</section>
+{% endfor %}
+<section class="r-section">
+  <h2>{{ "判定者を追加" if passes else "1回目の判定" }}</h2>
+  <form class="accuracy-actions" method="post" action="{{ root }}/{{ task.id }}/start">
+    <input type="hidden" name="round" value="1">
+    <label for="rater">判定者名</label>
+    <input id="rater" name="rater" required maxlength="40" value="{{ '' if passes else default_rater }}" autocomplete="off">
+    <button type="submit">1回目を始める</button>
+  </form>
+  <p class="r-meta">同じ判定者名で再開します．「筆者」や「判定者2」などの識別名を使えます．</p>
+</section>
+{% if passes %}
+<p class="accuracy-actions">
+  <a class="button secondary" href="{{ root }}/summary?task={{ task.id }}">集計を見る</a>
+  <a href="{{ root }}/export?task={{ task.id }}">CSVを書き出す</a>
+</p>
+{% endif %}
+{% endblock %}

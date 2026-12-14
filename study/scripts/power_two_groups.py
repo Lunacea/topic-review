@@ -4,12 +4,14 @@
 1商品で回答を得る質問内容の数を購入検討者の人数に応じて減らし，必要な回答数を約240件に保つ．
 仮説4（課題時間）は片側2.5%の対応のある t 検定で近似した検出力を，
 仮説3は提案と自由記述の差の95%信頼区間の半幅（中央値）を示す．持ち越しの影響は表さない．
-仮定は予備調査前の暫定値であり，review_study.power の Scenario の分散の既定値を用いる．
+仮定は予備調査前の暫定値であり，review_study.legacy.power の Scenario の分散の既定値を用いる．
 
 実行：uv run --package review-study python study/scripts/power_two_groups.py
 """
 import math, numpy as np
-from review_study.power import _fulfilled, paired_upper, Scenario
+from review_study.legacy.power import _fulfilled
+from review_study.legacy.power import paired_upper
+from review_study.legacy.power import Scenario
 sc=Scenario()
 def run(n, k=6, answered=6, p=0.55, reps=2000, seed=3):
     rng=np.random.default_rng(seed); owners=20

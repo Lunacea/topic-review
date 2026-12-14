@@ -1,0 +1,40 @@
+{% extends "accuracy_base.html" %}
+{% block content %}
+<h1>精度確認</h1>
+<p>商品ごとに生成した質問の候補と，記述箇所の分類を判定します．</p>
+{% for kind, label in kind_labels.items() %}
+<section class="r-section">
+  <h2>{{ label }}</h2>
+  {% set group = tasks | selectattr("kind", "equalto", kind) | list %}
+  {% if group %}
+  <form method="get" action="{{ root }}/summary">
+    <div class="accuracy-table"><table>
+      <thead><tr><th scope="col">集計</th><th scope="col">商品・課題</th><th scope="col">判定の進み具合</th></tr></thead>
+      <tbody>
+      {% for task in group %}
+      <tr>
+        <td><input type="checkbox" name="task" value="{{ task.id }}" aria-label="{{ task.label or task.material_name }}を集計に含める"></td>
+        <td>
+          <a href="{{ root }}/{{ task.id }}">{{ task.label or task.material_name }}</a>
+          {% if task.label %}<br>{{ task.material_name }}{% endif %}
+          <div class="r-meta">{{ task.model }} / {{ task.prompt_version }}{% if task.provider == "offline" %}（動作確認用）{% endif %}<br>{{ task.units }}件から{{ task["items"] }}件を生成{% if task.failed %}，生成に失敗 {{ task.failed }}件{% endif %}</div>
+        </td>
+        <td>
+          {% for person in task.passes %}
+            <div>{{ person.rater }}
+              {% for p, state in person.passes.items() %}<br>{{ p }}回目　{{ state.done }}/{{ state.total }}件{% if state.finished_at %}（終了）{% endif %}{% endfor %}
+            </div>
+          {% else %}未開始{% endfor %}
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    <p><button class="secondary" type="submit">選択した課題を集計</button></p>
+  </form>
+  {% else %}
+    <p>準備済みの課題はありません．端末で <code>study accuracy prepare --material &lt;商品ID&gt; --kind {{ kind }}</code> を実行します．</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

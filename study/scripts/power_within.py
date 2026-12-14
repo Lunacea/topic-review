@@ -5,12 +5,16 @@
 - sim3: 購入検討者全員が三方式を三つの商品で使う
 仮説4（課題時間）と仮説2（関連する記述はあるが不足する質問内容での優越）をHolm法で調整して検定し，
 仮説3は提案と自由記述の差の95%信頼区間の半幅（中央値）を示す．持ち越しの影響は表さない．
-仮定は予備調査前の暫定値であり，review_study.power の Scenario の分散の既定値を用いる．
+仮定は予備調査前の暫定値であり，review_study.legacy.power の Scenario の分散の既定値を用いる．
 
 実行：uv run --package review-study python study/scripts/power_within.py
 """
 import math, numpy as np
-from review_study.power import _fulfilled, paired_upper, holm, Scenario, ALPHA
+from review_study.legacy.power import _fulfilled
+from review_study.legacy.power import paired_upper
+from review_study.legacy.power import holm
+from review_study.legacy.power import Scenario
+from review_study.legacy.power import ALPHA
 def sim(n_half, k_ins=3, k_unw=3, p_P=0.55, p_F=0.55, p_C=0.40, time_ratio=0.75, reps=2000, seed=7, sc=Scenario()):
     rng=np.random.default_rng(seed); k=k_ins+k_unw
     owners=max(2, math.ceil(2*2*n_half*k/sc.answers_per_owner))

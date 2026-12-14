@@ -14,3 +14,7 @@ study/scripts
 *.db-shm
 *.pptx
 memo
+study/data
+*.env
+.env
+*.sqlite3

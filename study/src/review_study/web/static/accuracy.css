@@ -1,0 +1,49 @@
+/* 研究者の画面の配色と余白にそろえ，判定の対象と操作を分けて示す． */
+.accuracy [hidden] { display: none !important; }
+.accuracy .accuracy-table { overflow-x: auto; }
+.accuracy th, .accuracy td { vertical-align: top; }
+.accuracy-actions, .accuracy-progress {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap-item);
+  margin-block: var(--gap-item);
+}
+.accuracy-progress span:last-child { margin-inline-start: auto; }
+.accuracy progress { width: 100%; accent-color: var(--accent); }
+.accuracy-source {
+  margin-block: var(--gap-group);
+  padding: var(--gap-item) var(--gap-group);
+  border-inline-start: 3px solid var(--accent);
+  background: var(--accent-soft);
+}
+.accuracy-source h2 { margin-block: var(--gap-control); }
+.accuracy-candidate { font-size: 1.25rem; font-weight: 650; }
+.accuracy-review { line-height: 1.85; white-space: pre-wrap; overflow-wrap: anywhere; }
+.accuracy-notice { background: var(--warn-soft); padding: var(--gap-item); }
+.accuracy fieldset {
+  margin: 0 0 var(--gap-item);
+  padding: var(--gap-control) 0 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.accuracy legend, .accuracy-note { font-weight: 600; }
+.accuracy-choices { display: flex; flex-wrap: wrap; gap: var(--gap-control); }
+.accuracy-choices label {
+  display: flex;
+  align-items: center;
+  gap: var(--gap-control);
+  margin: 0;
+  min-height: 48px;
+  min-width: 9rem;
+  padding: var(--gap-control) var(--gap-item);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.accuracy-choices label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.accuracy-choices label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.accuracy-choices input, .accuracy table input { accent-color: var(--accent); width: 1.2em; height: 1.2em; margin: 0; }
+.accuracy-choices kbd { margin-inline-start: auto; color: var(--ink-soft); font-size: .8em; }
+.accuracy-note { display: block; margin-top: var(--gap-item); }
+.accuracy textarea { width: 100%; }

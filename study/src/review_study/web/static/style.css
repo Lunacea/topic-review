@@ -255,6 +255,16 @@ ul.mark-legend li { display: inline-flex; align-items: center; gap: var(--gap-co
 .sw-detail { background: var(--warn-soft); box-shadow: inset 0 -1px 0 var(--warn); }
 .sw-ctx { background: transparent; box-shadow: inset 0 -1px 0 var(--line-strong); }
 
+/* 機能A：この商品を使った人の回答の集計．強調した記述の直後に，読むだけで分かる小さな表示として置く */
+.agree-tally { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 var(--gap-control); max-width: 100%; margin: 0 var(--gap-inside); padding: 0 var(--gap-control); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); font-size: .8125rem; line-height: 1.7; color: var(--ink-soft); vertical-align: .05em; text-indent: 0; }
+.agree-tally b { font-weight: 700; color: var(--ink); }
+.agree-part + .agree-part::before { content: "／"; color: var(--line-strong); margin-right: var(--gap-control); }
+.agree-same b { color: var(--ok); }
+.agree-diff b { color: var(--other); }
+.agree-icon { color: var(--ink-faint); }
+.agree-legend { display: flex; align-items: flex-start; gap: var(--gap-control); font-size: .8125rem; }
+.agree-legend .agree-icon { margin-top: .3em; }
+
 /* 反応のカード．押した記述のすぐ下に開く．必須の操作（反応）と任意の部分（候補，詳しく）を面で分ける */
 .react-card { display: none; margin: var(--gap-item) 0 0; padding: var(--gap-item); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--surface); }
 .react-card.open, .react-card:target { display: block; }
@@ -774,3 +784,8 @@ details.r-fold[open] > summary { margin-bottom: var(--gap-control); }
 .r-logic.compact .r-logic-col { gap: var(--gap-control); }
 main > .r-does + .r-logic { margin-top: var(--gap-item); }
 .r-question .r-label { margin-right: var(--gap-control); }
+
+/* 実験の説明と同意（STUDY_CONSENT=screen） */
+.consent h3 { font-size: 1rem; margin: var(--gap-item) 0 0; }
+.consent-contact { white-space: pre-line; }
+.consent-check { display: flex; gap: var(--gap-control); align-items: flex-start; margin: var(--gap-item) 0; }

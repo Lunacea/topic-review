@@ -1,0 +1,96 @@
+{% extends "accuracy_base.html" %}
+{% macro share(row) %}{{ row.k }} / {{ row.n }}（{{ pct(row.share) }}）{% endmacro %}
+{% macro agreement(rows) %}
+<div class="accuracy-table"><table>
+  <thead><tr><th scope="col">観点</th><th scope="col">一致した件数 / 比較した件数</th><th scope="col">一致率</th><th scope="col">Cohenのκ係数</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row">{{ row.label }}</th><td>{{ row.agree }} / {{ row.n }}</td><td>{{ pct(row.percent) }}</td><td>{{ num(row.kappa, 3) }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endmacro %}
+{% block content %}
+<p><a href="{{ root }}">精度確認の一覧</a></p>
+<h1>{{ "生成される質問の精度" if result.kind == "questions" else kind_labels[result.kind] ~ "の集計" }}</h1>
+{% if offline_tasks %}<p class="accuracy-notice">動作確認用の出力を集計しています．研究の結果には使いません．</p>{% endif %}
+<ul>{% for task in tasks %}<li><a href="{{ root }}/{{ task.id }}">{{ task.label or task.material_name }}</a>（{{ task.model }} / {{ task.prompt_version }}）</li>{% endfor %}</ul>
+<form class="accuracy-actions" method="get" action="{{ root }}/summary">
+  {% for task in tasks %}<input type="hidden" name="task" value="{{ task.id }}">{% endfor %}
+  <label for="summary-rater">判定者</label>
+  <select id="summary-rater" name="rater">
+    {% for name in names or [names_selected] %}<option {% if name == names_selected %}selected{% endif %}>{{ name }}</option>{% endfor %}
+  </select>
+  <button class="secondary small" type="submit">表示</button>
+  <button class="secondary small" type="submit" formaction="{{ root }}/export">判定をCSVで書き出す</button>
+</form>
+{% set gen = result.generation %}
+<section class="r-section">
+  <h2>生成した件数</h2>
+  {% if result.kind == "questions" %}
+    <ul>
+      <li>記述箇所 {{ gen.passage.starts }}件から候補 {{ gen.passage.candidates }}件（生成に失敗 {{ gen.passage.failed }}件）</li>
+      <li>商品属性 {{ gen.attribute.starts }}件から候補 {{ gen.attribute.candidates }}件（生成に失敗 {{ gen.attribute.failed }}件）</li>
+    </ul>
+  {% else %}
+    <p>レビュー {{ gen.reviews }}件から記述箇所 {{ gen.spans }}件を生成しました．生成に失敗したレビューは {{ gen.failed }}件です．本文中に範囲を特定できなかった提案は {{ gen.dropped }}件，一覧にない商品属性を付けた提案は {{ gen.outside_list }}件です．</p>
+  {% endif %}
+</section>
+{% for round, result_pass in result.passes.items() %}
+<section class="r-section">
+  <h2>{{ round }}回目</h2>
+  <p>{{ result_pass.judged }} / {{ result_pass.total }}件を判定済み</p>
+  {% if result_pass.reference_count %}<p class="accuracy-notice">暫定正解を見ながら確認した項目を{{ result_pass.reference_count }}件含みます．</p>{% endif %}
+  {% if result.kind == "questions" %}
+    <h3>観点別・起点別の割合</h3>
+    <div class="accuracy-table"><table>
+      <thead><tr><th scope="col">観点</th><th scope="col">全体</th><th scope="col">起点がレビュー要素</th><th scope="col">起点が商品属性</th></tr></thead>
+      <tbody>{% for row in result_pass.rows %}<tr><th scope="row">{{ row.label }}</th><td>{{ share(row.all) }}</td><td>{{ share(row.passage) }}</td><td>{{ share(row.attribute) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% else %}
+    <p>見落としを判定したレビュー {{ result_pass.reviews_judged }} / {{ result_pass.reviews_total }}件，見落とした記述箇所 合計{{ result_pass.missed }}件</p>
+    <div class="accuracy-table"><table>
+      <thead><tr><th scope="col">判定</th><th scope="col">件数と割合</th></tr></thead>
+      <tbody>
+        {% for row in result_pass.range %}<tr><th scope="row">範囲が「{{ row.label }}」</th><td>{{ share(row) }}</td></tr>{% endfor %}
+        <tr><th scope="row">商品属性が適切</th><td>{{ share(result_pass.attribute_ok) }}</td></tr>
+        <tr><th scope="row">範囲・商品属性ともに適切</th><td>{{ share(result_pass.both_ok) }}</td></tr>
+      </tbody>
+    </table></div>
+    <p class="r-meta">商品属性が適切な割合の分母には，「記述箇所ではない」と判定した提案を含めません．</p>
+    {% if result_pass.per_attribute %}
+    <h3>モデルが付けた商品属性ごとの結果</h3>
+    <div class="accuracy-table"><table>
+      <thead><tr><th scope="col">商品属性</th><th scope="col">範囲が適切</th><th scope="col">商品属性が適切</th></tr></thead>
+      <tbody>{% for row in result_pass.per_attribute %}<tr><th scope="row">{{ row.attribute }}</th><td>{{ share(row.range_ok) }}</td><td>{{ share(row.attribute_ok) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+  {% endif %}
+  {% if result_pass.examples %}
+    <details><summary>不適切と判定した項目（{{ result_pass.examples | length }}件）</summary>
+      <ul>{% for row in result_pass.examples %}<li>{{ row.text }}（{{ row.attribute }}）<br>
+        {% if result.kind == "questions" %}{{ row.no | join("／") }}{% else %}{{ row.range }}{% if row.correct %}，正しい商品属性は「{{ row.correct }}」{% endif %}{% endif %}
+        {% if row.note %}<br>{{ row.note }}{% endif %}
+      </li>{% endfor %}</ul>
+    </details>
+  {% endif %}
+</section>
+{% endfor %}
+<section class="r-section">
+  <h2>1回目と2回目の一致</h2>
+  <p>両方の回で判定がそろった項目を比較します．κ係数を計算できない場合は「—」と示します．</p>
+  {% if result.kind == "mentions" %}
+    <p class="r-meta">商品属性の判定は，両方で記述箇所と判定した提案について，適切かどうかを比較します．</p>
+    {% set labels = {"range": "範囲", "attribute": "商品属性が適切か", "missed": "レビューごとの見落としの数"} %}
+    {% set converted = [] %}
+    {% for key, row in result.agreement.items() %}{% set _ = converted.append(dict(row, label=labels[key])) %}{% endfor %}
+    {{ agreement(converted) }}
+  {% else %}
+    {{ agreement(result.agreement) }}
+  {% endif %}
+  {% for other in result.inter_rater %}
+    <h3>{{ result.rater }}と{{ other.rater }}の1回目の一致</h3>
+    {% if result.kind == "mentions" %}
+      {{ agreement([dict(other.range, label=labels.range), dict(other.attribute, label=labels.attribute), dict(other.missed, label=labels.missed)]) }}
+    {% else %}
+      {{ agreement(other.rows) }}
+    {% endif %}
+  {% endfor %}
+</section>
+{% endblock %}

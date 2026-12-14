@@ -2,7 +2,7 @@
 {% block title %}{{ page.material.name }}のレビュー{% endblock %}
 {% block content %}
 {% from "_ui.html" import how_steps, need %}
-{% macro owner_card(s) %}{% set mine = reactions.get(s.id) %}{% set cond = conditions.get(s.id, base) %}
+{% macro owner_card(s) %}{% set mine = reactions.get(s.id) %}
   <div class="react-card" id="m-{{ s.id }}" data-card role="group" aria-label="{{ s.text|truncate(30, true, '…')|quote }}への回答">
     <div class="card-head"><p class="excerpt clamp">{{ s.text }}</p><a href="#reviews" class="card-close" data-close aria-label="閉じる">×</a></div>
     <form method="post" action="/o/task/reaction" data-ajax class="card-section">
@@ -13,11 +13,6 @@
       {% for o in choices[s.id] %}<label class="chip-toggle"><input type="radio" name="choice" value="{{ o.key }}" id="choice-{{ s.id }}-{{ o.key }}"{% if mine and mine.choice == o.key %} checked{% endif %}><span>{{ o.text }}</span></label>{% endfor %}
       </div>
       </div>
-      {% if fields %}<details class="optional cond-edit" id="cond-{{ s.id }}"{% if s.id in changed %} open{% endif %}>
-        <summary>{{ icon("chevron-down", "disclosure") }}この記述で思い浮かべた使い方が違うとき{% if s.id in changed %}（変更あり）{% endif %}{{ need("opt") }}</summary>
-        {% for key, label in fields.items() %}<label for="c-{{ s.id }}-{{ key }}">{{ label }}</label>
-        <select id="c-{{ s.id }}-{{ key }}" name="{{ key }}">{% for v in options[key] %}<option value="{{ v }}"{% if cond.get(key) == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>{% endfor %}
-      </details>{% endif %}
       <div class="row card-actions"><button type="submit" id="save-{{ s.id }}" class="pill solid small">{{ "変更を保存" if mine else "保存" }}</button>{% if mine %}<button type="submit" name="clear" value="1" id="clear-{{ s.id }}" class="pill ghost small">答えを取り消す</button>{% endif %}</div>
     </form>
     {% if mine %}<p class="card-done" role="status">{{ icon("check", "done-icon") }}<span class="tag ok">保存済み</span></p>{% endif %}
@@ -37,12 +32,19 @@
   <h2 class="brief-title" id="brief-title">この画面ですること</h2>
   <p class="brief-lead">「{{ page.material.name }}」のレビューを，あなたの経験と比べてください．</p>
   {% if method == "role" and page.target_unit == "mention" %}
+  {% if highlight_all %}
+  {{ how_steps([
+    {"text": "レビューの中の強調された記述を押し，二つの文と「経験していない・覚えていない」から，あなたの経験に近いものを選んで保存する", "sample": "owner"},
+    {"text": "強調された記述にはできるだけ答え，終わったら画面の下のボタンで確定する．答えにくい記述は飛ばしてもかまいません", "sample": "confirm"},
+  ], "答えかた") }}
+  {% else %}
   {{ how_steps([
     {"text": "トピックのボタンを押して，そのトピックの記述を強調する", "sample": "topic"},
     {"text": "強調された記述を押し，二つの文と「経験していない・覚えていない」から，あなたの経験に近いものを選んで保存する", "sample": "owner"},
     {"text": "レビューに書かれていない経験は，レビューの上の欄でトピックを選んで書く", "sample": "unwritten"},
     {"text": "強調された記述にはできるだけ答え，終わったら画面の下のボタンで確定する．答えにくい記述は飛ばしてもかまいません", "sample": "confirm"},
   ], "答えかた") }}
+  {% endif %}
   <p class="note">記述に「どんなときに」「どう使って」などの条件が書かれているときは，その条件で使った経験がなければ「経験していない・覚えていない」を選んでください．</p>
   {% else %}
   {{ how_steps([
@@ -50,7 +52,6 @@
     {"text": "比べられる文にだけ答え，終わったら画面の下のボタンで確定する", "sample": "confirm"},
   ], "答えかた") }}
   {% endif %}
-  {% if fields %}<p class="note">あなたの使い方：{% for key, label in fields.items() %}{{ label }}「{{ base.get(key, "") }}」{% if not loop.last %}，{% endif %}{% endfor %}（<a href="/o/conditions">変える</a>）</p>{% endif %}
   {% if gated %}
   <form method="post" action="/o/task/brief" class="brief-go">
     <button type="submit" id="brief-go" class="primary">指示を読みました．商品ページを表示する</button>
@@ -80,6 +81,7 @@
 <section class="reviews card" id="reviews">
   <h2>カスタマーレビュー</h2>
   {% if method == "role" and page.target_unit == "mention" %}
+  {% if show_unwritten %}
   <div class="entry" id="unwritten" tabindex="-1" role="region" aria-labelledby="unwritten-title">
     <p class="entry-lead" id="unwritten-title">{{ icon("circle-help", "entry-icon") }}レビューに書かれていない経験を伝えるとき</p>
     <div class="chips" role="group" aria-label="レビューに記述のないトピック">
@@ -89,13 +91,14 @@
     {% if unwritten_topic %}
     <form method="post" action="/o/task/unwritten" data-ajax data-focus="#unwritten-text" class="topic-card">
       <input type="hidden" name="topic" value="{{ unwritten_topic }}">
-      <label for="unwritten-text" class="card-step">{% if unwritten_topic == other_topic %}何についての経験かを最初に書き，あなたの使い方での経験を書いてください{% else %}「{{ unwritten_topic }}」について，あなたの使い方での経験を書いてください{% endif %}</label>
+      <label for="unwritten-text" class="card-step">{% if unwritten_topic == other_topic %}何についての経験かを最初に書き，あなたの経験を書いてください{% else %}「{{ unwritten_topic }}」について，あなたの経験を書いてください{% endif %}</label>
       <textarea id="unwritten-text" name="text" maxlength="{{ comment_max }}" rows="3" required data-compose></textarea>
-      <div class="row"><button type="submit" id="unwritten-add" class="pill solid small">追加</button><span class="note">あなたの使い方（{% for key, label in fields.items() %}{{ base.get(key, "") }}{% if not loop.last %}，{% endif %}{% endfor %}）での経験として記録します．</span></div>
+      <div class="row"><button type="submit" id="unwritten-add" class="pill solid small">追加</button></div>
     </form>
     {% endif %}
     {% if notes.unwritten %}<ul class="card-list">{% for n in notes.unwritten %}<li>{{ icon("message-square-text", "pill-icon") }}<span>{{ n.topic }}：{{ n.text }}</span><form method="post" action="/o/task/unwritten/remove" data-ajax><input type="hidden" name="record_id" value="{{ n.id }}"><button type="submit" id="remove-{{ n.id }}" class="pill ghost small" aria-label="「{{ n.text }}」を取り消す">取り消す</button></form></li>{% endfor %}</ul>{% endif %}
   </div>
+  {% endif %}
   <div class="review-guide">
   <ul class="mark-legend" aria-label="強調の色の意味">
     <li><span class="swatch sw-target" aria-hidden="true"></span>答えられる記述</li>
@@ -112,8 +115,8 @@
   <div class="review" id="rv-{{ review.id }}" tabindex="-1">
     <div class="review-head"><span class="avatar" aria-hidden="true">{{ icon("circle-user") }}</span>{% with value = review.rating %}{% include "_stars.html" %}{% endwith %}<span class="review-date">{{ review.posted_at or "" }}</span></div>
     {% if method == "role" and page.target_unit == "mention" %}{% set rtopics = review_topics.get(review.id, []) %}{% set active_rt = review_topic.get(review.id, "") %}{% set pcs = pieces.get(review.id) %}
-    {% if rtopics %}<div class="review-topics" role="group" aria-label="このレビューのトピック"><span class="review-topics-label">トピック</span>{% for t in rtopics %}{% set on = t == active_rt %}<form method="post" action="/o/task/review-topic" data-ajax><input type="hidden" name="review" value="{{ review.id }}"><input type="hidden" name="topic" value="{{ '' if on else t }}"><button type="submit" id="rtopic-{{ review.id }}-{{ loop.index }}" class="chip small {{ 'on' if on else '' }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ t }}</button></form>{% endfor %}</div>{% endif %}
-    {% if pcs and active_rt %}
+    {% if rtopics and not highlight_all %}<div class="review-topics" role="group" aria-label="このレビューのトピック"><span class="review-topics-label">トピック</span>{% for t in rtopics %}{% set on = t == active_rt %}<form method="post" action="/o/task/review-topic" data-ajax><input type="hidden" name="review" value="{{ review.id }}"><input type="hidden" name="topic" value="{{ '' if on else t }}"><button type="submit" id="rtopic-{{ review.id }}-{{ loop.index }}" class="chip small {{ 'on' if on else '' }}" aria-pressed="{{ 'true' if on else 'false' }}">{{ t }}</button></form>{% endfor %}</div>{% endif %}
+    {% if pcs and (active_rt or highlight_all) %}
     <p class="review-text">{% for p in pcs %}{% if p.kind == "target" %}<a class="mention-mark {{ 'reacted-detail' if p.mention_id in answered else '' }}" href="#m-{{ p.mention_id }}" data-open="m-{{ p.mention_id }}" data-span="{{ p.mention_id }}" data-event="mention_open">{{ p.text }}</a>{% elif p.kind == "context" %}<span class="ctx">{{ p.text }}</span>{% else %}{{ p.text }}{% endif %}{% endfor %}</p>
     {% for p in pcs|selectattr("first") %}{{ owner_card({"id": p.mention_id, "text": page.mentions[p.mention_id].target_text}) }}{% endfor %}
     {% else %}
@@ -134,7 +137,7 @@
   {% if method == "reactions" and notes.reactions %}
   <ul class="record-list">{% for sid, keys in notes.reactions.items() %}<li><p class="excerpt">{{ page.sentence_text[sid] }}</p><span class="record-tags">{% for k in generic if k in keys %}<span class="tag">{{ generic[k] }}</span>{% endfor %}</span></li>{% endfor %}</ul>
   {% elif method == "role" and (reactions or notes.unwritten) %}
-  <ul class="record-list">{% for n in notes.unwritten %}<li><p class="excerpt">{{ n.topic }}：{{ n.text }}</p><span class="record-tags"><span class="tag">レビューにない経験</span></span></li>{% endfor %}{% for sid, r in reactions.items() %}<li><p class="excerpt">{{ page.role_text[sid] }}</p><span class="record-tags"><span class="tag">{{ page.mentions[sid][r.choice] if r.choice in ("content", "opposite") and sid in page.mentions else "経験していない・覚えていない" }}</span>{% if r.condition_changed %}<span class="tag">使い方：{{ r.condition.scene }}</span>{% endif %}</span></li>{% endfor %}</ul>
+  <ul class="record-list">{% for n in notes.unwritten %}<li><p class="excerpt">{{ n.topic }}：{{ n.text }}</p><span class="record-tags"><span class="tag">レビューにない経験</span></span></li>{% endfor %}{% for sid, r in reactions.items() %}<li><p class="excerpt">{{ page.role_text[sid] }}</p><span class="record-tags"><span class="tag">{{ page.mentions[sid][r.choice] if r.choice in ("content", "opposite") and sid in page.mentions else "経験していない・覚えていない" }}</span></span></li>{% endfor %}</ul>
   {% else %}
   <p class="hint">まだ答えていません．上のレビューの記述を押すと，答える欄が開きます．</p>
   {% endif %}

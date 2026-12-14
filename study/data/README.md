@@ -38,14 +38,28 @@ RQ1（購入検討者が知りたいことをどう表すか）と、その先�
 
 ## 実データを入手する経路
 
-| 経路 | 内容 | 手続き | 向き不向き |
-|---|---|---|---|
-| **楽天データセット（情報学研究データリポジトリ）** | 楽天市場の商品データとレビュー。日本語。商品名・説明・レビューが揃う | 国立情報学研究所の IDR に利用申請。研究目的で無償。指導教員名義または研究室単位で申請する | **本命。**日本語で商品情報とレビューの両方が揃う数少ない経路 |
-| Amazon Reviews 2023（McAuley Lab） | 商品メタデータとレビュー。公開・再配布可 | Hugging Face から取得 | 英語のみ。参加者が日本語話者なので RQ1・RQ3 には使いにくい。判定の評価（RQ2）だけなら使える |
-| Multilingual Amazon Reviews Corpus | 日本語レビューを含む | 公式配布は終了。ミラーは利用条件が不明 | 商品名・説明がなく、本研究の質問項目生成には足りない |
-| 自分で少数を収集 | 特定商品のレビューを手で記録 | 収集元の規約と著作権の確認が要る。再配布はしない | 規約上グレー。取るなら学内限定・再配布なしを明記し、指導教員に確認する |
+評価実験3・4の商品ページには，Amazon.co.jp の商品ページのレビューを研究目的で手作業で記録して使います（D99）．利用規約の文言と，実際の運用・慣習から判断した理由は [review-source-terms.md](../../docs/management/review-source-terms.md) にあります．次の条件を守ります．
 
-**次の作業**：楽天データセットの利用申請を出す。承認までの間は、ここにある作成素材で予備実験の手順を固めます。申請の際は、扱うデータの範囲（対象カテゴリ、件数）と保管方法を書く必要があるため、対象商品カテゴリを先に決めておきます。
+- 手作業で，必要な分だけ記録する（2商品，各数十件）．自動収集はしない．投稿者の名前やアイコンは記録しない．
+- 記録したテキストとJSONは `study/data/collected/` に置く（Gitの管理から外してあり，GitHubには置かない）．
+- 実験システムは公開しない（研究室の中か `STUDY_SITE_PASSWORD` の内側）．論文には出典と短い抜粋だけを示し，研究の後に削除する．
+
+楽天データセット（国立情報学研究所の情報学研究データリポジトリ）は，実験参加者への提示に事前の承諾が要るので，今回は使いません．
+
+## 実データから商品ページを作る手順
+
+```shell
+# 1. 商品ページとレビューを手作業でテキストに記録し，素材のJSONにする（形式はスクリプトの説明を参照）
+python study/scripts/material_from_text.py study/data/collected/cleaner.txt study/data/collected/cleaner.json
+# 2. 取り込む
+uv run --package review-study study import study/data/collected/cleaner.json
+# 3. LLMにレビュー要素の範囲と商品属性を提案させる（研究室のサーバ．接続の設定は study/README.md）
+uv run --package review-study study accuracy prepare --material <material_id> --kind mentions
+# 4. 提案を取り込み用のJSONの下書きにし，筆者が範囲と商品属性を確認・修正する（check の欄に確認する点が出る）
+uv run --package review-study study accuracy draft --task <課題ID> --out study/data/collected/cleaner-mentions.json
+# 5. 確認したレビュー要素を取り込む
+uv run --package review-study study mentions study/data/collected/cleaner-mentions.json
+```
 
 ## 取り込み方
 

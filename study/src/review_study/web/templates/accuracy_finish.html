@@ -1,0 +1,13 @@
+{% extends "accuracy_base.html" %}
+{% block content %}
+<p><a href="{{ root }}/{{ task.id }}">課題に戻る</a></p>
+<h1>{{ round }}回目の判定を終える</h1>
+<p>{{ rater }}　{{ state.done }}/{{ state.total }}件の判定がそろいました．終了すると，この回の判定が確定します．</p>
+<form class="accuracy-actions" method="post" action="{{ root }}/{{ task.id }}/finish">
+  <input type="hidden" name="round" value="{{ round }}">
+  <input type="hidden" name="rater" value="{{ rater }}">
+  {% if last_url %}<a class="button secondary" href="{{ last_url }}">最後の項目に戻る</a>{% endif %}
+  <button type="submit" {% if not state.total %}disabled{% endif %}>{{ round }}回目を終える</button>
+</form>
+{% if not state.total %}<p>判定できる項目がありません．生成結果を確認し，課題を作り直してください．</p>{% endif %}
+{% endblock %}

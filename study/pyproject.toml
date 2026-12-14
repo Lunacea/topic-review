@@ -12,6 +12,7 @@ dependencies = [
     "jinja2>=3.1.0",
     "python-multipart>=0.0.9",
     "uvicorn>=0.35.0",
+    "scipy>=1.14",
 ]
 
 [project.scripts]
@@ -23,6 +24,7 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
+pythonpath = ["tests"]
 markers = ["live: 実際のモデルサーバへの接続を要する", "browser: PlaywrightとChromiumを使う実ブラウザ試験"]
 
 [tool.ruff.lint]

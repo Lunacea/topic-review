@@ -1,0 +1,61 @@
+# 実験システムの試験と，公開用サーバ（Fly.io）への反映．
+# 反映は手動（Actions の画面で Run workflow → deploy に印）で，実験のない時間帯に行う．
+# 1台構成のため，反映のあいだは画面が止まる．
+name: study
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "study/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "deploy/**"
+      - "fly.toml"
+      - ".github/workflows/study.yml"
+  pull_request:
+    paths:
+      - "study/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "deploy/**"
+      - "fly.toml"
+      - ".github/workflows/study.yml"
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "試験のあと Fly.io に反映する（実験のない時間帯に行う）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.28"
+      - name: 試験
+        working-directory: study
+        run: uv run -q pytest -q
+
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: fly-deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: 反映
+        run: flyctl deploy --remote-only --ha=false
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

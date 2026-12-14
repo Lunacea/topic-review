@@ -1,0 +1,104 @@
+{% extends "accuracy_base.html" %}
+{% macro choices(name, labels) %}
+  <div class="accuracy-choices">
+  {% for value, label in labels.items() %}
+    <label><input type="radio" name="{{ name }}" value="{{ value }}" {% if answer.get(name) == value %}checked{% endif %}>
+      <span>{{ label }}</span><kbd aria-hidden="true">{{ loop.index }}</kbd>
+    </label>
+  {% endfor %}
+  </div>
+{% endmacro %}
+{% block content %}
+<p><a href="{{ root }}/{{ task.id }}">課題に戻る</a></p>
+<h1>{{ "生成される質問の精度" if task.kind == "questions" else kind_labels[task.kind] ~ "の判定" }}</h1>
+<div class="accuracy-progress">
+  <span>{{ rater }}　{{ round }}回目</span>
+  <span>{{ index }} / {{ state.total }}項目</span>
+  <span>判定済み <span id="accuracy-done">{{ state.done }}</span>件</span>
+</div>
+<progress aria-label="判定の進み具合" max="{{ state.total }}" value="{{ state.done }}"></progress>
+{% if task.provider == "offline" %}<p class="r-meta">動作確認用</p>{% endif %}
+<section class="accuracy-source">
+  <p class="r-meta">{{ task.material_name }}</p>
+  {% if task.kind == "questions" %}
+    <h2>質問の候補</h2>
+    <p class="accuracy-candidate">{{ item.text }}</p>
+    {% if item.payload.options %}<p>回答の選択肢　{{ item.payload.options | join("／") }}</p>{% endif %}
+    <p>質問のきっかけ（{{ "レビュー要素" if unit.start_kind == "passage" else start_labels[unit.start_kind] }}）　{{ unit.attribute }}
+    {%- if unit.start_kind == "attribute" and not unit.payload.in_reviews %}
+      {%- if unit.payload.confirmed_absent %}（レビューに記述なし）
+      {%- else %}（記述箇所の登録なし）
+      {%- endif %}
+    {%- endif %}</p>
+    {% if unit.payload.target_text %}<blockquote>{{ unit.payload.target_text }}</blockquote>{% endif %}
+    {% if read_review %}<details><summary>元のレビュー</summary><div class="accuracy-review">{% for part, highlighted in read_review %}{{ part }}{% endfor %}</div></details>{% endif %}
+  {% else %}
+    <h2>{{ "提案された記述箇所" if item else "レビュー全体" }}</h2>
+    {% if item %}<p>提案された商品属性　<strong>{{ item.attribute }}</strong>{% if not item.payload.in_list %}（一覧にない商品属性）{% endif %}</p>{% endif %}
+    {% if item and item.payload.missing_quotes %}<p class="accuracy-notice">本文に見つからなかった引用が{{ item.payload.missing_quotes | length }}件あります．</p>{% endif %}
+    {% if not item %}<p class="r-meta">強調した部分は，モデルが提案した範囲です．</p>{% endif %}
+    <div class="accuracy-review">{% for part, highlighted in read_review %}{% if highlighted %}<mark>{{ part }}</mark>{% else %}{{ part }}{% endif %}{% endfor %}</div>
+  {% endif %}
+</section>
+{% if reference %}
+<p class="accuracy-notice">暫定正解を初期値にしています．判定を確認し，必要に応じて直してください．</p>
+{% if reference.reason %}<details><summary>判定案の理由</summary><p>{{ reference.reason }}</p></details>{% endif %}
+{% endif %}
+<p class="r-meta">番号キーで，選択肢にフォーカスがある設問に回答できます．Tabキーで設問やボタンへ移動できます．</p>
+<form id="accuracy-form" method="post" action="{{ save_url }}"{% if reference %} data-reference{% endif %}>
+  <input type="hidden" name="round" value="{{ round }}">
+  <input type="hidden" name="rater" value="{{ rater }}">
+  {% if reference %}<input type="hidden" name="reference_shown" value="1">{% endif %}
+  {% if task.kind == "questions" %}
+    {% set guide = {
+      "v1": "示したレビュー要素の話題や使用場面について尋ねていれば「はい」です．同じ商品属性でも，別の話題や場面なら「いいえ」です．" if unit.start_kind == "passage" else "指定された商品属性について尋ねていれば「はい」です．同じ商品でも，別の商品属性なら「いいえ」です．",
+      "v2": "自分で使ったときの音の感じ方など，使用経験をもとに答える質問は「はい」です．本体の寸法など，仕様表を読めば答えられる質問は「いいえ」です．",
+      "v3": "何について何を答えるかが1つに決まれば「はい」です．指示語の指す先が曖昧な場合や，別々に答える必要がある問いを含む場合は「いいえ」です．",
+      "v4": "商品情報と矛盾する前提，回答を誘導する表現，質問文と合わない回答の選択肢などがあれば「いいえ」です．"
+    } %}
+    {% for name, question in viewpoints %}
+      <fieldset data-choices aria-describedby="guide-{{ name }}">
+        <legend>{{ loop.index }}．{{ question }}</legend>
+        <p id="guide-{{ name }}">{{ guide[name] }}</p>
+        {{ choices(name, {"yes": "はい", "no": "いいえ"}) }}
+      </fieldset>
+    {% endfor %}
+  {% elif target_kind == "item" %}
+    <fieldset data-choices aria-describedby="range-guide">
+      <legend>強調した範囲は，1つの商品属性について述べた部分に合っているか</legend>
+      <ul id="range-guide">
+        <li><strong>適切</strong>　1つの商品属性について述べた部分がそろっている．離れた文でも，同じ商品属性についてならまとめて1件とする．</li>
+        <li><strong>広すぎる</strong>　別の商品属性についての記述や，商品と関係のない話が混ざっている．</li>
+        <li><strong>狭すぎる</strong>　同じ商品属性について述べた部分の一部が抜けている．</li>
+        <li><strong>記述箇所ではない</strong>　強調した範囲に，商品属性について述べた部分がない．</li>
+      </ul>
+      <p>余分な部分と抜けている部分の両方があるときは，「広すぎる」を選び，何が抜けているかをメモに残してください．</p>
+      {{ choices("range", range_labels) }}
+    </fieldset>
+    <fieldset id="attribute-judgment" data-choices aria-describedby="attribute-guide">
+      <legend>モデルが付けた商品属性は，強調した範囲で述べている内容に合っているか</legend>
+      <p id="attribute-guide">内容に合わなければ「不適切」を選び，正しい商品属性を指定してください．一覧に当てはまる商品属性がなければ「その他」を選んでください．</p>
+      {{ choices("attribute", attribute_labels) }}
+    </fieldset>
+    <label id="attribute-correction" for="correct">正しい商品属性
+      <select id="correct" name="correct">
+        <option value="">選択してください</option>
+        {% for choice in attribute_choices %}<option {% if answer.get("correct") == choice %}selected{% endif %}>{{ choice }}</option>{% endfor %}
+      </select>
+    </label>
+  {% else %}
+    <label for="missed">モデルが見落とした記述箇所の数</label>
+    <p id="missed-guide">レビュー全体を読み，モデルが独立した記述箇所として提案しなかったものを数えてください．同じ商品属性についての複数の文は，まとめて1件です．提案済みの記述箇所の範囲や商品属性を直すだけで済む場合は，見落としに含めません．見落としがなければ0を入力してください．</p>
+    <input type="number" name="missed" id="missed" min="0" max="{{ missed_max }}" aria-describedby="missed-guide" value="{{ answer.get('missed', '') }}">
+  {% endif %}
+  <label class="accuracy-note" for="note">判定メモ（任意）</label>
+  <textarea id="note" name="note" rows="2" maxlength="500">{{ note }}</textarea>
+  <p id="accuracy-save-status" role="status">{{ "「保存して次へ」を押すと，この項目の判定を保存します．" if reference else "選択や入力を自動で保存します．" }}</p>
+  <div class="accuracy-actions">
+    {% if previous_url %}<a class="button secondary" data-save-before-leaving href="{{ previous_url }}">前へ</a>{% endif %}
+    <button type="submit">{{ "保存して次へ" if reference else "次へ" }}</button>
+    <a data-save-before-leaving href="{{ resume_url }}">未判定の項目へ</a>
+  </div>
+</form>
+<script src="{{ asset('accuracy.js') }}" defer></script>
+{% endblock %}

@@ -55,10 +55,6 @@
       <input id="answer-number" name="number" type="text" maxlength="40" placeholder="例：約30分，40dB">
       <label for="answer-text">{{ "補足" if item.options else "内容" }}{{ need("opt") if item.options else need("opt", "どちらか一方でよい") }}</label>
       <textarea id="answer-text" name="text" rows="3" maxlength="400"></textarea>
-      {% if fields %}<details class="cond-edit"><summary>{{ icon("chevron-down", "disclosure") }}この質問で思い浮かべた使い方が，最初に答えた使い方と違うとき{{ need("opt") }}</summary>
-        {% for key, label in fields.items() %}<label for="a-{{ key }}">{{ label }}</label>
-        <select id="a-{{ key }}" name="{{ key }}">{% for v in options[key] %}<option value="{{ v }}"{% if current.get(key) == v %} selected{% endif %}>{{ v }}</option>{% endfor %}</select>{% endfor %}
-      </details>{% endif %}
     </fieldset>
     <button type="submit" name="outcome" value="answer" id="outcome-answer" class="primary wide">答えて次へ</button>
     <p class="row">

@@ -20,7 +20,7 @@
   <tbody>
   <tr><th scope="row">質問の作成時間<span class="r-role">検定</span></th>
     <td>完了した課題（終了のボタン）．制限時間で終えた課題は未完了として，方式ごとの完了した課題の割合を示す</td>
-    <td>対数時間の混合効果モデル（方式・商品・順序を固定効果，購入検討者を変量効果）．購入検討者ごとの差を商品と順序で回帰し，切片を両側5%で検定する．未完了の課題を制限時間で打ち切った値とする分析でも短縮が有意なら条件(1)を満たす</td>
+    <td>両方式を完了した購入検討者の対数時間差を商品と順序で回帰し，切片を両側5%で検定する（D95）．未完了の課題を制限時間で打ち切った値とする分析でも短縮が有意なら条件(1)を満たす</td>
     <td><a href="/research/experiments/{{ eid }}/analysis-time.csv">{{ icon("download") }}analysis-time.csv</a><br><a href="/research/experiments/{{ eid }}/analysis-time-buyers.csv">{{ icon("download") }}analysis-time-buyers.csv</a><br><a href="/research/experiments/{{ eid }}/phases.csv">{{ icon("download") }}phases.csv</a></td></tr>
   <tr><th scope="row">必要な情報が得られた割合<span class="r-role">推定</span></th>
     <td>知りたい情報のすべて（未完了の課題を含む）．筆者の手続きの漏れは欠測として除き，理由を示す</td>
@@ -66,7 +66,7 @@
       {{ stat("条件(1)", ok[t.condition], "両方の分析で提案の方式が有意に短い") }}
     </div>
   </div>
-  {% if t.main.dropped %}<p class="r-help">値が一定のため除いた説明変数：{{ t.main.dropped|join("，") }}（商品か順序の割り付けが偏っています）．</p>{% endif %}
+  {% if t.main.dropped %}<p class="r-help">方式の効果を識別できない説明変数：{{ t.main.dropped|join("，") }}．商品と順序を調整した効果は判定できません．</p>{% endif %}
   {% endif %}
 </section>
 
@@ -203,7 +203,7 @@
   <tr><th scope="row">H4<span class="r-role">主検証</span></th>
     <td>課題時間（生成待ちを含む）．提案 / 自由記述</td>
     <td>確定した相．画面を離れた時間と極端に短い記録の扱いは予備調査後に固定</td>
-    <td>対数時間の混合モデル（方式・商品・順序を固定効果，購入検討者を変量効果）．両側5%</td>
+    <td>商品と順序で調整した購入検討者ごとの対数時間差の回帰．切片の両側t検定（5%，D95）</td>
     <td><a href="/research/experiments/{{ eid }}/phases.csv">{{ icon("download") }}phases.csv</a></td></tr>
   <tr><th scope="row">H3<span class="r-role">推定</span></th>
     <td>回答枠で，必要な情報を含む回答が得られた割合．提案 − 自由記述</td>

@@ -1,0 +1,44 @@
+# 実験の公開用の設定（Fly.io，東京）．手順は docs/system/deploy.md を参照する．
+# app の名前は公開の URL（<app>.fly.dev）になる．fly apps create で作った名前に合わせる．
+app = "review-study-exp"
+primary_region = "nrt"
+
+[build]
+  dockerfile = "deploy/fly/Dockerfile"
+
+[env]
+  PORT = "8080"
+  STUDY_DB = "/data/study.sqlite3"
+  STUDY_REQUIRE_MOUNT = "/data"
+  STUDY_PUBLIC = "1"
+  STUDY_PROVIDER = "openai"
+  STUDY_BASE_URL = "https://stqlabo.soft.iwate-pu.ac.jp/qwen/v1"
+  STUDY_CHAT_MODEL = "qwen3.8-custom:latest"
+  STUDY_LLM_ALLOWED = "stqlabo.soft.iwate-pu.ac.jp"
+  STUDY_EMBED_PROVIDER = "hash"
+  # STUDY_RESEARCH_TOKEN と STUDY_API_KEY は fly secrets set で入れる（ここには書かない）．
+
+# データベースを置くボリューム．1台にだけ付き，複製されない．
+[[mounts]]
+  source = "study_data"
+  destination = "/data"
+  initial_size = "1gb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # 使われていないあいだは止め，費用を抑える．要求が来ると数秒で起動する．データはボリュームに残る．
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    path = "/healthz"
+    timeout = "5s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

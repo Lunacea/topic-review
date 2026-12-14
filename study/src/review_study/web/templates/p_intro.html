@@ -7,13 +7,13 @@
   <h1>この実験で行うこと</h1>
   <ol class="flow" aria-label="実験の流れ">
     {% if within %}
-    <li><span class="flow-num">1</span><span class="flow-name">商品ページ1</span>画面に示される人の代わりに記録</li>
+    <li><span class="flow-num">1</span><span class="flow-name">商品ページ1</span>画面に示される人の立場で質問を作る</li>
     <li><span class="flow-num">2</span><span class="flow-name">アンケート</span>質問の作り方について</li>
-    <li><span class="flow-num">3</span><span class="flow-name">商品ページ2</span>画面に示される人の代わりに記録</li>
+    <li><span class="flow-num">3</span><span class="flow-name">商品ページ2</span>画面に示される人の立場で質問を作る</li>
     <li><span class="flow-num">4</span><span class="flow-name">アンケート</span>質問の作り方について</li>
     <li><span class="flow-num">5</span><span class="flow-name">あなたについて</span>簡単な質問</li>
     {% else %}
-    <li><span class="flow-num">1</span><span class="flow-name">商品ページ1</span>画面に示される人の代わりに記録</li>
+    <li><span class="flow-num">1</span><span class="flow-name">商品ページ1</span>画面に示される人の立場で質問を作る</li>
     <li><span class="flow-num">2</span><span class="flow-name">アンケート</span>質問の作り方について</li>
     <li><span class="flow-num">3</span><span class="flow-name">商品ページ2</span>あなた自身として記録</li>
     <li><span class="flow-num">4</span><span class="flow-name">振り返り</span>記録した理由</li>
@@ -22,7 +22,7 @@
   </ol>
   <ul class="intro-points">
     <li>{{ icon("circle-user") }}<span><strong>読む人</strong>：記録したことは，その商品を使ったことがある人に読んでもらう想定です．伝わるように記録してください．</span></li>
-    <li>{{ icon("message-square-text") }}<span><strong>回答の表示</strong>：あなたの記録に使用経験者が回答しても，その回答はこの実験の画面には表示されません．</span></li>
+    <li>{{ icon("message-square-text") }}<span><strong>回答の表示</strong>：あなたの記録にこの商品を使った人が回答しても，その回答はこの実験の画面には表示されません．</span></li>
     <li>{{ icon("circle-alert") }}<span><strong>時間</strong>：1つの商品ページの制限時間は{{ time_limit }}分です．残り時間は画面の下に出ます．時間になると，その商品ページは自動で終わり，次へ進みます．それまでに決めた質問は残ります．能力を評価する実験ではありません．</span></li>
   </ul>
   <h2>記録のしかた{% if within %}（1つめの商品ページ）{% endif %}</h2>
