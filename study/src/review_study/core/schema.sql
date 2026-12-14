@@ -1150,11 +1150,11 @@ CREATE TABLE IF NOT EXISTS withdrawal (
 );
 
 -- 画面での同意（STUDY_CONSENT=screen のとき．既定は紙で得るので記録しない）．kind=buyer（trial_session），
--- participation（研究1と研究2をまとめた参加）．version は説明文の版（participants/consent.py の VERSION）．
--- 同意の撤回は withdrawal に記録する．
+-- participation（研究1と研究2をまとめた参加），prestudy（予備調査の prestudy_session）．
+-- version は説明文の版（participants/consent.py の VERSION）．同意の撤回は withdrawal に記録する．
 CREATE TABLE IF NOT EXISTS consent (
   id          TEXT PRIMARY KEY,
-  kind        TEXT NOT NULL CHECK (kind IN ('buyer','participation')),
+  kind        TEXT NOT NULL CHECK (kind IN ('buyer','participation','prestudy')),
   subject_id  TEXT NOT NULL,
   version     TEXT NOT NULL,
   created_at  TEXT NOT NULL,
@@ -1273,3 +1273,83 @@ WHERE a.rowid = (
   SELECT MAX(a2.rowid) FROM assessment a2
   WHERE a2.item_id = a.item_id AND a2.corpus_key = a.corpus_key
 );
+
+-- 予備調査（修士論文8.3）．閲覧者に2商品の商品ページを自由に見てもらい，知りたいことを1件ずつ書いてもらう．
+-- 機能(2)は使わない．商品ページは素材（material，document）から作る．素材の表は書き換えられないため，
+-- 調査の間にページの内容は変わらない．
+CREATE TABLE IF NOT EXISTS prestudy (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS prestudy_product (
+  prestudy_id TEXT NOT NULL REFERENCES prestudy(id),
+  ord         INTEGER NOT NULL CHECK (ord IN (0,1)),
+  material_id TEXT NOT NULL REFERENCES material(id),
+  PRIMARY KEY (prestudy_id, ord)
+);
+-- 招待．first_ord は最初に見る商品（招待を作る順に0と1を交互にして，商品の順を半数ずつにする）．
+-- 招待コードそのものは保存しない．
+CREATE TABLE IF NOT EXISTS prestudy_invite (
+  id          TEXT PRIMARY KEY,
+  code_hash   TEXT NOT NULL UNIQUE,
+  prestudy_id TEXT NOT NULL REFERENCES prestudy(id),
+  first_ord   INTEGER NOT NULL CHECK (first_ord IN (0,1)),
+  label       TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS prestudy_session (
+  id          TEXT PRIMARY KEY,
+  invite_id   TEXT NOT NULL UNIQUE REFERENCES prestudy_invite(id),
+  prestudy_id TEXT NOT NULL REFERENCES prestudy(id),
+  first_ord   INTEGER NOT NULL,
+  step        INTEGER NOT NULL DEFAULT 0,
+  started_at  TEXT NOT NULL,
+  ended_at    TEXT
+);
+-- 書き出された知りたいこと．step は何番目に見た商品か（0か1）．mention_id は書いたときに見ていたレビュー要素．
+-- 取り消しと選び直しは列を書き換え，経過は prestudy_event に残す．
+CREATE TABLE IF NOT EXISTS prestudy_need (
+  id          TEXT PRIMARY KEY,
+  session_id  TEXT NOT NULL REFERENCES prestudy_session(id),
+  material_id TEXT NOT NULL REFERENCES material(id),
+  step        INTEGER NOT NULL CHECK (step IN (0,1)),
+  ord         INTEGER NOT NULL,
+  text        TEXT NOT NULL,
+  mention_id  TEXT REFERENCES mention(id),
+  removed_at  TEXT,
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS prestudy_need_session ON prestudy_need(session_id, step, ord);
+-- 画面の操作の経過（start，add，remove，pick，next，end）．
+CREATE TABLE IF NOT EXISTS prestudy_event (
+  id          TEXT PRIMARY KEY,
+  session_id  TEXT NOT NULL REFERENCES prestudy_session(id),
+  kind        TEXT NOT NULL,
+  step        INTEGER,
+  need_id     TEXT NOT NULL DEFAULT '',
+  value       TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+-- 筆者の聞き取りと確認（修士論文の表14）．書き直すたびに行を追加し，最後の行を現在の内容とする．
+-- written：info（商品情報に書かれている），review（レビューや既存の商品Q&Aに書かれている），
+-- insufficient（関連する記述はあるが足りない），absent（関連する記述がない）．
+-- experience：needed（使用経験が必要），seller（販売事業者の回答や商品情報で答えられる），unknown（判断できない）．
+-- influence：stop（購入をやめる），hesitate（迷う），none（影響しない）．
+-- rubric_ok：1 は回答に含まれるべき情報と条件を具体的に書ける．adopted：yes，no，''（未定）．
+CREATE TABLE IF NOT EXISTS prestudy_check (
+  id          TEXT PRIMARY KEY,
+  need_id     TEXT NOT NULL REFERENCES prestudy_need(id),
+  what        TEXT NOT NULL DEFAULT '',
+  conditions  TEXT NOT NULL DEFAULT '',
+  influence   TEXT NOT NULL DEFAULT '' CHECK (influence IN ('','stop','hesitate','none')),
+  usual       TEXT NOT NULL DEFAULT '',
+  written     TEXT NOT NULL DEFAULT '' CHECK (written IN ('','info','review','insufficient','absent')),
+  experience  TEXT NOT NULL DEFAULT '' CHECK (experience IN ('','needed','seller','unknown')),
+  rubric      TEXT NOT NULL DEFAULT '',
+  rubric_ok   INTEGER CHECK (rubric_ok IN (0,1)),
+  adopted     TEXT NOT NULL DEFAULT '' CHECK (adopted IN ('','yes','no')),
+  reason      TEXT NOT NULL DEFAULT '',
+  created_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS prestudy_check_need ON prestudy_check(need_id);

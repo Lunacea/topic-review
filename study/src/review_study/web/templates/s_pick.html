@@ -1,0 +1,20 @@
+{% extends "p_base.html" %}
+{% block title %}見ていた部分を選ぶ{% endblock %}
+{% block content %}
+<section class="card brief">
+  <h1>見ていた部分を選ぶ</h1>
+  <p>次のことを書いたときに見ていたレビューの部分を押してください．下線の付いた部分から選べます．</p>
+  <blockquote class="s-need-quote">{{ need.text }}</blockquote>
+  <p><a href="/s/page#need-{{ need.id }}">選ばずに戻る</a></p>
+</section>
+<form method="post" action="/s/pick/{{ need.id }}" class="card reviews s-pick">
+  <h2>カスタマーレビュー</h2>
+  {% for review in view.reviews %}
+  <div class="review">
+    <div class="review-head"><span class="avatar" aria-hidden="true">{{ icon("circle-user") }}</span>{% with value = review.rating %}{% include "_stars.html" %}{% endwith %}<span class="review-date">{{ review.posted_at or "" }}</span></div>
+    <p class="review-text">{% for p in pieces.get(review.id, []) %}{% if p.mention_id %}<button type="submit" name="mention_id" value="{{ p.mention_id }}" class="s-pick-mark{{ ' on' if p.mention_id == need.mention_id else '' }}" aria-pressed="{{ 'true' if p.mention_id == need.mention_id else 'false' }}">{{ p.text }}</button>{% else %}{{ p.text }}{% endif %}{% endfor %}</p>
+  </div>
+  {% endfor %}
+  <p><button type="submit" name="mention_id" value="" class="secondary" id="pick-none">レビューのどの部分も見ていなかった</button></p>
+</form>
+{% endblock %}

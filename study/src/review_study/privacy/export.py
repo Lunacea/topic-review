@@ -112,6 +112,13 @@ TABLES = (
     "answer_presentation",
     "withdrawal",
     "consent",
+    "prestudy",
+    "prestudy_product",
+    "prestudy_invite",
+    "prestudy_session",
+    "prestudy_need",
+    "prestudy_event",
+    "prestudy_check",
 )
 
 DICTIONARY = {
@@ -231,9 +238,22 @@ DICTIONARY = {
         "撤回した参加者の記録は消さず，分析・判定表・割り当て・アンケート・分析用の書き出しから除く"
     ),
     "consent": (
-        "画面での同意（STUDY_CONSENT=screen のとき）．kind=buyer（trial_session），participation（研究1と研究2をまとめた参加）．"
+        "画面での同意（STUDY_CONSENT=screen のとき）．kind=buyer（trial_session），participation（研究1と研究2をまとめた参加），"
+        "prestudy（予備調査の prestudy_session）．"
         "version は説明文の版．紙で同意を得た場合は記録しない"
     ),
+    "prestudy_need": (
+        "予備調査で書き出された知りたいこと（自由記述）．step は何番目に見た商品か（0か1），mention_id は書いたときに見ていた"
+        "レビュー要素，removed_at は調査参加者が取り消した時刻"
+    ),
+    "prestudy_check": (
+        "予備調査の聞き取りと確認（修士論文の表14）．最後の行が現在の内容．written=info（商品情報に書かれている），"
+        "review（レビューや既存の商品Q&Aに書かれている），insufficient（関連する記述はあるが足りない），absent（関連する記述がない）．"
+        "experience=needed（使用経験が必要），seller（販売事業者の回答や商品情報で答えられる），unknown（判断できない）．"
+        "influence=stop（購入をやめる），hesitate（迷う），none（影響しない）．rubric_ok=1は回答に含まれるべき情報と条件を書ける．"
+        "adopted=yes／no／空（未定）"
+    ),
+    "prestudy_event": "予備調査の画面の操作（start，add，remove，pick，next，end）",
     "withdrawn.csv": "全件の書き出しだけにある．撤回した参加者と，その参加に含まれるセッション（表:id）",
     "coding.level": "match=一致, partial=一部一致, none=当たらない．受け手の解釈に対する判断．同じ採点者・解釈・知りたいことの最後の行を使う",
 }

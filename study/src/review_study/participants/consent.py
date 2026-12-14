@@ -240,7 +240,7 @@ def contact_text() -> str:
     return "連絡先は，お渡しした説明書に記載しています．"
 
 
-KINDS = {"buyer": BUYER, "participation": OWNER}
+KINDS = {"buyer": BUYER, "participation": OWNER, "prestudy": SURVEY}
 """同意を記録する対象（consent.kind）と，その説明文．"""
 
 

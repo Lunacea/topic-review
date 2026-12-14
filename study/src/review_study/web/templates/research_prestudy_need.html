@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_research_ui.html" import notice %}
+{% block title %}聞き取りと確認｜予備調査{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% macro radios(name, options, current, blank="") %}
+<div class="r-choices" role="radiogroup">
+{% if blank %}<label class="check"><input type="radio" name="{{ name }}" value=""{% if not current %} checked{% endif %}>{{ blank }}</label>{% endif %}
+{% for k, label in options.items() %}<label class="check"><input type="radio" name="{{ name }}" value="{{ k }}"{% if current|string == k %} checked{% endif %}>{{ label }}</label>{% endfor %}
+</div>
+{% endmacro %}
+{% block content %}
+{% set v = values or need.check or {} %}
+<p><a href="/research/prestudy/{{ prestudy_id }}#ses-{{ need.session_id }}">予備調査に戻る</a></p>
+<h1>聞き取りと確認</h1>
+{{ notice(error, done) }}
+<section class="r-section">
+  <p>{{ need.step + 1 }}つ目の商品（{{ need.product }}）の {{ need.ord }} 件目{% if need.removed_at %}（調査参加者が取り消した）{% endif %}</p>
+  <blockquote class="s-need-quote">{{ need.text }}</blockquote>
+  <p>見ていた部分：{{ "「" ~ need.mention_text ~ "」" if need.mention_text else "選ばれていない" }}</p>
+</section>
+
+<form method="post" action="/research/prestudy/need/{{ need.id }}" class="r-form">
+<section class="r-section" aria-labelledby="iv-title">
+  <h2 id="iv-title">聞き取り</h2>
+  <p class="r-help">その情報が商品ページのどこに書かれているかは伝えません．機能(2)も使いません．</p>
+  <div class="r-fields">
+    <div><label for="what">何を知りたいか</label><textarea id="what" name="what" rows="2">{{ v.what or "" }}</textarea></div>
+    <div><label for="conditions">どのような条件について知りたいか</label><textarea id="conditions" name="conditions" rows="2">{{ v.conditions or "" }}</textarea></div>
+    <div><span class="r-label">購入の判断にどの程度影響するか</span>{{ radios("influence", influence, v.influence, "未記録") }}</div>
+    <div><label for="usual">ふだんどのように解決しているか</label><textarea id="usual" name="usual" rows="2">{{ v.usual or "" }}</textarea></div>
+  </div>
+</section>
+<section class="r-section" aria-labelledby="ck-title">
+  <h2 id="ck-title">確認（表14）</h2>
+  <p class="r-help">商品ページの既存の記述（商品情報，レビュー，既存の商品Q&amp;A）が，聞き取りで確かめた内容と条件を含む場合だけを「書かれている」とします．</p>
+  <div class="r-fields">
+    <div><span class="r-label">商品ページに書かれているか</span>{{ radios("written", written, v.written, "未記録") }}</div>
+    <div><span class="r-label">使用経験がないと答えられないか</span>{{ radios("experience", experience, v.experience, "未記録") }}</div>
+    <div><label for="rubric">回答に含まれるべき情報と，それが当てはまる条件</label><textarea id="rubric" name="rubric" rows="3">{{ v.rubric or "" }}</textarea></div>
+    <div><span class="r-label">回答に含まれるべき情報を書けるか</span>{{ radios("rubric_ok", rubric_labels, "" if v.rubric_ok is none else v.rubric_ok, "未記録") }}</div>
+  </div>
+</section>
+<section class="r-section" aria-labelledby="ad-title">
+  <h2 id="ad-title">シナリオの候補としての採否</h2>
+  <div class="r-fields">
+    <div><span class="r-label">採否</span>{{ radios("adopted", adopted, v.adopted, "未定") }}</div>
+    <div><label for="reason">理由（採否を決めたときは必須）</label><textarea id="reason" name="reason" rows="2">{{ v.reason or "" }}</textarea></div>
+  </div>
+  <p class="r-help">記録するたびに新しい行を追加し，以前の内容も残します．</p>
+  <button type="submit" class="secondary" id="check-save">記録する</button>
+</section>
+</form>
+{% endblock %}

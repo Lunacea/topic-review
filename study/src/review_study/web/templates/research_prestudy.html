@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_ui.html" import need %}
+{% from "_research_ui.html" import notice %}
+{% block title %}予備調査{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<h1>予備調査</h1>
+{{ notice(error, done) }}
+<p>修士論文8.3の予備調査です．調査参加者は <code>/s</code> で招待コードを入力し，2商品の商品ページを1つずつ見て，購入を判断するために知りたいことを書き出します．機能(2)は使わず，言語モデルには何も送りません．</p>
+
+{% if codes %}
+<section class="r-section" aria-labelledby="codes-title">
+  <h2 id="codes-title">作成した招待コード</h2>
+  <p class="r-help">コードはこの画面でだけ表示します．控えてから画面を閉じてください．最初に見る商品は，2件ごとに1件ずつ入れ替わります．</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">招待コード</th><th scope="col">最初に見る商品</th></tr></thead>
+    <tbody>{% for c in codes %}<tr><td><code>{{ c.code }}</code></td><td>{{ c.first_ord + 1 }}つ目の商品</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="r-section" aria-labelledby="list-title">
+  <h2 id="list-title">予備調査の一覧<span class="r-count">{{ prestudies|length }}</span></h2>
+  {% if prestudies %}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">名前</th><th scope="col">商品（レビュー要素の数）</th><th scope="col">招待</th><th scope="col">参加</th><th scope="col">招待を作る</th></tr></thead>
+    <tbody>
+    {% for p in prestudies %}
+    <tr>
+      <td><a href="/research/prestudy/{{ p.id }}">{{ p.name }}</a></td>
+      <td>{% for m in p.products %}{{ m.ord + 1 }}．{{ m.name }}（{{ m.mentions }}）{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+      <td>{{ p.invites }}</td>
+      <td>{{ p.sessions }}</td>
+      <td><form method="post" action="/research/prestudy/{{ p.id }}/invites" class="row">
+        <label class="sr" for="count-{{ p.id }}">件数</label><input id="count-{{ p.id }}" name="count" type="number" min="1" max="100" value="2" style="width:5em">
+        <label class="sr" for="label-{{ p.id }}">メモ</label><input id="label-{{ p.id }}" name="label" type="text" maxlength="80" placeholder="メモ（任意）">
+        <button type="submit" class="secondary">作成</button>
+      </form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p>まだありません．</p>{% endif %}
+</section>
+
+<section class="r-section" aria-labelledby="create-title">
+  <h2 id="create-title">予備調査を作る</h2>
+  <p class="r-help">本実験と同じ2商品を選びます．レビュー要素（study mentions で取り込む）がない商品では，調査参加者は見ていた部分を選べません．</p>
+  <form method="post" action="/research/prestudy" class="r-form">
+    <div class="r-fields">
+      <div><label for="pre-name">名前{{ need() }}</label><input id="pre-name" name="name" type="text" maxlength="80" required></div>
+      <div><label for="pre-a">1つ目の商品{{ need() }}</label>
+      <select id="pre-a" name="material_a" required>{% for m in materials %}<option value="{{ m.id }}">{{ m.name }}（版{{ m.version }}）</option>{% endfor %}</select></div>
+      <div><label for="pre-b">2つ目の商品{{ need() }}</label>
+      <select id="pre-b" name="material_b" required>{% for m in materials %}<option value="{{ m.id }}"{% if loop.index == 2 %} selected{% endif %}>{{ m.name }}（版{{ m.version }}）</option>{% endfor %}</select></div>
+    </div>
+    <button type="submit" class="secondary">作成する</button>
+  </form>
+</section>
+{% endblock %}

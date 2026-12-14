@@ -1,0 +1,51 @@
+{% extends "p_base.html" %}
+{% block title %}{{ view.material.name }}{% endblock %}
+{% block content %}
+<p class="s-progress">商品 {{ step + 1 }}／2 <a href="#needs">知りたいことを書く欄へ</a></p>
+{% include "_s_product.html" %}
+
+<section class="reviews card" id="reviews">
+  <h2>カスタマーレビュー</h2>
+  {% if view.rating_average is not none %}<p class="rating-line">{% with value = view.rating_average %}{% include "_stars.html" %}{% endwith %} <span class="rating-num">5点中{{ view.rating_average }}</span>（{{ view.rating_count }}件）</p>{% endif %}
+  {% for review in view.reviews %}
+  <div class="review" id="rv-{{ review.id }}">
+    <div class="review-head"><span class="avatar" aria-hidden="true">{{ icon("circle-user") }}</span>{% with value = review.rating %}{% include "_stars.html" %}{% endwith %}<span class="review-date">{{ review.posted_at or "" }}</span></div>
+    <p class="review-text">{{ review.text }}</p>
+  </div>
+  {% endfor %}
+</section>
+
+<section class="card s-needs" id="needs" aria-labelledby="needs-title">
+  <h2 id="needs-title">購入を判断するために知りたいこと</h2>
+  {% if error %}<p class="flag" role="alert">{{ icon("circle-alert") }}{{ error }}</p>{% endif %}
+  {% if needs %}
+  <ol class="s-need-list">
+    {% for n in needs %}
+    <li id="need-{{ n.id }}">
+      <p class="s-need-text">{{ n.text }}</p>
+      {% if n.mention_text %}<p class="note">見ていた部分：「{{ n.mention_text }}」</p>{% endif %}
+      <div class="row">
+        {% if can_pick %}<a class="pill small" id="pick-{{ n.id }}" href="/s/pick/{{ n.id }}">{{ "見ていた部分を選び直す" if n.mention_id else "見ていた部分を選ぶ" }}</a>{% endif %}
+        <form method="post" action="/s/need/{{ n.id }}/remove"><button type="submit" class="pill ghost small" id="remove-{{ n.id }}" aria-label="「{{ n.text }}」を取り消す">取り消す</button></form>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  {% else %}
+  <p class="note">まだ書いていません．</p>
+  {% endif %}
+  <form method="post" action="/s/need" class="s-need-form">
+    <label for="need-text">知りたいことを1つ書く</label>
+    <textarea id="need-text" name="text" rows="3" maxlength="{{ max_chars }}" required></textarea>
+    <button type="submit" class="primary" id="need-add">追加する</button>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="advance-title">
+  <h2 id="advance-title">{{ "この商品を終える" if step == 0 else "調査を終える" }}</h2>
+  <p>知りたいことを書き終えたら押してください．{{ "次の商品ページに進みます．" if step == 0 else "" }}前の画面には戻れません．</p>
+  <form method="post" action="/s/advance">
+    <button type="submit" class="secondary wide" id="s-advance">{{ "この商品を終えて次へ" if step == 0 else "2つ目の商品を終えて，調査を終える" }}</button>
+  </form>
+</section>
+{% endblock %}

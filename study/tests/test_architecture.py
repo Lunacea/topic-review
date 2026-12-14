@@ -142,7 +142,7 @@ def test_version_20_migrates_without_rewriting_existing_records(conn, settings):
             migrated.execute(
                 "SELECT value FROM schema_meta WHERE key = 'version'"
             ).fetchone()[0]
-            == "23"
+            == "24"
         )
         assert (
             migrated.execute("SELECT COUNT(*) FROM answer_presentation").fetchone()[0]

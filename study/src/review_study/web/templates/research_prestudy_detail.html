@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}{{ info.name }}｜予備調査{% endblock %}
+{% block nav %}{% include "_research_nav.html" %}{% endblock %}
+{% block content %}
+<p><a href="/research/prestudy">予備調査の一覧</a></p>
+<h1>{{ info.name }}</h1>
+
+<section class="r-section" aria-labelledby="sum-title">
+  <h2 id="sum-title">商品ごとの件数</h2>
+  <p class="r-help">シナリオの候補は，4つの条件（関連する記述はあるが足りない・関連する記述がない，使用経験が必要，購入をやめる・迷う，回答に含まれるべき情報と条件を書ける）をすべて満たすものです．商品ごとに，足りないものと記述がないものを2件ずつ選びます．取り消した知りたいことは数えません．</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">商品</th><th scope="col">知りたいこと</th><th scope="col">確認済み</th><th scope="col">候補（足りない）</th><th scope="col">候補（記述がない）</th><th scope="col">採用</th></tr></thead>
+    <tbody>{% for s in summary %}<tr><td>{{ s.name }}</td><td>{{ s.needs }}</td><td>{{ s.checked }}</td><td>{{ s.insufficient }}</td><td>{{ s.absent }}</td><td>{{ s.adopted }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p><a href="/research/prestudy/{{ info.id }}/needs.csv">{{ icon("download") }}すべての知りたいことと確認の内容（CSV）</a></p>
+</section>
+
+{% for s in sessions %}
+<section class="r-section" aria-labelledby="ses-{{ s.id }}">
+  <h2 id="ses-{{ s.id }}">参加者 {{ loop.index }}{% if s.label %}（{{ s.label }}）{% endif %}</h2>
+  <p class="r-help">開始 {{ when(s.started_at) }}・{{ "終了 " ~ when(s.ended_at) if s.ended_at else "作業中" }}・最初に見た商品 {{ s.first_ord + 1 }}つ目・記録のID <code>{{ s.id }}</code></p>
+  {% if s.needs %}
+  <div class="table-wrap"><table>
+    <thead><tr><th scope="col">商品</th><th scope="col">知りたいこと</th><th scope="col">見ていた部分</th><th scope="col">商品ページ</th><th scope="col">使用経験</th><th scope="col">影響</th><th scope="col">候補</th><th scope="col">採否</th><th scope="col"></th></tr></thead>
+    <tbody>
+    {% for n in s.needs %}{% set c = n.check or {} %}
+    <tr{% if n.removed_at %} class="r-muted"{% endif %}>
+      <td>{{ n.step + 1 }}．{{ n.product }}</td>
+      <td>{{ n.ord }}．{{ n.text }}{% if n.removed_at %}（取り消し）{% endif %}</td>
+      <td>{{ n.mention_text or "—" }}</td>
+      <td>{{ labels.written.get(c.written, "—") }}</td>
+      <td>{{ labels.experience.get(c.experience, "—") }}</td>
+      <td>{{ labels.influence.get(c.influence, "—") }}</td>
+      <td>{{ "○" if n.candidate else "" }}</td>
+      <td>{{ labels.adopted.get(c.adopted, "未定") }}</td>
+      <td><a href="/research/prestudy/need/{{ n.id }}">聞き取りと確認</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p>まだ書かれていません．</p>{% endif %}
+</section>
+{% else %}
+<p>まだ参加者はいません．</p>
+{% endfor %}
+{% endblock %}

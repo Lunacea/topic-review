@@ -1,0 +1,21 @@
+{# 予備調査の商品ページ（商品情報）．既存のレビューシステムと同じに見せ，研究の印は付けない． #}
+<nav class="crumbs" aria-label="現在の場所">ホーム {{ icon("chevron-right", "crumb-sep") }} {{ view.material.category }}</nav>
+<article class="product card" id="product">
+  <h1 class="product-title">{{ view.material.name }}</h1>
+  {% if view.rating_average is not none %}
+  <p class="rating-line">{% with value = view.rating_average %}{% include "_stars.html" %}{% endwith %} <span class="rating-num">{{ view.rating_average }}</span> <a href="#reviews">{{ view.rating_count }}件のレビュー</a></p>
+  {% endif %}
+  {% if view.material.edited %}<p class="note">この商品ページは，研究のために翻訳・編集したものです．</p>{% endif %}
+  {% if view.spec_rows %}
+  <h2>仕様</h2>
+  <table class="spec">
+  {% for key, value in view.spec_rows %}
+    <tr>{% if key %}<th scope="row">{{ key }}</th><td>{{ value }}</td>{% else %}<td colspan="2">{{ value }}</td>{% endif %}</tr>
+  {% endfor %}
+  </table>
+  {% endif %}
+  {% if view.description_paragraphs %}
+  <h2>商品の説明</h2>
+  {% for p in view.description_paragraphs %}<p>{{ p }}</p>{% endfor %}
+  {% endif %}
+</article>

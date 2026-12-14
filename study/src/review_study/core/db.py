@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCHEMA_VERSION = "23"
+SCHEMA_VERSION = "24"
 
 # 書き換えを禁じる表．実験の記録そのものであり，訂正は新しい行の追加で表す．
 FROZEN_TABLES = (
@@ -107,6 +107,11 @@ FROZEN_TABLES = (
     "accuracy_item",
     "accuracy_pass_event",
     "accuracy_judgment",
+    "prestudy",
+    "prestudy_product",
+    "prestudy_invite",
+    "prestudy_event",
+    "prestudy_check",
 )
 
 REQUEST_INPUTS = ("free_text", "reactions", "items")
@@ -285,6 +290,20 @@ _MIGRATIONS = {
     "21": (),
     # 版22 → 23：画面での同意（consent）．表の新設だけ．
     "22": (),
+    # 版23 → 24：予備調査（prestudy_*）の表の新設と，同意の対象に予備調査（prestudy）を加える．
+    # SQLite は CHECK を変えられないため，consent だけは同じ列の新しい表に行をそのまま写して置き換える
+    # （行の内容は変えない）．
+    "23": (
+        "CREATE TABLE consent_v24 ("
+        "id TEXT PRIMARY KEY, "
+        "kind TEXT NOT NULL CHECK (kind IN ('buyer','participation','prestudy')), "
+        "subject_id TEXT NOT NULL, version TEXT NOT NULL, created_at TEXT NOT NULL, "
+        "UNIQUE (kind, subject_id))",
+        "INSERT INTO consent_v24 (id, kind, subject_id, version, created_at) "
+        "SELECT id, kind, subject_id, version, created_at FROM consent",
+        "DROP TABLE consent",
+        "ALTER TABLE consent_v24 RENAME TO consent",
+    ),
 }
 """前の版から次の版へ移す操作．列の追加と表の新設だけにし，既存の行は書き換えない．古い版から順に適用する."""
 
@@ -300,6 +319,7 @@ _NEXT_VERSION = {
     "20": "21",
     "21": "22",
     "22": "23",
+    "23": "24",
 }
 
 

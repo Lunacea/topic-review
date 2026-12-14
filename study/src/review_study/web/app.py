@@ -38,6 +38,7 @@ from review_study.web.routes import (
     legacy_judging,
     owners,
     participation,
+    prestudy,
     research,
     research_owner,
 )
@@ -148,4 +149,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     research_owner.register(app, ctx)
     research.register(app, ctx)
     accuracy.register(app, ctx)
+    prestudy.register(app, ctx)
     return app

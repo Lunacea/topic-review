@@ -3,6 +3,7 @@
   <a href="/research"{% if here == "/research" or here.startswith("/research/experiments") or here.startswith("/research/owner") or here.startswith("/research/judge") or here.startswith("/research/sessions") %} aria-current="page"{% endif %}>実験の一覧</a>
   <a href="/research/design"{% if here == "/research/design" %} aria-current="page"{% endif %}>研究の設計</a>
   <a href="/research/accuracy"{% if here.startswith("/research/accuracy") %} aria-current="page"{% endif %}>精度確認</a>
+  <a href="/research/prestudy"{% if here.startswith("/research/prestudy") %} aria-current="page"{% endif %}>予備調査</a>
   <a href="/research/withdrawals"{% if here == "/research/withdrawals" %} aria-current="page"{% endif %}>撤回</a>
   <a href="/research/export">{{ icon("download") }}記録の書き出し</a>
   <a href="/research/export/analysis">{{ icon("download") }}分析用の書き出し</a>

@@ -789,3 +789,18 @@ main > .r-does + .r-logic { margin-top: var(--gap-item); }
 .consent h3 { font-size: 1rem; margin: var(--gap-item) 0 0; }
 .consent-contact { white-space: pre-line; }
 .consent-check { display: flex; gap: var(--gap-control); align-items: flex-start; margin: var(--gap-item) 0; }
+
+/* 予備調査（/s） */
+.s-steps { margin: var(--gap-item) 0; padding-left: 1.4em; line-height: 1.8; }
+.s-progress { display: flex; justify-content: space-between; font-size: .875rem; color: var(--ink-soft); margin: 0 0 var(--gap-control); }
+.s-need-list { padding-left: 1.4em; margin: 0 0 var(--gap-item); }
+.s-need-list li { margin: 0 0 var(--gap-item); }
+.s-need-text { margin: 0; font-weight: 600; }
+.s-need-form textarea { width: 100%; margin: var(--gap-control) 0; }
+.s-need-quote { margin: var(--gap-item) 0; padding: var(--gap-control) var(--gap-item); border-left: 3px solid var(--accent); background: #f6f8fb; }
+button.s-pick-mark { font: inherit; color: inherit; background: #dce9f7; border: 0; padding: 0 .05em; margin: 0; border-radius: 2px; cursor: pointer; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: .3em; line-height: inherit; }
+button.s-pick-mark:hover, button.s-pick-mark:focus-visible { background: #c3d9f2; }
+button.s-pick-mark.on { background: #ffe8a3; }
+.r-choices { display: flex; flex-wrap: wrap; gap: var(--gap-inside) var(--gap-item); margin-top: var(--gap-inside); }
+.r-choices label { display: inline-flex; align-items: center; gap: var(--gap-inside); }
+tr.r-muted td { color: var(--ink-faint); }
