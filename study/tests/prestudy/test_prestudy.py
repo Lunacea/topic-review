@@ -308,3 +308,14 @@ def test_migration_from_23_keeps_consent(settings, conn):
         assert migrated.execute("SELECT COUNT(*) FROM prestudy").fetchone()[0] == 0
     finally:
         migrated.close()
+
+
+def test_design_page_follows_the_thesis(settings, conn):
+    from review_study.web import logic
+
+    client = TestClient(create_app(settings))
+    page = client.get("/research/design").text
+    for study in logic.ORDER:
+        assert study["title"] in page and f'id="logic-{study["key"]}"' in page
+    assert "研究1" not in page and "研究2" not in page
+    assert "/research/accuracy" in page and "/research/prestudy" in page

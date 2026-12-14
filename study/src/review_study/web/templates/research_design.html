@@ -5,7 +5,7 @@
 {% block main_class %}r-wide-main{% endblock %}
 {% block content %}
 <h1>研究の設計</h1>
-<p class="r-does">研究ごとに，実験目的・実験にかかわる機能・実験対象者・実験用データセット・分析手法を並べています．人数や件数は各実験の画面で確認できます．</p>
+<p class="r-does">修士論文の第6〜8章の評価実験と予備調査ごとに，実験目的・実験にかかわる機能・実験対象者・実験用データセット・分析手法を並べています．人数や件数は各実験の画面で確認できます．○は実験の後や予備調査の後に決める値です．</p>
 {% for study in studies %}
 {{ logic_map(study, columns) }}
 {% if experiments[study.key] %}<p class="row r-logic-links">{% for e in experiments[study.key] %}<a class="button secondary small" href="{{ e.url }}">{{ e.name }}</a>{% endfor %}</p>{% endif %}

@@ -75,7 +75,26 @@ fly ssh sftp shell --app review-study-exp
 fly ssh console --app review-study-exp -C "study import /data/import/商品A.json"
 ```
 
-　公開用のサーバでは `study demo` を実行しない．デモの招待コードは何度でも使えるため，コードを知る人が誰でも商品ページを見られるようになる．招待コードは参加者ごとに発行する．
+　実験の期間には `study demo` を実行しない．デモの招待コードは公開のリポジトリに書いてあり，何度でも使えるため，誰でも商品ページを見られるようになる．招待コードは参加者ごとに発行する．
+
+## 3.1 試験の期間
+
+　実データを入れる前は，同じサーバで画面の流れを試す．試験の期間だけ，サイト全体に合言葉（`STUDY_SITE_PASSWORD`，HTTPの基本認証．ユーザー名は空）をかけ，研究室の人だけが開けるようにしてから，デモ一式を作る．
+
+```bash
+fly secrets set --app review-study-exp STUDY_SITE_PASSWORD='サイトの合言葉'
+fly ssh console --app review-study-exp -C "study demo"
+```
+
+　本番を始める前に，試験のデータベースを保管用に移し，空のデータベースから始める．サイトの合言葉も外す．
+
+```bash
+study/scripts/fly_backup.sh
+fly ssh console --app review-study-exp -C "sh -c 'mv /data/study.sqlite3 /data/test-$(date +%Y%m%d).sqlite3 && rm -f /data/study.sqlite3-wal /data/study.sqlite3-shm'"
+fly secrets unset --app review-study-exp STUDY_SITE_PASSWORD
+```
+
+　`fly secrets unset` でマシンが再起動し，空のデータベースが作られる．保管用に移したファイルは，確認が済んだら削除する．
 
 ## 4. コピーを取る
 

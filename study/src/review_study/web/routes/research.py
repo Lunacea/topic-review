@@ -26,6 +26,7 @@ from review_study.llm.schemas import SENTIMENT_LABELS_JA
 from review_study.materials import digest
 from review_study.materials.ingest import base_corpus
 from review_study.privacy import export, withdrawal
+from review_study.studies.prestudy import service as prestudy_service
 from review_study.studies.study1 import service as owner
 from review_study.studies.study2 import analysis as study2
 from review_study.studies.study2 import answers as answer
@@ -111,12 +112,18 @@ def register(app: FastAPI, ctx: WebContext) -> None:
                 {"name": e["name"], "url": f"/research/owner/{e['id']}"}
                 for e in owner.owner_experiments(c)
             ],
+            "accuracy": [{"name": "精度確認の画面", "url": "/research/accuracy"}],
+            "prestudy": [
+                {"name": p["name"], "url": f"/research/prestudy/{p['id']}"}
+                for p in prestudy_service.all_prestudies(c)
+            ]
+            or [{"name": "予備調査の画面", "url": "/research/prestudy"}],
         }
         return render(
             request,
             "research_design.html",
             {
-                "studies": [logic.STUDY2, logic.STUDY1],
+                "studies": list(logic.ORDER),
                 "columns": logic.COLUMNS,
                 "experiments": experiments,
             },
